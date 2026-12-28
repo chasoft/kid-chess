@@ -37,12 +37,18 @@ export interface BoardCallbacks {
 }
 
 interface Theme {
+	id: string;
 	light: string;
 	dark: string;
 	line: string;
 	xqBoard: string;
+	xqBoard2: string;
+	xqGrain: string;
 	xqLine: string;
 	xqFrame: string;
+	xqRim: string;
+	xqRed: string;
+	xqBlack: string;
 	accent: string;
 	danger: string;
 }
@@ -70,6 +76,26 @@ interface Particle {
 const FILES = 'abcdefghi';
 const MOVE_MS = 200;
 const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
+const KAI_FONT =
+	'"KaiTi", "STKaiti", "Kaiti SC", "DFKai-SB", "Noto Serif TC", "Noto Serif SC", "Songti SC", Georgia, serif';
+const RED_FILES = ['九', '八', '七', '六', '五', '四', '三', '二', '一'];
+const BLACK_FILES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const STAR_POINTS: readonly [number, number][] = [
+	[1, 2],
+	[7, 2],
+	[1, 7],
+	[7, 7],
+	[0, 3],
+	[2, 3],
+	[4, 3],
+	[6, 3],
+	[8, 3],
+	[0, 6],
+	[2, 6],
+	[4, 6],
+	[6, 6],
+	[8, 6]
+];
 
 export const XIANGQI_GLYPH: Record<Side, Record<string, string>> = {
 	w: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
@@ -77,21 +103,46 @@ export const XIANGQI_GLYPH: Record<Side, Record<string, string>> = {
 };
 
 function readTheme(): Theme {
-	const s = getComputedStyle(document.documentElement);
+	const root = document.documentElement;
+	const s = getComputedStyle(root);
 	const v = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
 	return {
+		id: root.getAttribute('data-theme') || 'classic-wood',
 		light: v('--board-light', '#f0d9b5'),
 		dark: v('--board-dark', '#b58863'),
 		line: v('--board-line', '#5a3a22'),
-		xqBoard: v('--xq-board', '#ecc98e'),
-		xqLine: v('--xq-line', '#4a2e16'),
-		xqFrame: v('--xq-frame', '#b6854d'),
+		xqBoard: v('--xq-board', '#f2dcb2'),
+		xqBoard2: v('--xq-board-2', '#e3be82'),
+		xqGrain: v('--xq-grain', '#b37d40'),
+		xqLine: v('--xq-line', '#3e2513'),
+		xqFrame: v('--xq-frame', '#8f5c2d'),
+		xqRim: v('--xq-rim', '#7d5027'),
+		xqRed: v('--xq-red', '#b51d1d'),
+		xqBlack: v('--xq-black', '#18232c'),
 		accent: v('--accent', '#8b5a2b'),
 		danger: v('--danger', '#dc2626')
 	};
 }
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+function roundedRectPath(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number
+): void {
+	const cr = Math.min(r, w / 2, h / 2);
+	ctx.beginPath();
+	ctx.moveTo(x + cr, y);
+	ctx.arcTo(x + w, y, x + w, y + h, cr);
+	ctx.arcTo(x + w, y + h, x, y + h, cr);
+	ctx.arcTo(x, y + h, x, y, cr);
+	ctx.arcTo(x, y, x + w, y, cr);
+	ctx.closePath();
+}
 
 const pieceImages = new Map<string, HTMLImageElement>();
 let pieceImagesPromise: Promise<void> | null = null;
@@ -128,9 +179,12 @@ export class BoardRenderer {
 	private fxLayer = new Container();
 	private boardG = new Graphics();
 	private markG = new Graphics();
+	private checkPulseG = new Graphics();
 	private fxG = new Graphics();
 	private sprites = new Map<string, Container>();
 	private textureCache = new Map<string, Texture>();
+	private xqBoardTexKey = '';
+	private xqBoardTex: Texture | null = null;
 
 	private cell = 40;
 	private pad = 0;
@@ -185,7 +239,7 @@ export class BoardRenderer {
 		this.host.appendChild(canvas);
 
 		this.boardLayer.addChild(this.boardG);
-		this.markLayer.addChild(this.markG);
+		this.markLayer.addChild(this.markG, this.checkPulseG);
 		this.fxLayer.addChild(this.fxG);
 		this.app.stage.addChild(this.boardLayer, this.markLayer, this.pieceLayer, this.fxLayer);
 		this.app.stage.eventMode = 'static';
@@ -208,6 +262,11 @@ export class BoardRenderer {
 		this.destroyed = true;
 		this.resizeObs.disconnect();
 		this.themeObs.disconnect();
+		if (this.xqBoardTex) {
+			this.xqBoardTex.destroy(true);
+			this.xqBoardTex = null;
+			this.xqBoardTexKey = '';
+		}
 		for (const tex of this.textureCache.values()) tex.destroy(true);
 		this.textureCache.clear();
 		if (this.app.renderer) this.app.destroy(true, { children: true });
@@ -342,10 +401,247 @@ export class BoardRenderer {
 		this.rebuildPieces();
 	}
 
+	private getXiangqiBoardTexture(flipped: boolean): Texture | null {
+		const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+		const pw = Math.max(1, Math.round(this.width * dpr));
+		const ph = Math.max(1, Math.round(this.height * dpr));
+		const key = [
+			pw,
+			ph,
+			flipped ? '1' : '0',
+			this.theme.id,
+			this.theme.xqBoard,
+			this.theme.xqBoard2,
+			this.theme.xqLine,
+			this.theme.xqFrame
+		].join('|');
+
+		if (this.xqBoardTex && this.xqBoardTexKey === key) return this.xqBoardTex;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = pw;
+		canvas.height = ph;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		ctx.scale(dpr, dpr);
+
+		const w = this.width;
+		const h = this.height;
+		const cell = this.cell;
+		const pad = this.pad;
+		const cornerR = Math.max(8, cell * 0.18);
+		const { xqBoard, xqBoard2, xqGrain, xqLine, xqFrame } = this.theme;
+
+		// Clip to rounded board outer shape
+		ctx.save();
+		roundedRectPath(ctx, 0, 0, w, h, cornerR);
+		ctx.clip();
+
+		// 1. Satin warm wood base gradient (top-left lit)
+		const baseGrad = ctx.createLinearGradient(0, 0, w * 0.85, h);
+		baseGrad.addColorStop(0, xqBoard);
+		baseGrad.addColorStop(0.55, xqBoard);
+		baseGrad.addColorStop(1, xqBoard2);
+		ctx.fillStyle = baseGrad;
+		ctx.fillRect(0, 0, w, h);
+
+		// 2. Subtle procedural horizontal wood-grain fibers
+		ctx.save();
+		const bands = Math.max(44, Math.round(h / 7));
+		for (let i = 0; i < bands; i++) {
+			const y0 = (i / bands) * h;
+			const seed = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+			const frac = seed - Math.floor(seed);
+			const alpha = 0.025 + frac * 0.045;
+			const amp = 1.2 + frac * 2.8;
+			const freq = (0.008 + (i % 7) * 0.0018) * (400 / Math.max(w, 200));
+			const phase = frac * Math.PI * 2;
+			ctx.beginPath();
+			ctx.moveTo(0, y0);
+			const step = Math.max(12, w / 28);
+			for (let x = step; x <= w + step; x += step) {
+				const yy = y0 + Math.sin(x * freq + phase) * amp;
+				ctx.lineTo(x, yy);
+			}
+			ctx.strokeStyle = xqGrain;
+			ctx.globalAlpha = alpha;
+			ctx.lineWidth = 0.9 + frac * 1.9;
+			ctx.stroke();
+		}
+		ctx.restore();
+
+		// 3. Gentle warm radial vignette for tactile depth
+		const vig = ctx.createRadialGradient(
+			w * 0.45,
+			h * 0.42,
+			Math.min(w, h) * 0.22,
+			w * 0.5,
+			h * 0.5,
+			Math.max(w, h) * 0.72
+		);
+		vig.addColorStop(0, 'rgba(255, 252, 240, 0.14)');
+		vig.addColorStop(0.7, 'rgba(0, 0, 0, 0)');
+		vig.addColorStop(1, 'rgba(42, 22, 6, 0.14)');
+		ctx.fillStyle = vig;
+		ctx.fillRect(0, 0, w, h);
+
+		// 4. Beveled wooden outer border frame
+		const frameW = Math.max(4, cell * 0.1);
+		roundedRectPath(ctx, frameW / 2, frameW / 2, w - frameW, h - frameW, Math.max(4, cornerR - 2));
+		ctx.strokeStyle = xqFrame;
+		ctx.globalAlpha = 0.72;
+		ctx.lineWidth = frameW;
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+
+		// Inner top-left specular bevel & bottom-right shadow bevel
+		ctx.beginPath();
+		ctx.moveTo(frameW + 1, h - frameW - 1);
+		ctx.lineTo(frameW + 1, frameW + 1);
+		ctx.lineTo(w - frameW - 1, frameW + 1);
+		ctx.strokeStyle = 'rgba(255, 250, 236, 0.42)';
+		ctx.lineWidth = 1.25;
+		ctx.stroke();
+
+		ctx.beginPath();
+		ctx.moveTo(w - frameW - 1, frameW + 1);
+		ctx.lineTo(w - frameW - 1, h - frameW - 1);
+		ctx.lineTo(frameW + 1, h - frameW - 1);
+		ctx.strokeStyle = 'rgba(38, 20, 6, 0.22)';
+		ctx.lineWidth = 1.25;
+		ctx.stroke();
+
+		const X = (f: number) => pad + f * cell;
+		const Y = (r: number) => pad + r * cell;
+		const lw = Math.max(1.25, cell * 0.028);
+
+		// 5. Subtle river band tint
+		ctx.fillStyle = xqGrain;
+		ctx.globalAlpha = 0.075;
+		ctx.fillRect(X(0), Y(4), 8 * cell, cell);
+		ctx.globalAlpha = 1;
+
+		// 6. Crisp double outer border around 9x10 grid
+		const gap = Math.max(3.8, cell * 0.09);
+		ctx.strokeStyle = xqLine;
+		ctx.globalAlpha = 0.9;
+		ctx.lineWidth = lw * 1.9;
+		ctx.strokeRect(X(0) - gap, Y(0) - gap, 8 * cell + gap * 2, 9 * cell + gap * 2);
+
+		// 7. Main 9x10 grid lines
+		ctx.beginPath();
+		for (let r = 0; r < 10; r++) {
+			ctx.moveTo(X(0), Y(r));
+			ctx.lineTo(X(8), Y(r));
+		}
+		for (let f = 0; f < 9; f++) {
+			if (f === 0 || f === 8) {
+				ctx.moveTo(X(f), Y(0));
+				ctx.lineTo(X(f), Y(9));
+			} else {
+				ctx.moveTo(X(f), Y(0));
+				ctx.lineTo(X(f), Y(4));
+				ctx.moveTo(X(f), Y(5));
+				ctx.lineTo(X(f), Y(9));
+			}
+		}
+
+		// 8. Palace diagonals
+		ctx.moveTo(X(3), Y(0));
+		ctx.lineTo(X(5), Y(2));
+		ctx.moveTo(X(5), Y(0));
+		ctx.lineTo(X(3), Y(2));
+		ctx.moveTo(X(3), Y(7));
+		ctx.lineTo(X(5), Y(9));
+		ctx.moveTo(X(5), Y(7));
+		ctx.lineTo(X(3), Y(9));
+
+		ctx.lineWidth = lw;
+		ctx.globalAlpha = 0.86;
+		ctx.lineCap = 'square';
+		ctx.stroke();
+
+		// 9. All 14 standard star-point L-shaped crosshairs (clipped on left/right edges)
+		const d = Math.max(3, cell * 0.085);
+		const arm = Math.max(5.5, cell * 0.145);
+		ctx.beginPath();
+		for (const [f, r] of STAR_POINTS) {
+			const cx = X(f);
+			const cy = Y(r);
+			if (f > 0) {
+				ctx.moveTo(cx - d - arm, cy - d);
+				ctx.lineTo(cx - d, cy - d);
+				ctx.lineTo(cx - d, cy - d - arm);
+				ctx.moveTo(cx - d - arm, cy + d);
+				ctx.lineTo(cx - d, cy + d);
+				ctx.lineTo(cx - d, cy + d + arm);
+			}
+			if (f < 8) {
+				ctx.moveTo(cx + d + arm, cy - d);
+				ctx.lineTo(cx + d, cy - d);
+				ctx.lineTo(cx + d, cy - d - arm);
+				ctx.moveTo(cx + d + arm, cy + d);
+				ctx.lineTo(cx + d, cy + d);
+				ctx.lineTo(cx + d, cy + d + arm);
+			}
+		}
+		ctx.lineWidth = lw * 1.05;
+		ctx.globalAlpha = 0.86;
+		ctx.stroke();
+
+		// 10. Traditional river calligraphy (inlaid-ink style)
+		const riverY = (Y(4) + Y(5)) / 2;
+		const riverSize = Math.max(15, cell * 0.48);
+		ctx.font = `700 ${riverSize}px ${KAI_FONT}`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		const leftText = flipped ? '漢 界' : '楚 河';
+		const rightText = flipped ? '楚 河' : '漢 界';
+		const lx = (X(1) + X(3)) / 2;
+		const rx = (X(5) + X(7)) / 2;
+
+		// Subtle carved wood highlight beneath ink
+		ctx.fillStyle = 'rgba(255, 250, 236, 0.5)';
+		ctx.globalAlpha = 1;
+		ctx.fillText(leftText, lx, riverY + 1);
+		ctx.fillText(rightText, rx, riverY + 1);
+
+		ctx.fillStyle = xqLine;
+		ctx.globalAlpha = 0.72;
+		ctx.fillText(leftText, lx, riverY);
+		ctx.fillText(rightText, rx, riverY);
+
+		// 11. Subtle traditional file coordinates along top & bottom margins when board has room
+		if (cell >= 42) {
+			const coordSize = Math.max(9, Math.round(cell * 0.175));
+			ctx.font = `600 ${coordSize}px ${KAI_FONT}`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillStyle = xqLine;
+			ctx.globalAlpha = 0.42;
+			const topY = Math.max(frameW + coordSize * 0.58, (Y(0) - gap) * 0.42);
+			const botY = Math.min(h - frameW - coordSize * 0.58, h - (Y(0) - gap) * 0.42);
+			for (let f = 0; f < 9; f++) {
+				const topLabel = flipped ? RED_FILES[8 - f] : BLACK_FILES[f];
+				const botLabel = flipped ? BLACK_FILES[8 - f] : RED_FILES[f];
+				ctx.fillText(topLabel, X(f), topY);
+				ctx.fillText(botLabel, X(f), botY);
+			}
+		}
+
+		ctx.restore();
+
+		if (this.xqBoardTex) this.xqBoardTex.destroy(true);
+		this.xqBoardTex = Texture.from(canvas);
+		this.xqBoardTexKey = key;
+		return this.xqBoardTex;
+	}
+
 	private drawBoard(): void {
 		const s = this.state!;
 		const g = this.boardG;
-		const { light, dark, xqBoard, xqLine, xqFrame } = this.theme;
+		const { light, dark } = this.theme;
 		g.clear();
 		this.boardLayer.removeChildren().forEach((c) => c !== g && c.destroy());
 		this.boardLayer.addChild(g);
@@ -395,119 +691,56 @@ export class BoardRenderer {
 			return;
 		}
 
-		// Xiangqi: warm wooden board with double frame, palaces, star-point crosshairs, and river calligraphy.
-		g.roundRect(0, 0, this.width, this.height, Math.max(8, this.cell * 0.22)).fill(xqBoard);
-		// Subtle warm outer bevel frame
-		g.roundRect(1, 1, this.width - 2, this.height - 2, Math.max(7, this.cell * 0.2)).stroke({
-			color: xqFrame,
-			width: Math.max(3, this.cell * 0.08),
-			alpha: 0.65
-		});
-
-		const lw = Math.max(1.3, this.cell * 0.032);
-		const X = (f: number) => this.pad + f * this.cell;
-		const Y = (r: number) => this.pad + r * this.cell;
-
-		// Double outer border around the 9x10 grid
-		const gap = Math.max(3.5, this.cell * 0.085);
-		g.rect(X(0) - gap, Y(0) - gap, 8 * this.cell + gap * 2, 9 * this.cell + gap * 2).stroke({
-			color: xqLine,
-			width: lw * 1.85,
-			alpha: 0.85
-		});
-
-		// Main grid lines
-		for (let r = 0; r < 10; r++) g.moveTo(X(0), Y(r)).lineTo(X(8), Y(r));
-		for (let f = 0; f < 9; f++) {
-			if (f === 0 || f === 8) {
-				g.moveTo(X(f), Y(0)).lineTo(X(f), Y(9));
-			} else {
-				g.moveTo(X(f), Y(0)).lineTo(X(f), Y(4));
-				g.moveTo(X(f), Y(5)).lineTo(X(f), Y(9));
-			}
+		// Xiangqi: high-DPI cached wood-grain board sprite
+		const tex = this.getXiangqiBoardTexture(s.flipped);
+		if (tex) {
+			const sp = new Sprite(tex);
+			sp.width = this.width;
+			sp.height = this.height;
+			this.boardLayer.addChild(sp);
 		}
+	}
 
-		// Palaces (both 3x3 diagonals)
-		g.moveTo(X(3), Y(0)).lineTo(X(5), Y(2));
-		g.moveTo(X(5), Y(0)).lineTo(X(3), Y(2));
-		g.moveTo(X(3), Y(7)).lineTo(X(5), Y(9));
-		g.moveTo(X(5), Y(7)).lineTo(X(3), Y(9));
-
-		// Star-point crosshairs (L-shaped corner ticks at cannon & soldier intersections)
-		const starPoints: [number, number][] = [
-			[1, 2],
-			[7, 2],
-			[1, 7],
-			[7, 7],
-			[0, 3],
-			[2, 3],
-			[4, 3],
-			[6, 3],
-			[8, 3],
-			[0, 6],
-			[2, 6],
-			[4, 6],
-			[6, 6],
-			[8, 6]
-		];
-		const d = Math.max(3, this.cell * 0.08);
-		const arm = Math.max(5, this.cell * 0.14);
-		for (const [f, r] of starPoints) {
-			const cx = X(f);
-			const cy = Y(r);
-			const left = f > 0;
-			const right = f < 8;
-			if (left) {
-				g.moveTo(cx - d - arm, cy - d)
-					.lineTo(cx - d, cy - d)
-					.lineTo(cx - d, cy - d - arm);
-				g.moveTo(cx - d - arm, cy + d)
-					.lineTo(cx - d, cy + d)
-					.lineTo(cx - d, cy + d + arm);
-			}
-			if (right) {
-				g.moveTo(cx + d + arm, cy - d)
-					.lineTo(cx + d, cy - d)
-					.lineTo(cx + d, cy - d - arm);
-				g.moveTo(cx + d + arm, cy + d)
-					.lineTo(cx + d, cy + d)
-					.lineTo(cx + d, cy + d + arm);
-			}
-		}
-
-		g.stroke({ color: xqLine, width: lw, alpha: 0.85 });
-
-		// River calligraphy
-		const riverY = (Y(4) + Y(5)) / 2;
-		const riverStyle = {
-			fontFamily: '"KaiTi", "STKaiti", "Noto Serif SC", "Songti SC", Georgia, serif',
-			fontSize: Math.max(15, this.cell * 0.44),
-			fontWeight: '700' as const,
-			fill: xqLine
-		};
-		const leftRiver = new Text({ text: s.flipped ? '漢 界' : '楚 河', style: riverStyle });
-		leftRiver.anchor.set(0.5);
-		leftRiver.alpha = 0.68;
-		leftRiver.position.set((X(1) + X(3)) / 2, riverY);
-
-		const rightRiver = new Text({ text: s.flipped ? '楚 河' : '漢 界', style: riverStyle });
-		rightRiver.anchor.set(0.5);
-		rightRiver.alpha = 0.68;
-		rightRiver.position.set((X(5) + X(7)) / 2, riverY);
-
-		this.boardLayer.addChild(leftRiver, rightRiver);
+	private drawCornerBrackets(
+		g: Graphics,
+		cx: number,
+		cy: number,
+		half: number,
+		arm: number,
+		color: string,
+		width: number,
+		alpha: number
+	): void {
+		// Top-left
+		g.moveTo(cx - half, cy - half + arm)
+			.lineTo(cx - half, cy - half)
+			.lineTo(cx - half + arm, cy - half);
+		// Top-right
+		g.moveTo(cx + half - arm, cy - half)
+			.lineTo(cx + half, cy - half)
+			.lineTo(cx + half, cy - half + arm);
+		// Bottom-left
+		g.moveTo(cx - half, cy + half - arm)
+			.lineTo(cx - half, cy + half)
+			.lineTo(cx - half + arm, cy + half);
+		// Bottom-right
+		g.moveTo(cx + half - arm, cy + half)
+			.lineTo(cx + half, cy + half)
+			.lineTo(cx + half, cy + half - arm);
+		g.stroke({ color, width, alpha, cap: 'round', join: 'round' });
 	}
 
 	private drawMarks(): void {
 		const s = this.state!;
 		const g = this.markG;
 		g.clear();
+		this.checkPulseG.clear();
 
 		const highlight = (sq: string, color: string, alpha: number) => {
 			const c = this.center(sq);
 			if (!c) return;
 			if (s.intersections) {
-				g.circle(c.x, c.y, this.cell * 0.46).fill({ color, alpha });
+				g.circle(c.x, c.y, this.cell * 0.48).fill({ color, alpha });
 			} else {
 				g.rect(c.x - this.cell / 2, c.y - this.cell / 2, this.cell, this.cell).fill({
 					color,
@@ -517,23 +750,63 @@ export class BoardRenderer {
 		};
 
 		if (s.lastMove) {
-			highlight(s.lastMove.from, '#f6ce56', s.intersections ? 0.36 : 0.46);
-			highlight(s.lastMove.to, '#f6ce56', s.intersections ? 0.46 : 0.56);
+			if (s.intersections) {
+				const fromC = this.center(s.lastMove.from);
+				const toC = this.center(s.lastMove.to);
+				const half = this.cell * 0.47;
+				const arm = this.cell * 0.16;
+				const bw = Math.max(2.2, this.cell * 0.052);
+				if (fromC) {
+					g.circle(fromC.x, fromC.y, this.cell * 0.18).fill({ color: '#d97706', alpha: 0.34 });
+					this.drawCornerBrackets(g, fromC.x, fromC.y, half * 0.88, arm * 0.9, '#b45309', bw, 0.72);
+				}
+				if (toC) {
+					g.circle(toC.x, toC.y, this.cell * 0.49).fill({ color: '#f59e0b', alpha: 0.2 });
+					this.drawCornerBrackets(g, toC.x, toC.y, half, arm, '#d97706', bw * 1.1, 0.92);
+				}
+			} else {
+				highlight(s.lastMove.from, '#f6ce56', 0.46);
+				highlight(s.lastMove.to, '#f6ce56', 0.56);
+			}
 		}
-		if (s.selected) highlight(s.selected, '#fde047', s.intersections ? 0.45 : 0.55);
+
+		if (s.selected) {
+			if (s.intersections) {
+				const c = this.center(s.selected);
+				if (c) {
+					g.circle(c.x, c.y, this.cell * 0.53).fill({ color: '#f59e0b', alpha: 0.26 });
+					g.circle(c.x, c.y, this.cell * 0.49).stroke({
+						color: '#f59e0b',
+						width: Math.max(2.5, this.cell * 0.065),
+						alpha: 0.95
+					});
+				}
+			} else {
+				highlight(s.selected, '#fde047', 0.55);
+			}
+		}
 
 		if (s.checkedKing) {
 			const c = this.center(s.checkedKing);
 			if (c) {
-				g.circle(c.x, c.y, this.cell * 0.48).fill({ color: '#ef4444', alpha: 0.32 });
-				g.circle(c.x, c.y, this.cell * 0.38).fill({ color: '#dc2626', alpha: 0.45 });
+				if (s.intersections) {
+					g.circle(c.x, c.y, this.cell * 0.53).fill({ color: '#dc2626', alpha: 0.28 });
+					this.checkPulseG.circle(c.x, c.y, this.cell * 0.5).stroke({
+						color: '#ef4444',
+						width: Math.max(3, this.cell * 0.08),
+						alpha: 0.95
+					});
+				} else {
+					g.circle(c.x, c.y, this.cell * 0.48).fill({ color: '#ef4444', alpha: 0.32 });
+					g.circle(c.x, c.y, this.cell * 0.38).fill({ color: '#dc2626', alpha: 0.45 });
+				}
 			}
 		}
 
 		for (const sq of s.threats ?? []) {
 			const c = this.center(sq);
 			if (!c) continue;
-			g.circle(c.x, c.y, this.cell * 0.45).stroke({
+			g.circle(c.x, c.y, this.cell * 0.47).stroke({
 				color: '#f59e0b',
 				width: Math.max(2.5, this.cell * 0.065),
 				alpha: 0.9
@@ -543,7 +816,18 @@ export class BoardRenderer {
 		for (const t of s.targets) {
 			const c = this.center(t.to);
 			if (!c) continue;
-			if (t.capture) {
+			if (s.intersections) {
+				if (t.capture) {
+					g.circle(c.x, c.y, this.cell * 0.49).stroke({
+						color: '#dc2626',
+						width: Math.max(3, this.cell * 0.075),
+						alpha: 0.85
+					});
+				} else {
+					g.circle(c.x, c.y, this.cell * 0.19).fill({ color: '#fef3c7', alpha: 0.8 });
+					g.circle(c.x, c.y, this.cell * 0.14).fill({ color: '#15803d', alpha: 0.88 });
+				}
+			} else if (t.capture) {
 				g.circle(c.x, c.y, this.cell * 0.43).stroke({
 					color: '#0f172a',
 					width: Math.max(3, this.cell * 0.085),
@@ -608,7 +892,9 @@ export class BoardRenderer {
 		for (const [sq, node] of this.sprites) {
 			const c = this.center(sq);
 			if (!c) continue;
-			node.position.set(c.x, c.y);
+			const isSelected = s.intersections && s.selected === sq && !this.press?.dragging;
+			node.position.set(c.x, isSelected ? c.y - this.cell * 0.04 : c.y);
+			node.scale.set(isSelected ? 1.06 : 1);
 			node.alpha = this.press?.dragging && this.press.square === sq ? 0.35 : 1;
 		}
 	}
@@ -636,6 +922,120 @@ export class BoardRenderer {
 		ctx.shadowOffsetY = px * 0.04;
 		ctx.drawImage(img, pad, pad * 0.8, px - pad * 2, px - pad * 2);
 		ctx.restore();
+
+		const tex = Texture.from(canvas);
+		this.textureCache.set(cacheKey, tex);
+		return tex;
+	}
+
+	private getXiangqiPieceTexture(side: Side, role: string): Texture | null {
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const logicalSize = this.cell * 1.18;
+		const px = Math.max(64, Math.round((logicalSize * dpr) / 8) * 8);
+		const cacheKey = `xq:${side}:${role}@${px}:${this.theme.id}`;
+		const cached = this.textureCache.get(cacheKey);
+		if (cached) return cached;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = px;
+		canvas.height = px;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		const cx = px / 2;
+		const cy = px * 0.475;
+		const r = (px / 1.18) * 0.452;
+		const ink = side === 'w' ? this.theme.xqRed : this.theme.xqBlack;
+		const rimColor = this.theme.xqRim;
+
+		// 1. Soft realistic drop shadow underneath the 3D disc
+		ctx.save();
+		ctx.shadowColor = 'rgba(26, 14, 4, 0.38)';
+		ctx.shadowBlur = r * 0.22;
+		ctx.shadowOffsetX = 0;
+		ctx.shadowOffsetY = r * 0.14;
+		ctx.beginPath();
+		ctx.arc(cx, cy + r * 0.07, r * 0.99, 0, Math.PI * 2);
+		ctx.fillStyle = rimColor;
+		ctx.fill();
+		ctx.restore();
+
+		// 2. 3D extruded wooden bottom rim / thickness
+		const rimGrad = ctx.createLinearGradient(cx - r, cy - r * 0.2, cx + r, cy + r * 1.1);
+		rimGrad.addColorStop(0, '#c69963');
+		rimGrad.addColorStop(0.5, rimColor);
+		rimGrad.addColorStop(1, '#4a2e14');
+		ctx.beginPath();
+		ctx.arc(cx, cy + r * 0.085, r, 0, Math.PI * 2);
+		ctx.fillStyle = rimGrad;
+		ctx.fill();
+
+		// 3. Outer beveled wooden edge
+		const bevelGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+		bevelGrad.addColorStop(0, '#f3dfb9');
+		bevelGrad.addColorStop(0.45, '#d5ae78');
+		bevelGrad.addColorStop(1, '#8c5d2f');
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = bevelGrad;
+		ctx.fill();
+
+		// 4. Warm top-lit carved wood / ivory face
+		const faceR = r * 0.92;
+		const faceGrad = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.08, cx, cy, faceR);
+		faceGrad.addColorStop(0, '#fffdf7');
+		faceGrad.addColorStop(0.55, '#faedd4');
+		faceGrad.addColorStop(0.88, '#ebd3aa');
+		faceGrad.addColorStop(1, '#d8b784');
+		ctx.beginPath();
+		ctx.arc(cx, cy, faceR, 0, Math.PI * 2);
+		ctx.fillStyle = faceGrad;
+		ctx.fill();
+
+		// Subtle top specular highlight arc
+		ctx.beginPath();
+		ctx.arc(cx, cy, faceR * 0.96, Math.PI * 1.12, Math.PI * 1.88);
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+		ctx.lineWidth = Math.max(1.2, r * 0.04);
+		ctx.stroke();
+
+		// 5. Recessed inner decorative colored ring + delicate inner accent
+		const ringR = r * 0.79;
+		ctx.beginPath();
+		ctx.arc(cx, cy + Math.max(1, r * 0.025), ringR, 0, Math.PI * 2);
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+		ctx.lineWidth = Math.max(1.5, r * 0.072);
+		ctx.stroke();
+
+		ctx.beginPath();
+		ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+		ctx.strokeStyle = ink;
+		ctx.globalAlpha = 0.92;
+		ctx.lineWidth = Math.max(1.6, r * 0.074);
+		ctx.stroke();
+
+		ctx.beginPath();
+		ctx.arc(cx, cy, r * 0.695, 0, Math.PI * 2);
+		ctx.strokeStyle = ink;
+		ctx.globalAlpha = 0.35;
+		ctx.lineWidth = Math.max(0.8, r * 0.026);
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+
+		// 6. Bold embossed traditional calligraphy character
+		const glyph = XIANGQI_GLYPH[side][role] ?? '?';
+		const fontSize = r * 1.13;
+		ctx.font = `700 ${fontSize}px ${KAI_FONT}`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+
+		// Carved light highlight under stroke
+		ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+		ctx.fillText(glyph, cx, cy + r * 0.055 + Math.max(1, r * 0.03));
+
+		// Crisp high-contrast ink character
+		ctx.fillStyle = ink;
+		ctx.fillText(glyph, cx, cy + r * 0.045);
 
 		const tex = Texture.from(canvas);
 		this.textureCache.set(cacheKey, tex);
@@ -687,43 +1087,27 @@ export class BoardRenderer {
 
 	private xiangqiPiece(piece: PieceView): Container {
 		const c = new Container();
-		const r = this.cell * 0.44;
-		const ink = piece.side === 'w' ? '#b91c1c' : '#1e293b';
-		const g = new Graphics();
-
-		// Soft contact shadow underneath
-		g.circle(0, r * 0.13, r * 1.01).fill({ color: '#1c1208', alpha: 0.28 });
-		// 3D wooden disc lower bevel
-		g.circle(0, r * 0.06, r).fill('#b88952');
-		// Warm ivory/wood top face
-		g.circle(0, 0, r)
-			.fill('#fdf6e3')
-			.stroke({ color: '#c89d66', width: Math.max(1.4, r * 0.07) });
-		// Subtle top specular highlight arc
-		g.circle(0, -r * 0.04, r * 0.88).stroke({
-			color: '#ffffff',
-			width: Math.max(1, r * 0.04),
-			alpha: 0.55
-		});
-		// Recessed inner colored ring
-		g.circle(0, 0, r * 0.78).stroke({
-			color: ink,
-			width: Math.max(1.4, r * 0.075),
-			alpha: 0.88
-		});
-		c.addChild(g);
-
+		const tex = this.getXiangqiPieceTexture(piece.side, piece.role);
+		if (tex) {
+			const sp = new Sprite(tex);
+			sp.anchor.set(0.5, 0.475);
+			const size = this.cell * 1.18;
+			sp.width = size;
+			sp.height = size;
+			c.addChild(sp);
+			return c;
+		}
 		const glyph = XIANGQI_GLYPH[piece.side][piece.role] ?? '?';
 		const label = new Text({
 			text: glyph,
 			style: {
-				fontFamily: '"KaiTi", "STKaiti", "Noto Serif SC", "Songti SC", Georgia, serif',
-				fontSize: r * 1.15,
+				fontFamily: KAI_FONT,
+				fontSize: this.cell * 0.5,
 				fontWeight: '700',
-				fill: ink
+				fill: piece.side === 'w' ? this.theme.xqRed : this.theme.xqBlack
 			}
 		});
-		label.anchor.set(0.5, 0.52);
+		label.anchor.set(0.5);
 		c.addChild(label);
 		return c;
 	}
@@ -771,6 +1155,9 @@ export class BoardRenderer {
 
 	private tick(dtMs: number): void {
 		this.time += dtMs;
+		if (this.state?.checkedKing && this.state.intersections) {
+			this.checkPulseG.alpha = 0.55 + 0.45 * Math.sin(this.time * 0.007);
+		}
 		if (this.anim) {
 			const node = this.sprites.get(this.anim.square);
 			const dst = this.center(this.anim.square);

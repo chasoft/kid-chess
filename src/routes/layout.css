@@ -23,9 +23,14 @@
 	--board-dark: #b58863;
 	--board-line: #5a3a22;
 	--board-frame: rgba(90, 58, 34, 0.28);
-	--xq-board: #ecc98e;
-	--xq-line: #4a2e16;
-	--xq-frame: #b6854d;
+	--xq-board: #f2dcb2;
+	--xq-board-2: #e3be82;
+	--xq-grain: #b37d40;
+	--xq-line: #3e2513;
+	--xq-frame: #8f5c2d;
+	--xq-rim: #7d5027;
+	--xq-red: #b51d1d;
+	--xq-black: #18232c;
 	color-scheme: light;
 }
 
@@ -51,9 +56,14 @@
 	--board-dark: #769656;
 	--board-line: #3b5528;
 	--board-frame: rgba(59, 85, 40, 0.28);
-	--xq-board: #ebd9a7;
-	--xq-line: #4e3b1f;
-	--xq-frame: #a9925c;
+	--xq-board: #f3e8c6;
+	--xq-board-2: #e3d09a;
+	--xq-grain: #b09859;
+	--xq-line: #3d2f18;
+	--xq-frame: #877341;
+	--xq-rim: #736034;
+	--xq-red: #b51d1d;
+	--xq-black: #18261f;
 	color-scheme: light;
 }
 
@@ -79,9 +89,14 @@
 	--board-dark: #8ca2ad;
 	--board-line: #2c4a5a;
 	--board-frame: rgba(44, 74, 90, 0.28);
-	--xq-board: #dde7ee;
-	--xq-line: #264653;
-	--xq-frame: #8ca2ad;
+	--xq-board: #e8f0f6;
+	--xq-board-2: #d3e1ec;
+	--xq-grain: #8ba5b8;
+	--xq-line: #1f3b4a;
+	--xq-frame: #627e92;
+	--xq-rim: #526d80;
+	--xq-red: #b91c1c;
+	--xq-black: #142530;
 	color-scheme: light;
 }
 
@@ -107,9 +122,14 @@
 	--board-dark: #64748b;
 	--board-line: #334155;
 	--board-frame: rgba(241, 245, 249, 0.16);
-	--xq-board: #d8dce8;
-	--xq-line: #1e293b;
-	--xq-frame: #64748b;
+	--xq-board: #d6ddeb;
+	--xq-board-2: #bfc9df;
+	--xq-grain: #7b8aa8;
+	--xq-line: #1a2338;
+	--xq-frame: #52607d;
+	--xq-rim: #48546e;
+	--xq-red: #b91c1c;
+	--xq-black: #131c2e;
 	color-scheme: dark;
 }
 
@@ -135,9 +155,14 @@
 	--board-dark: #475569;
 	--board-line: #1e293b;
 	--board-frame: rgba(241, 245, 249, 0.14);
-	--xq-board: #d4c4a8;
-	--xq-line: #2b2118;
-	--xq-frame: #7a6850;
+	--xq-board: #dccbb0;
+	--xq-board-2: #c6b08c;
+	--xq-grain: #8a7250;
+	--xq-line: #261b12;
+	--xq-frame: #69563c;
+	--xq-rim: #5b4932;
+	--xq-red: #b51d1d;
+	--xq-black: #172026;
 	color-scheme: dark;
 }
 

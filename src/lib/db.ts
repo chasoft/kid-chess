@@ -1,0 +1,84 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type { Game, GameType, Profile, ThemeId } from '#lib/types.js';
+
+export class KidChessDB extends Dexie {
+	profiles!: EntityTable<Profile, 'id'>;
+	games!: EntityTable<Game, 'id'>;
+
+	constructor(name = 'kid-chess') {
+		super(name);
+		this.version(1).stores({
+			profiles: 'id, name, updatedAt',
+			games: 'id, profileId, gameType, updatedAt'
+		});
+	}
+}
+
+export const db = new KidChessDB();
+
+const now = () => new Date().toISOString();
+
+export interface ProfileInput {
+	name: string;
+	avatar: string;
+	theme?: ThemeId;
+	preferredGame?: GameType;
+	soundEnabled?: boolean;
+}
+
+export async function listProfiles(): Promise<Profile[]> {
+	return db.profiles.orderBy('name').toArray();
+}
+
+export async function createProfile(input: ProfileInput): Promise<Profile> {
+	const name = input.name.trim();
+	if (!name) throw new Error('Name is required');
+	const stamp = now();
+	const profile: Profile = {
+		id: crypto.randomUUID(),
+		name,
+		avatar: input.avatar,
+		theme: input.theme ?? 'sunny-meadow',
+		preferredGame: input.preferredGame ?? 'chess',
+		soundEnabled: input.soundEnabled ?? true,
+		createdAt: stamp,
+		updatedAt: stamp
+	};
+	await db.profiles.add(profile);
+	return profile;
+}
+
+export async function updateProfile(
+	id: string,
+	changes: Partial<Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>>
+): Promise<void> {
+	if (changes.name !== undefined) {
+		changes = { ...changes, name: changes.name.trim() };
+		if (!changes.name) throw new Error('Name is required');
+	}
+	await db.profiles.update(id, { ...changes, updatedAt: now() });
+}
+
+export async function deleteProfile(id: string): Promise<void> {
+	await db.transaction('rw', db.profiles, db.games, async () => {
+		await db.games.where('profileId').equals(id).delete();
+		await db.profiles.delete(id);
+	});
+}
+
+export async function setProfilePin(id: string, pin: { pinHash: string; pinSalt: string }) {
+	await db.profiles.update(id, { ...pin, updatedAt: now() });
+}
+
+export async function clearProfilePin(id: string): Promise<void> {
+	const profile = await db.profiles.get(id);
+	if (!profile) return;
+	delete profile.pinHash;
+	delete profile.pinSalt;
+	profile.updatedAt = now();
+	await db.profiles.put(profile);
+}
+
+export async function gamesForProfile(profileId: string): Promise<Game[]> {
+	return db.games.where('profileId').equals(profileId).toArray();
+}

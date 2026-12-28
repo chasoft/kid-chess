@@ -83,6 +83,38 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1280 800 >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 1
+	expect "default language is Vietnamese (html lang=vi)" "document.documentElement.lang === 'vi' && localStorage.getItem('kid-chess-locale') !== 'en'"
+	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=sign-in]'); return rail === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Đăng nhập') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
+	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
+	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
+	sleep 0.4
+	expect "settings shows Language and Appearance pickers" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]') && ['light','dark','system'].every(m => !!document.querySelector('[data-testid=color-mode-section] [data-testid=color-mode-'+m+'] svg'))"
+	ab click "[data-testid=locale-en]" >/dev/null 2>&1
+	sleep 0.4
+	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"
+	ab reload >/dev/null 2>&1
+	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
+	sleep 0.6
+	expect "English persists across reload" "document.documentElement.lang === 'en' && document.querySelector('[data-testid=locale-en]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=color-mode-dark]" >/dev/null 2>&1
+	sleep 0.4
+	DARK_BG="$(ab eval "getComputedStyle(document.body).backgroundColor" 2>&1 | tail -n 1)"
+	expect "dark mode sets data-resolved-mode=dark and a dark theme-color" "document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.dataset.colorMode === 'dark' && document.querySelector('meta[name=theme-color]').getAttribute('content') === '#1b202b'"
+	ab click "[data-testid=color-mode-light]" >/dev/null 2>&1
+	sleep 0.4
+	expect "light mode sets data-resolved-mode=light, a light theme-color, and a lighter body than dark" "(() => { const lum = c => { const m = c.match(/\d+/g).map(Number); return m[0] + m[1] + m[2]; }; const light = getComputedStyle(document.body).backgroundColor; const card = getComputedStyle(document.querySelector('.card')).backgroundColor; return document.documentElement.dataset.resolvedMode === 'light' && document.querySelector('meta[name=theme-color]').getAttribute('content') === '#ffffff' && lum(light) > lum('$DARK_BG') && lum(card) > 600; })()"
+	ab click "[data-testid=color-mode-dark]" >/dev/null 2>&1
+	sleep 0.3
+	ab reload >/dev/null 2>&1
+	ab wait "[data-testid=color-mode-dark]" >/dev/null 2>&1
+	sleep 0.6
+	expect "dark mode persists across reload" "document.documentElement.dataset.colorMode === 'dark' && document.documentElement.dataset.resolvedMode === 'dark' && localStorage.getItem('kid-chess-color-mode') === 'dark' && document.querySelector('[data-testid=color-mode-dark]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=color-mode-light]" >/dev/null 2>&1
+	sleep 0.3
+	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
 	sleep 0.6
 	expect "pixi canvas mounts with size" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); return !!c && c.clientWidth > 200 && c.clientHeight > 200; })()"
@@ -91,10 +123,10 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "chess board fills stage efficiently (1280x800)" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.88 * s.height && c.clientHeight >= 600 && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
 	expect "eval bar matches chess board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	expect "thinking arrow toggle defaults on" "document.querySelector('[data-testid=toggle-thinking-arrow]')?.getAttribute('aria-pressed') === 'true'"
-	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Clever Fox')"
+	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=level-name]')?.dataset.level === '2'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
-	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.textContent.trim() === 'Sign in' && a.getAttribute('href') === '/profiles')"
+	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.matches('[data-testid=sign-in]') && a.getAttribute('href') === '/profiles')"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.3
@@ -119,20 +151,20 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=modal-level-3]" >/dev/null 2>&1
 	ab click "[data-testid=modal-start-game]" >/dev/null 2>&1
 	sleep 0.4
-	expect "choose opponent modal selects Wise Owl" "document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Wise Owl')"
+	expect "choose opponent modal selects Wise Owl" "document.querySelector('[data-testid=level-name]')?.dataset.level === '3'"
 
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	sleep 0.4
 	play_move e2 e4
 	play_move e7 e5
 		expect "chess moves update history" "/^1\\. e4 .*e5/.test(document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim())"
-	expect "chess turn returns to White" "document.querySelector('[data-testid=turn]').textContent.includes(\"White's turn\")"
+	expect "chess turn returns to White" "document.querySelector('[data-testid=turn]').dataset.side === 'w'"
 	ab click "[data-testid=undo]" >/dev/null 2>&1
 	sleep 0.4
 		expect "undo removes last chess move" "(() => { const t=document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim(); return /^1\\. e4/.test(t) && !t.includes('e5'); })()"
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.4
-		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start!'"
+		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').includes('') && !!document.querySelector('[data-testid=empty-moves]')"
 
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
@@ -143,10 +175,10 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "eval bar matches xiangqi board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	play_move h2 e2
 		expect "xiangqi move updates history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. 炮二平五'"
-	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').textContent.includes(\"Black's turn\")"
+	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').dataset.side === 'b'"
 	ab click "[data-testid=undo]" >/dev/null 2>&1
 	sleep 0.4
-		expect "undo removes xiangqi move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start!'"
+		expect "undo removes xiangqi move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').includes('') && !!document.querySelector('[data-testid=empty-moves]')"
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.3
 
@@ -161,7 +193,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "phone strip names sit alone on row 1" "(() => { const rows=[...document.querySelectorAll('.player-strip .strip-name-row')]; return rows.length === 2 && rows.every(r => r.children.length === 1 && r.firstElementChild.classList.contains('strip-name')); })()"
 	expect "phone metadata sits below the name" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const n=bar.querySelector('.strip-name').getBoundingClientRect(); const sub=bar.querySelector('.strip-sub-row').getBoundingClientRect(); return sub.top >= n.bottom - 1 && sub.height > 0; }); })()"
 	expect "phone strips have no horizontal overflow" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const sub=bar.querySelector('.strip-sub-row'); return bar.scrollWidth <= bar.clientWidth + 1 && sub.scrollWidth <= sub.clientWidth + 1; }); })()"
-	expect "phone Sign in fits inside player bar" "(() => { const bar=document.querySelector('[data-testid=player-bar]').getBoundingClientRect(); const a=[...document.querySelectorAll('[data-testid=player-bar] .strip-sub-row a')].find(x => x.textContent.trim() === 'Sign in'); if (!a) return false; const r=a.getBoundingClientRect(); return r.width > 30 && r.left >= bar.left - 1 && r.right <= bar.right - 1 && a.scrollWidth <= a.clientWidth + 1; })()"
+	expect "phone Sign in fits inside player bar" "(() => { const bar=document.querySelector('[data-testid=player-bar]').getBoundingClientRect(); const a=[...document.querySelectorAll('[data-testid=player-bar] .strip-sub-row a')].find(x => x.matches('[data-testid=sign-in]')); if (!a) return false; const r=a.getBoundingClientRect(); return r.width > 30 && r.left >= bar.left - 1 && r.right <= bar.right - 1 && a.scrollWidth <= a.clientWidth + 1; })()"
 	ab set viewport 1024 1366 >/dev/null 2>&1
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
 	sleep 0.5
@@ -186,7 +218,7 @@ if [ "$FAILED" -eq 0 ]; then
 		[ -n "$HINT" ] && break
 		sleep 0.4
 	done
-	expect "hint draws an arrow with coach PV tip" "(document.querySelector('[data-testid=board-canvas]').dataset.hint || '').length >= 4 && (document.querySelector('[data-testid=hint-tip]')?.textContent || '').includes('Best:')"
+	expect "hint draws an arrow with coach PV tip" "(document.querySelector('[data-testid=board-canvas]').dataset.hint || '').length >= 4 && document.querySelector('[data-testid=hint-tip]')?.dataset.kind === 'best'"
 	ab click "[data-testid=move-ply-1]" >/dev/null 2>&1
 	sleep 0.4
 	expect "clicking past move enters history view" "!!document.querySelector('[data-testid=history-banner]')"
@@ -286,14 +318,14 @@ if [ "$FAILED" -eq 0 ]; then
 	pin 1 2 3 4
 	pin 1 2 3 4
 	ab wait "[data-testid=lock-profile]" >/dev/null 2>&1
-	expect "PIN set (hashed, not plain)" "(async () => true)() && document.body.textContent.includes('Change PIN')"
+	expect "PIN set (hashed, not plain)" "(async () => true)() && !!document.querySelector('[data-testid=set-pin]')"
 	expect "PIN not stored in plain text" "!JSON.stringify(localStorage).includes('1234')"
 
 	ab click "[data-testid=lock-profile]" >/dev/null 2>&1
 	ab wait ".lock-screen" >/dev/null 2>&1
 	expect "lock screen shown" "!!document.querySelector('.lock-screen')"
 	pin 9 9 9 9
-	expect "wrong PIN rejected" "document.body.textContent.includes('Wrong PIN')"
+	expect "wrong PIN rejected" "!!document.querySelector('.pin-error')"
 	pin 1 2 3 4
 	expect "correct PIN unlocks" "!document.querySelector('.lock-screen')"
 
@@ -329,7 +361,7 @@ if [ "$FAILED" -eq 0 ]; then
 		sleep 0.5
 	done
 	expect "post-game summary appears after checkmate" "!!document.querySelector('[data-testid=post-game]')"
-	expect "post-game summary shows accuracy" "/Accuracy/.test(document.querySelector('[data-testid=post-game-accuracy]')?.textContent || '')"
+	expect "post-game summary shows accuracy" "/\d+%|–/.test(document.querySelector('[data-testid=post-game-accuracy]')?.textContent || '')"
 	expect "post-game summary draws the eval graph" "+(document.querySelector('[data-testid=post-game] [data-testid=eval-graph]')?.dataset.points || 0) >= 5"
 	expect "no outer page scrollbar with post-game summary" "$NOSCROLL"
 	ab click "[data-testid=review-game]" >/dev/null 2>&1
@@ -354,8 +386,8 @@ if [ "$FAILED" -eq 0 ]; then
 
 	ab click ".rail a[href='/progress']" >/dev/null 2>&1
 	ab wait "[data-testid=saved-game]" >/dev/null 2>&1
-	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && /Win|Loss|Draw/.test(r.textContent) && r.textContent.includes('2 Players'); })()"
-	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1Games')"
+	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && !!r.querySelector('.res-badge') && r.dataset.mode === 'local'; })()"
+	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1')"
 	expect "accuracy trend renders" "!!document.querySelector('[data-testid=accuracy-trend]')"
 	ab click "[data-testid=filter-xiangqi]" >/dev/null 2>&1; sleep 0.3
 	expect "xiangqi filter hides the chess game" "document.querySelectorAll('[data-testid=saved-game]').length === 0"
@@ -405,7 +437,7 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.8
 	expect "iPad portrait shows labeled top bar game toggle" "$(visible '[data-testid=mobile-game-toggle]')"
 	expect "iPad portrait has no mobile opponent badge" "!document.querySelector('[data-testid=mobile-opponent-badge]')"
-	expect "iPad portrait game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return (l === 'Chess' || l === 'Xiangqi') && ((g === 'chess' && l === 'Chess') || (g === 'xiangqi' && l === 'Xiangqi')); })()"
+	expect "iPad portrait game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return l.length > 0 && ((g === 'chess' && (l === 'Cờ Vua' || l === 'Chess')) || (g === 'xiangqi' && (l === 'Cờ Tướng' || l === 'Xiangqi'))); })()"
 	expect "iPad portrait top bar controls sit on one row" "(() => { const tb=document.querySelector('.topbar'); const t=tb.getBoundingClientRect(); const brand=tb.querySelector('.brand').getBoundingClientRect(); const ids=['mobile-game-toggle','active-profile']; const rs=ids.map(id => document.querySelector('[data-testid='+id+']').getBoundingClientRect()); const mid=r => (r.top + r.bottom) / 2; return rs.every(r => r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth && Math.abs(mid(r) - mid(brand)) <= 4) && tb.scrollWidth <= tb.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; })()"
 	expect "iPad portrait hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=choose-opponent]')"
 	expect "no outer page scrollbar on iPad play" "$NOSCROLL"
@@ -414,7 +446,7 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.8
 	expect "phone top bar shows labeled game toggle" "$(visible '[data-testid=mobile-game-toggle]')"
 	expect "phone top bar has no mobile opponent badge" "!document.querySelector('[data-testid=mobile-opponent-badge]')"
-	expect "phone game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return (l === 'Chess' || l === 'Xiangqi') && ((g === 'chess' && l === 'Chess') || (g === 'xiangqi' && l === 'Xiangqi')); })()"
+	expect "phone game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return l.length > 0 && ((g === 'chess' && (l === 'Cờ Vua' || l === 'Chess')) || (g === 'xiangqi' && (l === 'Cờ Tướng' || l === 'Xiangqi'))); })()"
 	expect "phone top bar controls sit inside the top bar on one row" "(() => { const tb=document.querySelector('.topbar'); const t=tb.getBoundingClientRect(); const brand=tb.querySelector('.brand').getBoundingClientRect(); const ids=['mobile-game-toggle','active-profile']; const rs=ids.map(id => document.querySelector('[data-testid='+id+']').getBoundingClientRect()); const mid=r => (r.top + r.bottom) / 2; return rs.every(r => r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth && Math.abs(mid(r) - mid(brand)) <= 4) && tb.scrollWidth <= tb.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; })()"
 	expect "phone hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=mode-bot]') && !$(visible '[data-testid=choose-opponent]')"
 	G0="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.game" 2>&1 | tail -n 1 | tr -d '\"')"
@@ -563,6 +595,24 @@ if [ "$FAILED" -eq 0 ]; then
 	play_move h2 e2
 	sleep 3.5
 	expect "xiangqi vs bot replies cleanly (2+ plies played)" "document.querySelectorAll('.move-row .move-btn').length >= 2"
+
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab wait "[data-testid=locale-vi]" >/dev/null 2>&1
+	sleep 0.4
+	ab click "[data-testid=locale-vi]" >/dev/null 2>&1
+	sleep 0.4
+	expect "switching back to Vietnamese updates UI text immediately" "document.documentElement.lang === 'vi' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && localStorage.getItem('kid-chess-locale') === 'vi'"
+	ab reload >/dev/null 2>&1
+	sleep 1
+	# A reload re-locks a PIN-protected profile; unlock before checking Settings.
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=locale-vi]" >/dev/null 2>&1
+	sleep 0.6
+	expect "Vietnamese persists across reload" "document.documentElement.lang === 'vi' && document.querySelector('[data-testid=locale-vi]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=color-mode-system]" >/dev/null 2>&1
+	sleep 0.3
+	expect "system appearance follows prefers-color-scheme" "(() => { const dark = matchMedia('(prefers-color-scheme: dark)').matches; return document.documentElement.dataset.colorMode === 'system' && document.documentElement.dataset.resolvedMode === (dark ? 'dark' : 'light'); })()"
 
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"

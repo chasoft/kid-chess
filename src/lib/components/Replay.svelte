@@ -11,6 +11,7 @@
 		type MoveCounts
 	} from '#lib/analytics/analytics.js';
 	import type { GameType } from '#lib/types.js';
+	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let {
 		gameType,
@@ -21,7 +22,7 @@
 		title,
 		flipped = false,
 		onclose,
-		closeLabel = 'Close'
+		closeLabel = undefined
 	}: {
 		gameType: GameType;
 		moves: string;
@@ -84,7 +85,7 @@
 			<strong class="title" data-testid="replay-title">{title}</strong>
 			<button type="button" class="btn" data-testid="replay-close" onclick={onclose}>
 				<Icon name="close" size={14} />
-				<span>{closeLabel}</span>
+				<span>{closeLabel ?? t('replay.close')}</span>
 			</button>
 		</div>
 
@@ -95,7 +96,11 @@
 			</span>
 			<div class="q-pills">
 				{#each MOVE_QUALITIES as q (q)}
-					<span class="q-pill" title={QUALITY_INFO[q].label} style:--c={QUALITY_INFO[q].color}>
+					<span
+						class="q-pill"
+						title={t(('quality.' + q) as MessageKey)}
+						style:--c={QUALITY_INFO[q].color}
+					>
 						<span class="q-pill-dot"></span>
 						<span>{moveCounts[q]}</span>
 					</span>
@@ -109,22 +114,22 @@
 
 		<p class="now" data-testid="replay-move">
 			{#if at === 0}
-				Starting position
+				{t('replay.start')}
 			{:else}
 				{Math.ceil(at / 2)}. {frame.side === 'b' ? '… ' : ''}{frame.label}
 				{#if point?.quality}
-					· {QUALITY_INFO[point.quality].label}
+					· {t(('quality.' + point.quality) as MessageKey)}
 				{/if}
 			{/if}
 			<span class="muted">({at}/{lastPly})</span>
 		</p>
 
-		<div class="controls" role="group" aria-label="Replay controls">
+		<div class="controls" role="group" aria-label={t('replay.controls')}>
 			<button
 				type="button"
 				class="btn"
 				data-testid="replay-first"
-				aria-label="First move"
+				aria-label={t('replay.first')}
 				onclick={() => go(0)}
 				disabled={at === 0}
 			>
@@ -134,7 +139,7 @@
 				type="button"
 				class="btn"
 				data-testid="replay-prev"
-				aria-label="Previous move"
+				aria-label={t('replay.prev')}
 				onclick={() => go(at - 1)}
 				disabled={at === 0}
 			>
@@ -144,7 +149,7 @@
 				type="button"
 				class="btn"
 				data-testid="replay-next"
-				aria-label="Next move"
+				aria-label={t('replay.next')}
 				onclick={() => go(at + 1)}
 				disabled={at === lastPly}
 			>
@@ -154,7 +159,7 @@
 				type="button"
 				class="btn"
 				data-testid="replay-last"
-				aria-label="Last move"
+				aria-label={t('replay.last')}
 				onclick={() => go(lastPly)}
 				disabled={at === lastPly}
 			>

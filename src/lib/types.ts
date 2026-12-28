@@ -1,6 +1,8 @@
 import type { EvalPoint, MoveCounts } from '#lib/analytics/analytics.js';
 import type { PieceStyleId } from '#lib/board/pieces.js';
 import type { XiangqiBoardStyleId, XiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
+import type { ColorMode } from '#lib/color-mode.js';
+import type { Locale } from '#lib/i18n/types.js';
 
 export const THEME_IDS = [
 	'classic-wood',
@@ -25,6 +27,10 @@ export interface Profile {
 	xiangqiPieceStyle?: XiangqiPieceStyleId;
 	/** Xiangqi board style; missing means Classic Frame. */
 	xiangqiBoardStyle?: XiangqiBoardStyleId;
+	/** UI language; missing means the device setting (Vietnamese by default). */
+	locale?: Locale;
+	/** Light / dark / system appearance; missing means the device setting. */
+	colorMode?: ColorMode;
 	preferredGame: GameType;
 	soundEnabled: boolean;
 	pinHash?: string;

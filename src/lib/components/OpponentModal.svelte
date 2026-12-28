@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { LEVELS } from '#lib/engine/levels.js';
+	import { t, tDynamic } from '#lib/i18n/index.svelte.js';
 	import type { Side } from '#lib/game/types.js';
 	import type { GameType } from '#lib/types.js';
 	import BotAvatar from './BotAvatar.svelte';
@@ -40,7 +41,7 @@
 		}
 	});
 
-	const firstSideName = $derived(gameType === 'xiangqi' ? 'Red' : 'White');
+	const firstSideName = $derived(gameType === 'xiangqi' ? t('side.red') : t('side.white'));
 
 	function start() {
 		const side: Side = pickedSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : pickedSide;
@@ -60,23 +61,25 @@
 			class="modal-panel opp-modal"
 			role="dialog"
 			aria-modal="true"
-			aria-label="Choose Opponent"
+			aria-label={t('opp.title')}
 			data-testid="opponent-modal"
 		>
 			<div class="modal-head opp-head">
 				<div>
-					<h2>Choose Opponent</h2>
+					<h2>{t('opp.title')}</h2>
 					<p class="muted opp-sub">
-						{gameType === 'xiangqi' ? 'Xiangqi · Beat Dad Ladder' : 'Chess · Beat Dad Ladder'}
+						{t('opp.subtitle', {
+							game: gameType === 'xiangqi' ? t('game.xiangqi') : t('game.chess')
+						})}
 					</p>
 				</div>
-				<button type="button" class="icon-close" aria-label="Close" onclick={onclose}>
+				<button type="button" class="icon-close" aria-label={t('opp.close')} onclick={onclose}>
 					<Icon name="close" size={18} />
 				</button>
 			</div>
 
 			<div class="modal-body opp-body" data-testid="opponent-modal-body">
-				<div class="segmented opp-tabs" role="tablist" aria-label="Game mode">
+				<div class="segmented opp-tabs" role="tablist" aria-label={t('opp.mode')}>
 					<button
 						type="button"
 						role="tab"
@@ -85,7 +88,7 @@
 						onclick={() => (tab = 'bot')}
 					>
 						<Icon name="bot" size={16} />
-						<span>Play vs Bot</span>
+						<span>{t('opp.playVsBot')}</span>
 					</button>
 					<button
 						type="button"
@@ -95,7 +98,7 @@
 						onclick={() => (tab = 'hotseat')}
 					>
 						<Icon name="two-players" size={16} />
-						<span>2 Players (Pass &amp; Play)</span>
+						<span>{t('opp.twoPlayersPass')}</span>
 					</button>
 				</div>
 
@@ -114,10 +117,10 @@
 									<BotAvatar variant={l.icon} size={44} />
 									<div class="bot-title">
 										<div class="bot-name-row">
-											<strong>{l.name}</strong>
+											<strong>{tDynamic('level.' + l.level + '.name')}</strong>
 											<span class="elo-pill">~{l.elo}</span>
 										</div>
-										<div class="stars" aria-label={'Difficulty ' + l.level + ' of 6'}>
+										<div class="stars" aria-label={t('opp.difficulty', { level: l.level })}>
 											{#each [0, 1, 2, 3, 4, 5] as i (i)}
 												<span class={['star-ico', { on: i < l.level }]}>
 													<Icon name={i < l.level ? 'star-filled' : 'star'} size={12} />
@@ -126,20 +129,20 @@
 										</div>
 									</div>
 									{#if beaten}
-										<span class="beaten-badge" title="Beaten">
+										<span class="beaten-badge" title={t('opp.beaten')}>
 											<Icon name="check" size={12} strokeWidth={2.8} />
-											<span>Beaten</span>
+											<span>{t('opp.beaten')}</span>
 										</span>
 									{/if}
 								</div>
-								<p class="bot-tag">{l.tagline}</p>
+								<p class="bot-tag">{tDynamic('level.' + l.level + '.tag')}</p>
 							</button>
 						{/each}
 					</div>
 
 					<div class="side-row">
-						<span class="side-label">Play as</span>
-						<div class="segmented side-seg" role="group" aria-label="Choose your side">
+						<span class="side-label">{t('opp.playAs')}</span>
+						<div class="segmented side-seg" role="group" aria-label={t('opp.chooseSide')}>
 							<button
 								type="button"
 								aria-pressed={pickedSide === 'w'}
@@ -156,7 +159,7 @@
 								onclick={() => (pickedSide = 'b')}
 							>
 								<span class="swatch-dot black"></span>
-								<span>Black</span>
+								<span>{t('side.black')}</span>
 							</button>
 							<button
 								type="button"
@@ -165,7 +168,7 @@
 								onclick={() => (pickedSide = 'random')}
 							>
 								<Icon name="shuffle" size={14} />
-								<span>Random</span>
+								<span>{t('side.random')}</span>
 							</button>
 						</div>
 					</div>
@@ -173,10 +176,9 @@
 					<div class="hotseat-card">
 						<BotAvatar variant="hotseat" size={56} />
 						<div>
-							<h3>Pass &amp; Play on one screen</h3>
+							<h3>{t('opp.hotseatTitle')}</h3>
 							<p class="muted">
-								Take turns playing with Dad, a sibling, or a friend on the same device. Undo, hints,
-								and threat highlights are available whenever you want!
+								{t('opp.hotseatText')}
 							</p>
 						</div>
 					</div>
@@ -184,7 +186,7 @@
 			</div>
 
 			<div class="modal-foot opp-foot">
-				<button type="button" class="btn" onclick={onclose}>Cancel</button>
+				<button type="button" class="btn" onclick={onclose}>{t('opp.cancel')}</button>
 				<button
 					type="button"
 					class="btn btn-primary opp-start"
@@ -192,7 +194,7 @@
 					onclick={start}
 				>
 					<Icon name="play" size={15} />
-					<span>Start Game</span>
+					<span>{t('opp.start')}</span>
 				</button>
 			</div>
 		</div>

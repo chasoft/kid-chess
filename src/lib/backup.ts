@@ -2,6 +2,8 @@ import { db } from '#lib/db.js';
 import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
 import { isPieceStyleId } from '#lib/board/pieces.js';
 import { isXiangqiBoardStyleId, isXiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
+import { isColorMode } from '#lib/color-mode.js';
+import { isLocale } from '#lib/i18n/types.js';
 import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
 
 export const BACKUP_FORMAT = 'kidchess';
@@ -25,7 +27,17 @@ export interface MergeSummary {
 	skipped: number;
 }
 
-export class BackupError extends Error {}
+export type BackupErrorCode = 'invalidJson' | 'notBackup' | 'version' | 'missing' | 'empty';
+
+export class BackupError extends Error {
+	constructor(
+		message: string,
+		readonly code: BackupErrorCode,
+		readonly version?: unknown
+	) {
+		super(message);
+	}
+}
 
 export async function exportBackup(): Promise<Backup> {
 	const [profiles, games] = await Promise.all([db.profiles.toArray(), db.games.toArray()]);
@@ -60,6 +72,8 @@ function isProfile(v: unknown): v is Profile {
 		(p.pieceStyle === undefined || isPieceStyleId(p.pieceStyle)) &&
 		(p.xiangqiPieceStyle === undefined || isXiangqiPieceStyleId(p.xiangqiPieceStyle)) &&
 		(p.xiangqiBoardStyle === undefined || isXiangqiBoardStyleId(p.xiangqiBoardStyle)) &&
+		(p.locale === undefined || isLocale(p.locale)) &&
+		(p.colorMode === undefined || isColorMode(p.colorMode)) &&
 		isGameType(p.preferredGame) &&
 		typeof p.soundEnabled === 'boolean' &&
 		pinOk &&
@@ -116,26 +130,30 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 	try {
 		data = JSON.parse(text);
 	} catch {
-		throw new BackupError('This file is not a Kid Chess backup (invalid JSON).');
+		throw new BackupError('This file is not a Kid Chess backup (invalid JSON).', 'invalidJson');
 	}
 	if (typeof data !== 'object' || data === null) {
-		throw new BackupError('This file is not a Kid Chess backup.');
+		throw new BackupError('This file is not a Kid Chess backup.', 'notBackup');
 	}
 	const d = data as Record<string, unknown>;
 	if (d.format !== BACKUP_FORMAT) {
-		throw new BackupError('This file is not a Kid Chess backup.');
+		throw new BackupError('This file is not a Kid Chess backup.', 'notBackup');
 	}
 	if (d.version !== BACKUP_VERSION) {
-		throw new BackupError(`Unsupported backup version: ${String(d.version)}.`);
+		throw new BackupError(
+			`Unsupported backup version: ${String(d.version)}.`,
+			'version',
+			d.version
+		);
 	}
 	if (!Array.isArray(d.profiles) || !Array.isArray(d.games)) {
-		throw new BackupError('This backup is missing profiles or games.');
+		throw new BackupError('This backup is missing profiles or games.', 'missing');
 	}
 	const profiles = d.profiles.filter(isProfile);
 	const games = d.games.filter(isGame);
 	const skipped = d.profiles.length - profiles.length + (d.games.length - games.length);
 	if (skipped > 0 && profiles.length === 0 && games.length === 0) {
-		throw new BackupError('This backup has no valid profiles or games.');
+		throw new BackupError('This backup has no valid profiles or games.', 'empty');
 	}
 	return {
 		backup: {

@@ -27,6 +27,11 @@ const game = (over: Partial<Game> = {}): Game => ({
 	result: 'win',
 	moves: '',
 	accuracy: null,
+	mode: 'local',
+	botLevel: null,
+	playerSide: 'w',
+	evals: [],
+	moveCounts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
 	createdAt: '2026-01-01T00:00:00.000Z',
 	updatedAt: '2026-01-01T00:00:00.000Z',
 	...over

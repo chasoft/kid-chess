@@ -607,33 +607,6 @@ export class BoardRenderer {
 			}
 		}
 
-		// 12. Infinite board: grid lines continue past the outer border and fade out
-		const ext = Math.max(0, pad - gap - Math.max(2, cell * 0.06));
-		if (ext > 2) {
-			const fadeLine = (x1: number, y1: number, x2: number, y2: number) => {
-				const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-				grad.addColorStop(0, xqLine);
-				grad.addColorStop(1, 'transparent');
-				ctx.strokeStyle = grad;
-				ctx.beginPath();
-				ctx.moveTo(x1, y1);
-				ctx.lineTo(x2, y2);
-				ctx.stroke();
-			};
-			ctx.lineWidth = lw;
-			ctx.globalAlpha = 0.5;
-			ctx.lineCap = 'butt';
-			for (let f = 0; f < 9; f++) {
-				fadeLine(X(f), Y(0) - gap, X(f), Y(0) - gap - ext);
-				fadeLine(X(f), Y(9) + gap, X(f), Y(9) + gap + ext);
-			}
-			for (let r = 0; r < 10; r++) {
-				fadeLine(X(0) - gap, Y(r), X(0) - gap - ext, Y(r));
-				fadeLine(X(8) + gap, Y(r), X(8) + gap + ext, Y(r));
-			}
-			ctx.globalAlpha = 1;
-		}
-
 		// 13. Dissolve the wooden surface into the page background toward every edge
 		const fx = Math.max(4, pad * 0.62);
 		const fy = Math.max(4, pad * 0.62);

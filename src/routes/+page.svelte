@@ -124,13 +124,16 @@
 	$effect(() => {
 		playHeader.active = true;
 		playHeader.gameType = gameType;
-		playHeader.mode = mode;
-		playHeader.botName = currentBot.name;
-		playHeader.botIcon = currentBot.icon;
 		playHeader.toggleGame = () => void choose(gameType === 'chess' ? 'xiangqi' : 'chess');
-		playHeader.openOpponent = () => (opponentModalOpen = true);
 		return () => (playHeader.active = false);
 	});
+
+	function onStripKey(e: KeyboardEvent) {
+		if (e.target !== e.currentTarget) return;
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		opponentModalOpen = true;
+	}
 
 	onMount(() => {
 		const unlock = () => unlockAudio();
@@ -932,9 +935,27 @@
 	<div class="play-layout">
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label="Chess board">
-			<div class="player-strip" style:width={stripWidthStyle} data-testid="opponent-bar">
+			<div
+				class="player-strip clickable"
+				style:width={stripWidthStyle}
+				data-testid="opponent-bar"
+				role="button"
+				tabindex="0"
+				aria-haspopup="dialog"
+				aria-label="Choose opponent"
+				onclick={() => (opponentModalOpen = true)}
+				onkeydown={onStripKey}
+			>
 				<div class="strip-left">
-					<BotAvatar variant={mode === 'bot' ? currentBot.icon : 'hotseat'} size={34} />
+					{#if mode === 'bot'}
+						<span class="strip-avatar engine" data-testid="engine-avatar" aria-hidden="true">
+							<Icon name="computer" size={22} strokeWidth={1.9} />
+						</span>
+					{:else}
+						<span class="strip-avatar" aria-hidden="true">
+							<BotAvatar variant="hotseat" size={40} />
+						</span>
+					{/if}
 					<div class="strip-meta">
 						<div class="strip-name-row">
 							<strong class="strip-name" data-testid="level-name">
@@ -953,9 +974,9 @@
 								<span class="elo-chip">Pass & Play</span>
 							{/if}
 							{#if thinking}
-								<span class="thinking-pill">
+								<span class="thinking-pill badge" data-testid="thinking-badge">
 									<span class="pulse-dot"></span>
-									Thinking…
+									Thinking
 								</span>
 							{:else if loadPct !== null}
 								<span class="thinking-pill">Loading {loadPct}%</span>
@@ -973,15 +994,10 @@
 						</div>
 					</div>
 				</div>
-				<button
-					type="button"
-					class="btn strip-change"
-					data-testid="change-opponent"
-					onclick={() => (opponentModalOpen = true)}
-				>
+				<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
 					<span>Change</span>
 					<Icon name="chevron-right" size={14} />
-				</button>
+				</span>
 			</div>
 
 			<div class="stage-row" data-testid="board-stage">
@@ -1011,13 +1027,25 @@
 				</div>
 			</div>
 
-			<div class="player-strip" style:width={stripWidthStyle} data-testid="player-bar">
+			<div
+				class="player-strip clickable"
+				style:width={stripWidthStyle}
+				data-testid="player-bar"
+				role="button"
+				tabindex="0"
+				aria-haspopup="dialog"
+				aria-label="Choose player"
+				onclick={() => (opponentModalOpen = true)}
+				onkeydown={onStripKey}
+			>
 				<div class="strip-left">
-					{#if app.active}
-						<span class="kid-badge" aria-hidden="true">{app.active.avatar}</span>
-					{:else}
-						<BotAvatar variant="player" size={34} />
-					{/if}
+					<span class="strip-avatar" aria-hidden="true">
+						{#if app.active}
+							<span class="kid-badge">{app.active.avatar}</span>
+						{:else}
+							<BotAvatar variant="player" size={40} />
+						{/if}
+					</span>
 					<div class="strip-meta">
 						<div class="strip-name-row">
 							<strong class="strip-name">
@@ -1041,7 +1069,13 @@
 								{sideName(bottomSide)}
 							</span>
 							{#if !app.active}
-								<a class="quick-profile-link" href={resolve('/profiles')}>Sign in</a>
+								<a
+									class="quick-profile-link"
+									href={resolve('/profiles')}
+									onclick={(e) => e.stopPropagation()}
+								>
+									Sign in
+								</a>
 							{/if}
 							<div class="strip-caps">
 								{#each captured[bottomSide] as role, i (i)}
@@ -1578,13 +1612,53 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px;
-		padding: 6px 10px;
+		padding: 3px 10px;
 		border-radius: 8px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		box-shadow: var(--shadow);
 		flex-shrink: 0;
 		min-height: 46px;
+	}
+
+	.player-strip.clickable {
+		cursor: pointer;
+		transition:
+			border-color 120ms ease,
+			background 120ms ease;
+	}
+
+	.player-strip.clickable:hover {
+		border-color: var(--accent);
+	}
+
+	.player-strip.clickable:active {
+		background: var(--surface-2);
+	}
+
+	.player-strip.clickable:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
+	.strip-avatar {
+		width: 40px;
+		height: 40px;
+		border-radius: 6px;
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+
+	.strip-avatar.engine {
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		color: var(--text);
+	}
+
+	.strip-avatar :global(.bot-avatar) {
+		border-radius: 6px;
 	}
 
 	.strip-left {
@@ -1596,8 +1670,8 @@
 	}
 
 	.kid-badge {
-		width: 34px;
-		height: 34px;
+		width: 40px;
+		height: 40px;
 		border-radius: 6px;
 		background: var(--accent-soft);
 		display: grid;
@@ -1610,7 +1684,7 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 2px;
+		gap: 0;
 		min-width: 0;
 		flex: 1;
 	}
@@ -1620,7 +1694,8 @@
 		align-items: center;
 		gap: 6px;
 		min-width: 0;
-		min-height: 16px;
+		min-height: 15px;
+		line-height: 1.1;
 		flex-wrap: nowrap;
 	}
 
@@ -1634,6 +1709,7 @@
 
 	.strip-name {
 		font-size: 14px;
+		line-height: 1.2;
 		font-weight: 800;
 		white-space: nowrap;
 		overflow: hidden;
@@ -1671,6 +1747,17 @@
 
 	.thinking-pill.warn {
 		color: var(--danger);
+	}
+
+	.thinking-pill.badge {
+		gap: 4px;
+		padding: 0 6px;
+		border-radius: 4px;
+		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+		background: var(--accent-soft);
+		font-size: 11px;
+		line-height: 14px;
+		flex-shrink: 0;
 	}
 
 	.pulse-dot {
@@ -1716,10 +1803,17 @@
 	}
 
 	.strip-change {
-		min-height: 32px;
-		padding: 0 10px;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 28px;
+		padding: 0 8px;
 		font-size: 12.5px;
+		font-weight: 700;
 		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--muted);
 		flex-shrink: 0;
 	}
 
@@ -2426,8 +2520,8 @@
 			gap: 6px;
 		}
 		.player-strip {
-			padding: 5px 8px;
-			min-height: 42px;
+			padding: 3px 8px;
+			min-height: 46px;
 		}
 		.play-panel {
 			height: auto;

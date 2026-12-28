@@ -7,6 +7,7 @@
 		| 'users'
 		| 'settings'
 		| 'bot'
+		| 'computer'
 		| 'two-players'
 		| 'hint'
 		| 'shield'
@@ -103,6 +104,10 @@
 		<circle cx="9" cy="13.5" r="1" fill="currentColor" />
 		<circle cx="15" cy="13.5" r="1" fill="currentColor" />
 		<path d="M2 13h2M20 13h2" />
+	{:else if name === 'computer'}
+		<rect x="3" y="4" width="18" height="12" rx="1.5" />
+		<path d="M8 20h8" />
+		<path d="M12 16v4" />
 	{:else if name === 'hint'}
 		<path d="M9 18h6" />
 		<path d="M10 22h4" />

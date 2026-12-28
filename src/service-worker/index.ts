@@ -18,7 +18,13 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+	// New versions activate right away; the page reloads itself once and shows a toast.
+	event.waitUntil(
+		caches
+			.open(CACHE)
+			.then((cache) => cache.addAll(PRECACHE))
+			.then(() => self.skipWaiting())
+	);
 });
 
 self.addEventListener('activate', (event) => {
@@ -32,7 +38,7 @@ self.addEventListener('activate', (event) => {
 	);
 });
 
-// The page asks the waiting worker to take over when the kid taps "Update".
+// The page asks a waiting worker to take over during an automatic update.
 self.addEventListener('message', (event) => {
 	if (event.data === 'SKIP_WAITING') void self.skipWaiting();
 });

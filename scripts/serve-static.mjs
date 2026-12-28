@@ -18,7 +18,7 @@ const types = {
 
 createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
-	let file = join(dir, normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''));
+	let file = join(dir, normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.([/\\]))+/, ''));
 	try {
 		if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
 	} catch {
@@ -29,7 +29,8 @@ createServer(async (req, res) => {
 		res.writeHead(200, {
 			'content-type': types[extname(file)] ?? 'application/octet-stream',
 			'cross-origin-opener-policy': 'same-origin',
-			'cross-origin-embedder-policy': 'credentialless',
+			'cross-origin-embedder-policy': 'require-corp',
+			'cross-origin-resource-policy': 'same-origin',
 			'cache-control': 'no-cache'
 		});
 		res.end(body);

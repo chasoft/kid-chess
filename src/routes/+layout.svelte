@@ -29,6 +29,28 @@
 	onMount(() => {
 		pwa.init();
 		void app.load();
+
+		// Native-app lock: block iOS/iPadOS Safari pinch-zoom gestures and Ctrl/Cmd+wheel zoom.
+		const stopGesture = (e: Event) => e.preventDefault();
+		const stopPinch = (e: TouchEvent) => {
+			if (e.touches.length > 1) e.preventDefault();
+		};
+		const stopWheelZoom = (e: WheelEvent) => {
+			if (e.ctrlKey || e.metaKey) e.preventDefault();
+		};
+		document.addEventListener('gesturestart', stopGesture, { passive: false });
+		document.addEventListener('gesturechange', stopGesture, { passive: false });
+		document.addEventListener('gestureend', stopGesture, { passive: false });
+		document.addEventListener('touchmove', stopPinch, { passive: false });
+		window.addEventListener('wheel', stopWheelZoom, { passive: false });
+
+		return () => {
+			document.removeEventListener('gesturestart', stopGesture);
+			document.removeEventListener('gesturechange', stopGesture);
+			document.removeEventListener('gestureend', stopGesture);
+			document.removeEventListener('touchmove', stopPinch);
+			window.removeEventListener('wheel', stopWheelZoom);
+		};
 	});
 
 	async function unlock(pin: string) {

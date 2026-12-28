@@ -17,6 +17,22 @@ const PRECACHE = [
 		.map((asset) => resolve(asset.path))
 ];
 
+/** Ensure cached/served same-origin responses preserve COOP/COEP/CORP for Safari SharedArrayBuffer. */
+function withCoiHeaders(response: Response, isNavigate: boolean): Response {
+	if (!response.ok || response.type === 'opaque') return response;
+	const headers = new Headers(response.headers);
+	headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+	if (isNavigate) {
+		headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+		headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers
+	});
+}
+
 self.addEventListener('install', (event) => {
 	// New versions activate right away; the page reloads itself once and shows a toast.
 	event.waitUntil(
@@ -58,18 +74,19 @@ self.addEventListener('fetch', (event) => {
 				try {
 					const response = await fetch(request);
 					if (response.ok) void cache.put(SHELL, response.clone());
-					return response;
+					return withCoiHeaders(response, true);
 				} catch {
-					return (await cache.match(SHELL)) ?? Response.error();
+					const cachedShell = await cache.match(SHELL);
+					return cachedShell ? withCoiHeaders(cachedShell, true) : Response.error();
 				}
 			}
 
 			const cached = await cache.match(url.pathname);
-			if (cached) return cached;
+			if (cached) return withCoiHeaders(cached, false);
 
 			const response = await fetch(request);
 			if (response.ok) void cache.put(url.pathname, response.clone());
-			return response;
+			return withCoiHeaders(response, false);
 		})()
 	);
 });

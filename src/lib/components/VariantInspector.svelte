@@ -39,6 +39,52 @@
 	/** 0 = base position before the move; 1..N = stepped along the selected variation PV. */
 	let step = $state(0);
 	let showActual = $state(false);
+	let maximized = $state(false);
+	let customSize = $state<{ width: number; height: number } | null>(null);
+	let panelEl: HTMLDivElement | undefined = $state();
+	let resizing = $state(false);
+	let resizeOrigin = { x: 0, y: 0, width: 0, height: 0 };
+
+	$effect(() => {
+		if (!open) {
+			maximized = false;
+			resizing = false;
+		}
+	});
+
+	function toggleMaximize() {
+		maximized = !maximized;
+	}
+
+	function onResizeDown(e: PointerEvent) {
+		if (maximized || !panelEl) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const rect = panelEl.getBoundingClientRect();
+		resizeOrigin = { x: e.clientX, y: e.clientY, width: rect.width, height: rect.height };
+		resizing = true;
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+
+	function onResizeMove(e: PointerEvent) {
+		if (!resizing) return;
+		const maxW = Math.max(520, window.innerWidth - 24);
+		const maxH = Math.max(420, window.innerHeight - 24);
+		const width = Math.round(
+			Math.min(maxW, Math.max(520, resizeOrigin.width + (e.clientX - resizeOrigin.x)))
+		);
+		const height = Math.round(
+			Math.min(maxH, Math.max(420, resizeOrigin.height + (e.clientY - resizeOrigin.y)))
+		);
+		customSize = { width, height };
+	}
+
+	function onResizeUp(e: PointerEvent) {
+		if (!resizing) return;
+		resizing = false;
+		const target = e.currentTarget as HTMLElement;
+		if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
+	}
 
 	const baseGame = $derived.by(() => {
 		const g = createGame(gameType);
@@ -177,18 +223,23 @@
 
 {#if open}
 	<div
-		class="modal-backdrop vi-backdrop"
+		class={['modal-backdrop', 'vi-backdrop', { maximized }]}
 		role="presentation"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) onclose();
 		}}
 	>
 		<div
-			class="modal-panel vi-modal"
+			bind:this={panelEl}
+			class={['modal-panel', 'vi-modal', { maximized, resized: !maximized && !!customSize }]}
+			style={!maximized && customSize
+				? `width: ${customSize.width}px; height: ${customSize.height}px;`
+				: undefined}
 			role="dialog"
 			aria-modal="true"
 			aria-label="Engine thinking and variations"
 			data-testid="variant-inspector"
+			data-maximized={maximized ? 'true' : 'false'}
 		>
 			<div class="modal-head vi-head">
 				<div class="vi-title">
@@ -198,15 +249,27 @@
 						<p class="muted">Explore top candidate lines without changing your live game</p>
 					</div>
 				</div>
-				<button
-					type="button"
-					class="btn vi-close"
-					aria-label="Close variations"
-					data-testid="variant-close"
-					onclick={onclose}
-				>
-					<Icon name="close" size={16} />
-				</button>
+				<div class="vi-head-actions">
+					<button
+						type="button"
+						class="btn vi-icon-btn"
+						aria-label={maximized ? 'Restore' : 'Maximize'}
+						title={maximized ? 'Restore' : 'Maximize'}
+						data-testid="variant-maximize"
+						onclick={toggleMaximize}
+					>
+						<Icon name={maximized ? 'minimize' : 'maximize'} size={15} />
+					</button>
+					<button
+						type="button"
+						class="btn vi-icon-btn vi-close"
+						aria-label="Close variations"
+						data-testid="variant-close"
+						onclick={onclose}
+					>
+						<Icon name="close" size={16} />
+					</button>
+				</div>
 			</div>
 
 			<div class="modal-body vi-body" data-testid="variant-body">
@@ -311,14 +374,100 @@
 					<Icon name="arrow-right" size={14} />
 				</button>
 			</div>
+			{#if !maximized}
+				<div
+					class="vi-resize-handle"
+					data-testid="variant-resize-handle"
+					role="separator"
+					aria-label="Resize dialog"
+					onpointerdown={onResizeDown}
+					onpointermove={onResizeMove}
+					onpointerup={onResizeUp}
+					onpointercancel={onResizeUp}
+				></div>
+			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
+	.vi-backdrop.maximized {
+		padding: 0;
+	}
 	.vi-modal {
+		position: relative;
 		width: min(860px, 95vw);
 		max-height: 90dvh;
+	}
+	.vi-modal.resized {
+		max-width: calc(100vw - 24px);
+		max-height: calc(100dvh - 24px);
+	}
+	.vi-modal.maximized {
+		width: 100vw;
+		height: 100dvh;
+		max-width: 100vw;
+		max-height: 100dvh;
+		border-radius: 0;
+		border: none;
+	}
+	.vi-head-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex-shrink: 0;
+	}
+	.vi-icon-btn {
+		min-height: 32px;
+		width: 32px;
+		padding: 0;
+		border-radius: 6px;
+		flex-shrink: 0;
+	}
+	.vi-resize-handle {
+		position: absolute;
+		right: 2px;
+		bottom: 2px;
+		width: 18px;
+		height: 18px;
+		cursor: nwse-resize;
+		touch-action: none;
+		background: linear-gradient(
+			135deg,
+			transparent 45%,
+			var(--border-strong) 45%,
+			var(--border-strong) 54%,
+			transparent 54%,
+			transparent 68%,
+			var(--border-strong) 68%,
+			var(--border-strong) 77%,
+			transparent 77%
+		);
+		opacity: 0.85;
+	}
+	.vi-resize-handle:hover {
+		opacity: 1;
+	}
+	.vi-modal.maximized .vi-body,
+	.vi-modal.resized .vi-body {
+		grid-template-columns: minmax(300px, 1.15fr) minmax(280px, 1fr);
+	}
+	.vi-modal.maximized .vi-board-col,
+	.vi-modal.resized .vi-board-col {
+		height: 100%;
+		justify-content: center;
+	}
+	.vi-modal.maximized .vi-board-box,
+	.vi-modal.resized .vi-board-box {
+		max-height: 100%;
+		height: 100%;
+		width: auto;
+		max-width: 100%;
+	}
+	@media (max-width: 720px) {
+		.vi-resize-handle {
+			display: none;
+		}
 	}
 	.vi-head {
 		padding: 16px 18px 12px;

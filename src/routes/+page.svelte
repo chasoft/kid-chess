@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { app } from '#lib/app.svelte.js';
@@ -119,6 +120,17 @@
 
 	const soundOn = $derived(app.active?.soundEnabled ?? true);
 	const currentBot = $derived(getLevel(level));
+
+	$effect(() => {
+		playHeader.active = true;
+		playHeader.gameType = gameType;
+		playHeader.mode = mode;
+		playHeader.botName = currentBot.name;
+		playHeader.botIcon = currentBot.icon;
+		playHeader.toggleGame = () => void choose(gameType === 'chess' ? 'xiangqi' : 'chess');
+		playHeader.openOpponent = () => (opponentModalOpen = true);
+		return () => (playHeader.active = false);
+	});
 
 	onMount(() => {
 		const unlock = () => unlockAudio();
@@ -1080,7 +1092,7 @@
 			</div>
 
 			<!-- 2. Opponent Card -->
-			<div class="panel-section" data-testid="opponent-block">
+			<div class="panel-section opponent-block" data-testid="opponent-block">
 				<div class="segmented mode-switch" role="group" aria-label="Opponent mode">
 					<button
 						type="button"
@@ -1507,19 +1519,23 @@
 			aria-label="Choose a promotion"
 			data-testid="promotion"
 		>
-			<h2>Pick your new piece</h2>
-			<div class="promo-grid">
-				{#each PROMOS as p (p.role)}
-					<button
-						type="button"
-						class="promo-btn"
-						data-testid={'promo-' + p.role}
-						onclick={() => promote(p.role)}
-					>
-						<span class="promo-icon">{p.icon}</span>
-						<span>{p.name}</span>
-					</button>
-				{/each}
+			<div class="modal-head promo-head">
+				<h2>Pick your new piece</h2>
+			</div>
+			<div class="modal-body">
+				<div class="promo-grid">
+					{#each PROMOS as p (p.role)}
+						<button
+							type="button"
+							class="promo-btn"
+							data-testid={'promo-' + p.role}
+							onclick={() => promote(p.role)}
+						>
+							<span class="promo-icon">{p.icon}</span>
+							<span>{p.name}</span>
+						</button>
+					{/each}
+				</div>
 			</div>
 		</div>
 	</div>
@@ -1557,7 +1573,7 @@
 		justify-content: space-between;
 		gap: 10px;
 		padding: 6px 10px;
-		border-radius: 12px;
+		border-radius: 8px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		box-shadow: var(--shadow);
@@ -1576,7 +1592,7 @@
 	.kid-badge {
 		width: 34px;
 		height: 34px;
-		border-radius: 10px;
+		border-radius: 6px;
 		background: var(--accent-soft);
 		display: grid;
 		place-items: center;
@@ -1611,7 +1627,7 @@
 		font-size: 11px;
 		font-weight: 700;
 		padding: 1px 6px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		color: var(--muted);
@@ -1686,7 +1702,7 @@
 		min-height: 32px;
 		padding: 0 10px;
 		font-size: 12.5px;
-		border-radius: 9px;
+		border-radius: 6px;
 		flex-shrink: 0;
 	}
 
@@ -1694,7 +1710,7 @@
 		font-size: 11px;
 		font-weight: 700;
 		padding: 1px 7px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: #ffffff;
 		color: #1c1917;
 		border: 1px solid rgba(28, 25, 23, 0.2);
@@ -1729,7 +1745,7 @@
 		align-items: center;
 		gap: 7px;
 		padding: 5px 11px;
-		border-radius: 999px;
+		border-radius: 6px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		font-size: 12.5px;
@@ -1787,7 +1803,7 @@
 		position: relative;
 		width: 26px;
 		height: 100%;
-		border-radius: 8px;
+		border-radius: 6px;
 		background: #2b2d31;
 		border: 1px solid var(--border-strong);
 		overflow: hidden;
@@ -1855,7 +1871,7 @@
 		height: 100%;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 18px;
+		border-radius: 10px;
 		padding: 12px;
 		box-shadow: var(--shadow);
 		overflow: hidden;
@@ -1874,7 +1890,7 @@
 		gap: 10px;
 		width: 100%;
 		padding: 8px 10px;
-		border-radius: 12px;
+		border-radius: 8px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 		text-align: left;
@@ -1922,7 +1938,7 @@
 		min-height: 36px;
 		padding: 0 8px;
 		font-size: 12.5px;
-		border-radius: 10px;
+		border-radius: 6px;
 		gap: 5px;
 	}
 
@@ -1934,7 +1950,7 @@
 
 	.coach-tip {
 		padding: 7px 10px;
-		border-radius: 10px;
+		border-radius: 6px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		font-size: 12px;
@@ -1945,7 +1961,7 @@
 
 	.xq-guide {
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: 8px;
 		background: var(--surface-2);
 		padding: 6px 10px;
 		flex-shrink: 0;
@@ -1987,7 +2003,7 @@
 		display: flex;
 		flex-direction: column;
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: 8px;
 		background: var(--surface-2);
 		overflow: hidden;
 	}
@@ -2305,7 +2321,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		font-size: 11.5px;
@@ -2332,8 +2348,17 @@
 	/* ---------- Promotion Modal ---------- */
 	.promo-modal {
 		max-width: 360px;
-		padding: 20px;
 		text-align: center;
+	}
+
+	.promo-head {
+		display: flex;
+		justify-content: center;
+		padding: 20px 20px 0;
+	}
+
+	.promo-modal .modal-body {
+		padding: 14px 20px 20px;
 	}
 
 	.promo-modal h2 {
@@ -2354,7 +2379,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 14px;
-		border-radius: 14px;
+		border-radius: 6px;
 		border: 1.5px solid var(--border);
 		background: var(--surface-2);
 		font-weight: 800;
@@ -2389,11 +2414,15 @@
 			height: auto;
 			padding: 8px 10px;
 			gap: 6px;
-			border-radius: 14px;
+			border-radius: 8px;
 		}
 		.moves-card,
 		.side-switch,
-		.xq-guide {
+		.xq-guide,
+		.game-switch,
+		.mode-switch,
+		.opp-picker-btn,
+		.opponent-block {
 			display: none;
 		}
 		.opp-picker-btn {

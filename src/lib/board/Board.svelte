@@ -78,7 +78,7 @@
 		-webkit-user-select: none;
 	}
 	.board-host :global(canvas) {
-		border-radius: 10px;
+		border-radius: 6px;
 		box-shadow:
 			0 10px 28px rgba(15, 23, 42, 0.18),
 			0 2px 6px rgba(15, 23, 42, 0.1),

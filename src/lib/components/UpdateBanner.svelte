@@ -37,7 +37,7 @@
 		align-items: center;
 		gap: 10px;
 		padding: 7px 10px 7px 14px;
-		border-radius: 999px;
+		border-radius: 8px;
 		background: var(--surface);
 		color: var(--text);
 		border: 1px solid var(--border-strong);
@@ -62,7 +62,7 @@
 		min-height: 30px;
 		padding: 0 12px;
 		font-size: 12.5px;
-		border-radius: 999px;
+		border-radius: 6px;
 		flex-shrink: 0;
 	}
 	.update-dismiss {
@@ -71,7 +71,7 @@
 		justify-content: center;
 		width: 26px;
 		height: 26px;
-		border-radius: 999px;
+		border-radius: 6px;
 		border: none;
 		background: transparent;
 		color: var(--muted);

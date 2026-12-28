@@ -350,7 +350,7 @@
 		display: flex;
 		flex-direction: column;
 		padding: 8px 10px;
-		border-radius: 12px;
+		border-radius: 8px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 	}
@@ -383,7 +383,7 @@
 		position: relative;
 		width: 34px;
 		height: 34px;
-		border-radius: 10px;
+		border-radius: 6px;
 		background: var(--surface-2);
 		border: 1.5px solid var(--border);
 		display: grid;
@@ -477,7 +477,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		font-size: 11px;
@@ -518,7 +518,7 @@
 		align-items: center;
 		gap: 8px;
 		padding: 8px 10px;
-		border-radius: 12px;
+		border-radius: 8px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 	}
@@ -552,7 +552,7 @@
 	}
 	.res-badge {
 		padding: 1px 6px;
-		border-radius: 999px;
+		border-radius: 4px;
 		font-size: 11px;
 		font-weight: 800;
 	}

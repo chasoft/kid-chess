@@ -7,7 +7,9 @@
 	import { pwa } from '#lib/pwa.svelte.js';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
+	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
+	import { playHeader } from '#lib/play-header.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -89,14 +91,51 @@
 			</span>
 			<span>Kid Chess</span>
 		</a>
+		{#if playHeader.active && page.url.pathname === '/'}
+			<div class="topbar-play">
+				<button
+					type="button"
+					class="game-toggle"
+					data-testid="mobile-game-toggle"
+					data-game={playHeader.gameType}
+					aria-label={playHeader.gameType === 'chess'
+						? 'Chess, switch to Xiangqi'
+						: 'Xiangqi, switch to Chess'}
+					title={playHeader.gameType === 'chess'
+						? 'Chess · tap for Xiangqi'
+						: 'Xiangqi · tap for Chess'}
+					onclick={() => playHeader.toggleGame()}
+				>
+					<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={18} />
+				</button>
+				<button
+					type="button"
+					class="opp-badge"
+					data-testid="mobile-opponent-badge"
+					aria-haspopup="dialog"
+					aria-label={playHeader.mode === 'bot'
+						? `Opponent: ${playHeader.botName}. Choose opponent`
+						: '2 players. Choose opponent'}
+					onclick={() => playHeader.openOpponent()}
+				>
+					{#if playHeader.mode === 'bot'}
+						<BotAvatar variant={playHeader.botIcon} size={22} />
+						<span class="opp-badge-label">{playHeader.botName}</span>
+					{:else}
+						<Icon name="two-players" size={16} />
+						<span class="opp-badge-label">2P</span>
+					{/if}
+				</button>
+			</div>
+		{/if}
 		<a class="profile-chip" href={resolve('/profiles')} data-testid="active-profile">
 			{#if app.active}
 				<span aria-hidden="true">{app.active.avatar}</span>
-				<span>{app.active.name}</span>
+				<span class="profile-chip-label">{app.active.name}</span>
 				{#if app.active.pinHash}<Icon name="lock" size={13} />{/if}
 			{:else}
 				<Icon name="plus" size={14} />
-				<span>New player</span>
+				<span class="profile-chip-label">New player</span>
 			{/if}
 		</a>
 	</header>
@@ -127,3 +166,61 @@
 		{/each}
 	</nav>
 </div>
+
+<style>
+	.topbar-play {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: auto;
+		min-width: 0;
+	}
+	.game-toggle {
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+	.game-toggle:active {
+		background: var(--accent-soft);
+	}
+	.opp-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 36px;
+		padding: 0 10px 0 6px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: 12.5px;
+		font-weight: 700;
+		min-width: 0;
+	}
+	.opp-badge-label {
+		max-width: 96px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	@media (max-width: 430px) {
+		:global(.topbar .profile-chip-label) {
+			display: none;
+		}
+		:global(.topbar .profile-chip) {
+			padding: 4px 8px;
+		}
+	}
+	@media (max-width: 350px) {
+		.opp-badge-label {
+			max-width: 60px;
+		}
+	}
+</style>

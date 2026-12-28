@@ -1,5 +1,6 @@
 import { db } from '#lib/db.js';
 import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
+import { isPieceStyleId } from '#lib/board/pieces.js';
 import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
 
 export const BACKUP_FORMAT = 'kidchess';
@@ -55,6 +56,7 @@ function isProfile(v: unknown): v is Profile {
 		isString(p.name) &&
 		isString(p.avatar) &&
 		isThemeId(p.theme) &&
+		(p.pieceStyle === undefined || isPieceStyleId(p.pieceStyle)) &&
 		isGameType(p.preferredGame) &&
 		typeof p.soundEnabled === 'boolean' &&
 		pinOk &&

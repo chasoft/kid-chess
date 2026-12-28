@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { app } from '#lib/app.svelte.js';
+	import { PIECE_STYLES, pieceSvg } from '#lib/board/pieces.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import { pwa } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
@@ -50,6 +51,43 @@
 								{/if}
 							</div>
 							<span class="theme-tag">{theme.tagline}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+
+			<section class="card span-2" data-testid="piece-style-section">
+				<h2>
+					<Icon name="chess" size={17} />
+					<span>Chess Piece Style</span>
+				</h2>
+				<div class="piece-style-grid">
+					{#each PIECE_STYLES as style (style.id)}
+						<button
+							type="button"
+							class="theme-card piece-style-card"
+							aria-pressed={app.pieceStyle === style.id}
+							data-testid="piece-style-{style.id}"
+							onclick={() => app.setPieceStyle(style.id)}
+						>
+							<span class="piece-preview" aria-hidden="true">
+								{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
+									<span class={['piece-cell', { dark: i % 2 === 1 }]}>
+										<img
+											src={'data:image/svg+xml;charset=utf-8,' +
+												encodeURIComponent(pieceSvg(style.id, key) ?? '')}
+											alt=""
+										/>
+									</span>
+								{/each}
+							</span>
+							<div class="theme-meta">
+								<span>{style.name}</span>
+								{#if app.pieceStyle === style.id}
+									<Icon name="check" size={15} strokeWidth={2.8} />
+								{/if}
+							</div>
+							<span class="theme-tag">{style.tagline}</span>
 						</button>
 					{/each}
 				</div>
@@ -128,3 +166,33 @@
 		</div>
 	</div>
 </div>
+
+<style>
+	.piece-style-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+		gap: 10px;
+	}
+	.piece-preview {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		border-radius: 6px;
+		overflow: hidden;
+		border: 1px solid var(--border);
+	}
+	.piece-cell {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1;
+		background: var(--board-light, #eeeed2);
+	}
+	.piece-cell.dark {
+		background: var(--board-dark, #769656);
+	}
+	.piece-cell img {
+		display: block;
+		width: 88%;
+		height: 88%;
+	}
+</style>

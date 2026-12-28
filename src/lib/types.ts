@@ -1,4 +1,5 @@
 import type { EvalPoint, MoveCounts } from '#lib/analytics/analytics.js';
+import type { PieceStyleId } from '#lib/board/pieces.js';
 
 export const THEME_IDS = [
 	'classic-wood',
@@ -17,6 +18,8 @@ export interface Profile {
 	name: string;
 	avatar: string;
 	theme: ThemeId;
+	/** Chess piece style; missing on older profiles means the Classic default. */
+	pieceStyle?: PieceStyleId;
 	preferredGame: GameType;
 	soundEnabled: boolean;
 	pinHash?: string;

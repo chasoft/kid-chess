@@ -10,6 +10,12 @@ import {
 	type ProfileInput
 } from '#lib/db.js';
 import { createPin, verifyPin } from '#lib/pin.js';
+import {
+	applyPieceStyle,
+	normalizePieceStyle,
+	readStoredPieceStyle,
+	type PieceStyleId
+} from '#lib/board/pieces.js';
 import { applyTheme, readStoredTheme } from '#lib/themes.js';
 import type { GameType, Profile, ThemeId } from '#lib/types.js';
 
@@ -22,6 +28,7 @@ class AppState {
 	/** Profiles unlocked with their PIN during this session. */
 	unlocked = $state<string[]>([]);
 	theme = $state<ThemeId>('sunny-meadow');
+	pieceStyle = $state<PieceStyleId>('cburnett');
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
 	locked = $derived(!!this.active?.pinHash && !this.unlocked.includes(this.active.id));
@@ -29,6 +36,8 @@ class AppState {
 	async load() {
 		if (!browser) return;
 		this.theme = readStoredTheme(localStorage);
+		this.pieceStyle = readStoredPieceStyle(localStorage);
+		if (browser) applyPieceStyle(this.pieceStyle);
 		this.profiles = await listProfiles();
 		let saved: string | null = null;
 		try {
@@ -39,6 +48,7 @@ class AppState {
 		const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
 		this.activeId = pick?.id ?? null;
 		if (pick) this.setTheme(pick.theme, false);
+		if (pick) this.setPieceStyle(pick.pieceStyle, false);
 		this.ready = true;
 	}
 
@@ -46,6 +56,15 @@ class AppState {
 		this.profiles = await listProfiles();
 		if (this.activeId && !this.profiles.some((p) => p.id === this.activeId)) {
 			this.activeId = this.profiles[0]?.id ?? null;
+		}
+	}
+
+	setPieceStyle(style: unknown, persistToProfile = true) {
+		const pieceStyle = normalizePieceStyle(style);
+		this.pieceStyle = pieceStyle;
+		if (browser) applyPieceStyle(pieceStyle);
+		if (persistToProfile && this.active && this.active.pieceStyle !== pieceStyle) {
+			void updateProfile(this.active.id, { pieceStyle }).then(() => this.refresh());
 		}
 	}
 
@@ -67,10 +86,15 @@ class AppState {
 			// ignore
 		}
 		this.setTheme(profile.theme, false);
+		this.setPieceStyle(profile.pieceStyle, false);
 	}
 
 	async create(input: ProfileInput) {
-		const profile = await createProfile({ ...input, theme: input.theme ?? this.theme });
+		const profile = await createProfile({
+			...input,
+			theme: input.theme ?? this.theme,
+			pieceStyle: input.pieceStyle ?? this.pieceStyle
+		});
 		await this.refresh();
 		this.switchTo(profile.id);
 		return profile;

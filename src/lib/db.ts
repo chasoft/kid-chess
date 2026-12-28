@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { PieceStyleId } from '#lib/board/pieces.js';
 import type { Game, GameType, Profile, ThemeId } from '#lib/types.js';
 
 export class KidChessDB extends Dexie {
@@ -22,6 +23,7 @@ export interface ProfileInput {
 	name: string;
 	avatar: string;
 	theme?: ThemeId;
+	pieceStyle?: PieceStyleId;
 	preferredGame?: GameType;
 	soundEnabled?: boolean;
 }
@@ -39,6 +41,7 @@ export async function createProfile(input: ProfileInput): Promise<Profile> {
 		name,
 		avatar: input.avatar,
 		theme: input.theme ?? 'sunny-meadow',
+		pieceStyle: input.pieceStyle ?? 'cburnett',
 		preferredGame: input.preferredGame ?? 'chess',
 		soundEnabled: input.soundEnabled ?? true,
 		createdAt: stamp,

@@ -226,6 +226,23 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	expect "theme persists after reload" "document.documentElement.dataset.theme === 'ocean-splash'"
 
+	expect "settings renders 5 piece style cards with previews" "document.querySelectorAll('[data-testid^=piece-style-] img').length === 20 && ['cburnett','merida','chessnut','totoy','fantasy'].every(s => { const c = document.querySelector('[data-testid=piece-style-' + s + ']'); return !!c && [...c.querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0); })"
+	expect "default piece style is Classic" "document.documentElement.dataset.pieceStyle === 'cburnett' && document.querySelector('[data-testid=piece-style-cburnett]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=piece-style-totoy]" >/dev/null 2>&1
+	sleep 0.4
+	expect "selecting a piece style updates dataset and localStorage" "document.documentElement.dataset.pieceStyle === 'totoy' && localStorage.getItem('kid-chess-piece-style') === 'totoy' && document.querySelector('[data-testid=piece-style-totoy]').getAttribute('aria-pressed') === 'true'"
+	ab reload >/dev/null 2>&1
+	ab wait "[data-testid=piece-style-totoy]" >/dev/null 2>&1
+	sleep 0.4
+	expect "piece style persists across reload" "document.documentElement.dataset.pieceStyle === 'totoy' && localStorage.getItem('kid-chess-piece-style') === 'totoy' && document.querySelector('[data-testid=piece-style-totoy]').getAttribute('aria-pressed') === 'true'"
+	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.8
+	expect "play board renders with the selected piece style" "document.querySelector('[data-testid=board-canvas]').dataset.pieceStyle === 'totoy'"
+	expect "no outer page scrollbar on play with alternate pieces" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab wait "[data-testid=piece-style-cburnett]" >/dev/null 2>&1
+
 	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
 	ab click "[data-testid=set-pin]" >/dev/null 2>&1

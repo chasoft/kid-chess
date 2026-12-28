@@ -9,7 +9,13 @@ import {
 } from 'pixi.js';
 import type { GameType } from '#lib/types.js';
 import type { PieceView, Side } from '#lib/game/types.js';
-import { CHESS_PIECE_SVG } from './pieces.js';
+import {
+	PIECE_KEYS,
+	PIECE_STYLE_IDS,
+	PIECE_SET_SVG,
+	readPieceStyle,
+	type PieceStyleId
+} from './pieces.js';
 
 export interface BoardState {
 	gameType: GameType;
@@ -136,20 +142,25 @@ let pieceImagesPromise: Promise<void> | null = null;
 
 function preloadPieceImages(): Promise<void> {
 	if (pieceImagesPromise) return pieceImagesPromise;
-	pieceImagesPromise = Promise.all(
-		Object.entries(CHESS_PIECE_SVG).map(
-			([key, svg]) =>
+	const jobs: Promise<void>[] = [];
+	for (const style of PIECE_STYLE_IDS) {
+		for (const key of PIECE_KEYS) {
+			const svg = PIECE_SET_SVG[style][key];
+			if (!svg) continue;
+			jobs.push(
 				new Promise<void>((resolve) => {
 					const img = new Image();
 					img.onload = () => {
-						pieceImages.set(key, img);
+						pieceImages.set(`${style}:${key}`, img);
 						resolve();
 					};
 					img.onerror = () => resolve();
 					img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 				})
-		)
-	).then(() => {});
+			);
+		}
+	}
+	pieceImagesPromise = Promise.all(jobs).then(() => {});
 	return pieceImagesPromise;
 }
 
@@ -169,6 +180,7 @@ export class BoardRenderer {
 	private cb: BoardCallbacks;
 	private state: BoardState | null = null;
 	private theme = readTheme();
+	private pieceStyle: PieceStyleId = readPieceStyle();
 
 	private boardLayer = new Container();
 	private markLayer = new Container();
@@ -206,6 +218,7 @@ export class BoardRenderer {
 		this.resizeObs = new ResizeObserver(() => this.layout());
 		this.themeObs = new MutationObserver(() => {
 			this.theme = readTheme();
+			this.pieceStyle = readPieceStyle();
 			this.redrawAll();
 		});
 	}
@@ -249,7 +262,7 @@ export class BoardRenderer {
 		this.resizeObs.observe(this.host);
 		this.themeObs.observe(document.documentElement, {
 			attributes: true,
-			attributeFilter: ['data-theme']
+			attributeFilter: ['data-theme', 'data-piece-style']
 		});
 		this.app.ticker.add((t) => this.tick(t.deltaMS));
 		this.layout();
@@ -397,6 +410,7 @@ export class BoardRenderer {
 			: '';
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
+		c.dataset.pieceStyle = this.pieceStyle;
 		this.drawBoard();
 		this.drawMarks();
 		this.rebuildPieces();
@@ -956,11 +970,11 @@ export class BoardRenderer {
 	}
 
 	private getPieceTexture(key: string): Texture | null {
-		const img = pieceImages.get(key);
+		const img = pieceImages.get(`${this.pieceStyle}:${key}`) ?? pieceImages.get(`cburnett:${key}`);
 		if (!img) return null;
 		const dpr = Math.min(window.devicePixelRatio || 1, 3);
 		const px = Math.max(48, Math.round((this.cell * dpr) / 8) * 8);
-		const cacheKey = key + '@' + px;
+		const cacheKey = `${this.pieceStyle}:${key}@${px}`;
 		const cached = this.textureCache.get(cacheKey);
 		if (cached) return cached;
 

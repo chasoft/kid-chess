@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="classic-wood">
+<html lang="en" data-theme="classic-wood" data-piece-style="cburnett">
 	<head>
 		<meta charset="utf-8" />
 		<meta
@@ -27,6 +27,10 @@
 					'dark-neon'
 				];
 				if (themes.indexOf(t) !== -1) document.documentElement.setAttribute('data-theme', t);
+				var ps = localStorage.getItem('kid-chess-piece-style');
+				var styles = ['cburnett', 'merida', 'chessnut', 'totoy', 'fantasy'];
+				if (styles.indexOf(ps) !== -1)
+					document.documentElement.setAttribute('data-piece-style', ps);
 			} catch (e) {}
 		</script>
 		%sveltekit.head%

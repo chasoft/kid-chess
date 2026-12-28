@@ -5,6 +5,11 @@ interface BeforeInstallPromptEvent extends Event {
 	userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+export type UpdatePhase = 'updating' | 'success' | 'failed' | null;
+
+const UPDATED_FLAG = 'kid-chess-updated';
+const TOAST_MS = 4000;
+
 class PwaState {
 	canInstall = $state(false);
 	installed = $state(false);
@@ -12,10 +17,12 @@ class PwaState {
 	standalone = $state(false);
 	online = $state(true);
 	offlineReady = $state(false);
-	updateReady = $state(false);
+	updatePhase = $state<UpdatePhase>(null);
 	#deferred: BeforeInstallPromptEvent | null = null;
-	#waiting: ServiceWorker | null = null;
 	#started = false;
+	#hadController = false;
+	#reloading = false;
+	#toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 	init() {
 		if (!browser || this.#started) return;
@@ -43,6 +50,25 @@ class PwaState {
 		});
 
 		if ('serviceWorker' in navigator) {
+			this.#hadController = !!navigator.serviceWorker.controller;
+			if (this.#takeUpdatedFlag()) this.#toast('success');
+
+			navigator.serviceWorker.addEventListener('controllerchange', () => {
+				// First install claims the page: remember it, never reload for it.
+				if (!this.#hadController) {
+					this.#hadController = true;
+					return;
+				}
+				if (this.#reloading) return;
+				this.#reloading = true;
+				try {
+					sessionStorage.setItem(UPDATED_FLAG, '1');
+				} catch {
+					// Storage blocked: still reload, just without the success toast.
+				}
+				location.reload();
+			});
+
 			void navigator.serviceWorker.ready.then(() => (this.offlineReady = true));
 			void navigator.serviceWorker.getRegistration().then((reg) => {
 				if (!reg) return;
@@ -56,18 +82,49 @@ class PwaState {
 		}
 	}
 
-	#watch(reg: ServiceWorkerRegistration) {
-		if (reg.waiting && navigator.serviceWorker.controller) {
-			this.#waiting = reg.waiting;
-			this.updateReady = true;
+	#takeUpdatedFlag(): boolean {
+		try {
+			const flagged = sessionStorage.getItem(UPDATED_FLAG) !== null;
+			if (flagged) sessionStorage.removeItem(UPDATED_FLAG);
+			return flagged;
+		} catch {
+			return false;
 		}
+	}
+
+	#toast(phase: UpdatePhase, ms = TOAST_MS) {
+		clearTimeout(this.#toastTimer);
+		this.updatePhase = phase;
+		if (phase && ms > 0) this.#toastTimer = setTimeout(() => (this.updatePhase = null), ms);
+	}
+
+	dismissUpdate() {
+		clearTimeout(this.#toastTimer);
+		this.updatePhase = null;
+	}
+
+	#activate(worker: ServiceWorker) {
+		if (!this.#hadController) return;
+		this.#toast('updating', 0);
+		worker.addEventListener('statechange', () => {
+			if (worker.state === 'redundant' && !this.#reloading) this.#toast('failed');
+		});
+		try {
+			worker.postMessage('SKIP_WAITING');
+		} catch {
+			this.#toast('failed');
+		}
+	}
+
+	#watch(reg: ServiceWorkerRegistration) {
+		if (reg.waiting) this.#activate(reg.waiting);
 		reg.addEventListener('updatefound', () => {
 			const worker = reg.installing;
-			worker?.addEventListener('statechange', () => {
-				if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-					this.#waiting = worker;
-					this.updateReady = true;
-				}
+			if (!worker || !this.#hadController) return;
+			this.#toast('updating', 0);
+			worker.addEventListener('statechange', () => {
+				if (worker.state === 'installed') this.#activate(worker);
+				else if (worker.state === 'redundant' && !this.#reloading) this.#toast('failed');
 			});
 		});
 	}
@@ -79,14 +136,6 @@ class PwaState {
 		this.#deferred = null;
 		this.canInstall = false;
 		return outcome === 'accepted';
-	}
-
-	applyUpdate() {
-		if (!this.#waiting) return;
-		navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
-			once: true
-		});
-		this.#waiting.postMessage('SKIP_WAITING');
 	}
 }
 

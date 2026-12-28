@@ -92,6 +92,27 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "eval bar matches chess board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	expect "thinking arrow toggle defaults on" "document.querySelector('[data-testid=toggle-thinking-arrow]')?.getAttribute('aria-pressed') === 'true'"
 	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Clever Fox')"
+	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
+	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
+	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.textContent.trim() === 'Sign in' && a.getAttribute('href') === '/profiles')"
+	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	sleep 0.3
+	expect "desktop opponent row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
+	ab click "[data-testid=opponent-modal] .icon-close" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=player-bar] .strip-name" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	sleep 0.3
+	expect "desktop player row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
+	ab click "[data-testid=opponent-modal] .icon-close" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=player-bar] a.quick-profile-link" >/dev/null 2>&1
+	sleep 0.7
+	expect "Sign in opens profiles instead of OpponentModal" "location.pathname === '/profiles' && !document.querySelector('[data-testid=opponent-modal]')"
+	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.6
 
 	ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
@@ -313,6 +334,8 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click ".rail a[href='/']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
+	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
+	sleep 0.4
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.4
 	expect "desktop keeps game switch, mode switch and opponent card" "$(visible '[data-testid=game-chess]') && $(visible '[data-testid=mode-bot]') && $(visible '[data-testid=choose-opponent]')"
@@ -327,14 +350,19 @@ if [ "$FAILED" -eq 0 ]; then
 
 	ab set viewport 820 1180 >/dev/null 2>&1
 	sleep 0.8
-	expect "iPad portrait shows top bar toggle and opponent badge" "$(visible '[data-testid=mobile-game-toggle]') && $(visible '[data-testid=mobile-opponent-badge]')"
+	expect "iPad portrait shows labeled top bar game toggle" "$(visible '[data-testid=mobile-game-toggle]')"
+	expect "iPad portrait has no mobile opponent badge" "!document.querySelector('[data-testid=mobile-opponent-badge]')"
+	expect "iPad portrait game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return (l === 'Chess' || l === 'Xiangqi') && ((g === 'chess' && l === 'Chess') || (g === 'xiangqi' && l === 'Xiangqi')); })()"
+	expect "iPad portrait top bar controls sit on one row" "(() => { const tb=document.querySelector('.topbar'); const t=tb.getBoundingClientRect(); const brand=tb.querySelector('.brand').getBoundingClientRect(); const ids=['mobile-game-toggle','active-profile']; const rs=ids.map(id => document.querySelector('[data-testid='+id+']').getBoundingClientRect()); const mid=r => (r.top + r.bottom) / 2; return rs.every(r => r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth && Math.abs(mid(r) - mid(brand)) <= 4) && tb.scrollWidth <= tb.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; })()"
 	expect "iPad portrait hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=choose-opponent]')"
 	expect "no outer page scrollbar on iPad play" "$NOSCROLL"
 
 	ab set viewport 390 844 >/dev/null 2>&1
 	sleep 0.8
-	expect "phone top bar shows game toggle and opponent badge" "$(visible '[data-testid=mobile-game-toggle]') && $(visible '[data-testid=mobile-opponent-badge]')"
-	expect "phone top bar controls sit inside the top bar on one row" "(() => { const t=document.querySelector('.topbar').getBoundingClientRect(); return ['mobile-game-toggle','mobile-opponent-badge','active-profile'].every(id => { const r=document.querySelector('[data-testid='+id+']').getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth; }) && document.querySelector('.topbar').scrollWidth <= document.querySelector('.topbar').clientWidth + 1; })()"
+	expect "phone top bar shows labeled game toggle" "$(visible '[data-testid=mobile-game-toggle]')"
+	expect "phone top bar has no mobile opponent badge" "!document.querySelector('[data-testid=mobile-opponent-badge]')"
+	expect "phone game toggle shows Chess or Xiangqi label" "(() => { const t=document.querySelector('[data-testid=mobile-game-toggle]'); if (!t) return false; const l=(t.querySelector('.game-toggle-label')?.textContent || '').trim(); const g=document.querySelector('[data-testid=board-canvas]')?.dataset.game; return (l === 'Chess' || l === 'Xiangqi') && ((g === 'chess' && l === 'Chess') || (g === 'xiangqi' && l === 'Xiangqi')); })()"
+	expect "phone top bar controls sit inside the top bar on one row" "(() => { const tb=document.querySelector('.topbar'); const t=tb.getBoundingClientRect(); const brand=tb.querySelector('.brand').getBoundingClientRect(); const ids=['mobile-game-toggle','active-profile']; const rs=ids.map(id => document.querySelector('[data-testid='+id+']').getBoundingClientRect()); const mid=r => (r.top + r.bottom) / 2; return rs.every(r => r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth && Math.abs(mid(r) - mid(brand)) <= 4) && tb.scrollWidth <= tb.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; })()"
 	expect "phone hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=mode-bot]') && !$(visible '[data-testid=choose-opponent]')"
 	G0="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.game" 2>&1 | tail -n 1 | tr -d '\"')"
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
@@ -343,10 +371,12 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 	sleep 0.9
 	expect "phone game toggle switches back" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
-	ab click "[data-testid=mobile-opponent-badge]" >/dev/null 2>&1
+	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
+	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
+	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.5
-	expect "phone opponent badge opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
+	expect "phone opponent row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
 	expect "phone OpponentModal is full viewport" "(() => { const r=document.querySelector('[data-testid=opponent-modal]').getBoundingClientRect(); return r.width >= 388 && r.height >= 840 && r.left <= 1 && r.top <= 1; })()"
 	expect "phone OpponentModal panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=opponent-modal]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
 	expect "phone OpponentModal body is the scroll container" "(() => { const b=document.querySelector('[data-testid=opponent-modal-body]'); return !!b && getComputedStyle(b).overflowY === 'auto'; })()"
@@ -355,6 +385,13 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=modal-start-game]" >/dev/null 2>&1
 	sleep 0.5
 	expect "phone OpponentModal closes after Start Game" "!document.querySelector('[data-testid=opponent-modal]')"
+	ab click "[data-testid=player-bar] .strip-name" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	sleep 0.4
+	expect "phone player row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
+	ab click "[data-testid=opponent-modal] .icon-close" >/dev/null 2>&1
+	sleep 0.4
+	expect "phone OpponentModal closes from player row" "!document.querySelector('[data-testid=opponent-modal]')"
 
 	ab click ".tabbar a[href='/settings']" >/dev/null 2>&1
 	sleep 0.6

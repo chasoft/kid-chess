@@ -1,28 +1,45 @@
 <script lang="ts">
 	import { pwa } from '#lib/pwa.svelte.js';
 	import Icon from './Icon.svelte';
-
-	let dismissed = $state(false);
 </script>
 
-{#if pwa.updateReady && !dismissed}
-	<div class="update-banner" role="status" data-testid="update-banner">
+{#if pwa.updatePhase}
+	<div
+		class="update-banner"
+		role="status"
+		aria-live="polite"
+		data-testid="update-banner"
+		data-phase={pwa.updatePhase}
+	>
 		<span class="update-ico" aria-hidden="true">
-			<Icon name="sparkles" size={15} />
+			{#if pwa.updatePhase === 'updating'}
+				<span class="spinner"></span>
+			{:else if pwa.updatePhase === 'success'}
+				<Icon name="check" size={15} strokeWidth={2.6} />
+			{:else}
+				<Icon name="close" size={15} strokeWidth={2.4} />
+			{/if}
 		</span>
-		<span class="update-text">New version of Kid Chess is ready!</span>
-		<button type="button" class="btn btn-primary update-btn" onclick={() => pwa.applyUpdate()}>
-			Update
-		</button>
-		<button
-			type="button"
-			class="update-dismiss"
-			aria-label="Dismiss update"
-			data-testid="update-dismiss"
-			onclick={() => (dismissed = true)}
-		>
-			<Icon name="close" size={14} />
-		</button>
+		<span class="update-text">
+			{#if pwa.updatePhase === 'updating'}
+				Updating Kid Chess…
+			{:else if pwa.updatePhase === 'success'}
+				Kid Chess updated!
+			{:else}
+				Update failed
+			{/if}
+		</span>
+		{#if pwa.updatePhase !== 'updating'}
+			<button
+				type="button"
+				class="update-dismiss"
+				aria-label="Dismiss"
+				data-testid="update-dismiss"
+				onclick={() => pwa.dismissUpdate()}
+			>
+				<Icon name="close" size={14} />
+			</button>
+		{/if}
 	</div>
 {/if}
 
@@ -35,8 +52,8 @@
 		z-index: 90;
 		display: inline-flex;
 		align-items: center;
-		gap: 10px;
-		padding: 7px 10px 7px 14px;
+		gap: 8px;
+		padding: 7px 8px 7px 12px;
 		border-radius: 8px;
 		background: var(--surface);
 		color: var(--text);
@@ -51,19 +68,32 @@
 	}
 	.update-ico {
 		display: inline-flex;
+		align-items: center;
 		color: var(--accent);
 		flex-shrink: 0;
+	}
+	.update-banner[data-phase='failed'] .update-ico {
+		color: var(--danger);
+	}
+	.update-banner[data-phase='updating'] {
+		padding-right: 12px;
+	}
+	.spinner {
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		border: 2px solid var(--border-strong);
+		border-top-color: var(--accent);
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.update-text {
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.update-btn {
-		min-height: 30px;
-		padding: 0 12px;
-		font-size: 12.5px;
-		border-radius: 6px;
-		flex-shrink: 0;
 	}
 	.update-dismiss {
 		display: inline-flex;

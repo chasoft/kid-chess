@@ -7,7 +7,6 @@
 	import { pwa } from '#lib/pwa.svelte.js';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
-	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import type { LayoutProps } from './$types';
@@ -106,25 +105,10 @@
 						: 'Xiangqi · tap for Chess'}
 					onclick={() => playHeader.toggleGame()}
 				>
-					<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={18} />
-				</button>
-				<button
-					type="button"
-					class="opp-badge"
-					data-testid="mobile-opponent-badge"
-					aria-haspopup="dialog"
-					aria-label={playHeader.mode === 'bot'
-						? `Opponent: ${playHeader.botName}. Choose opponent`
-						: '2 players. Choose opponent'}
-					onclick={() => playHeader.openOpponent()}
-				>
-					{#if playHeader.mode === 'bot'}
-						<BotAvatar variant={playHeader.botIcon} size={22} />
-						<span class="opp-badge-label">{playHeader.botName}</span>
-					{:else}
-						<Icon name="two-players" size={16} />
-						<span class="opp-badge-label">2P</span>
-					{/if}
+					<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={16} />
+					<span class="game-toggle-label">
+						{playHeader.gameType === 'chess' ? 'Chess' : 'Xiangqi'}
+					</span>
 				</button>
 			</div>
 		{/if}
@@ -176,39 +160,22 @@
 		min-width: 0;
 	}
 	.game-toggle {
-		width: 36px;
 		height: 36px;
-		padding: 0;
+		padding: 0 10px;
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 		color: var(--text);
-		display: grid;
-		place-items: center;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+		font-weight: 700;
+		white-space: nowrap;
 		flex-shrink: 0;
 	}
 	.game-toggle:active {
 		background: var(--accent-soft);
-	}
-	.opp-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 36px;
-		padding: 0 10px 0 6px;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
-		color: var(--text);
-		font-size: 12.5px;
-		font-weight: 700;
-		min-width: 0;
-	}
-	.opp-badge-label {
-		max-width: 96px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	@media (max-width: 430px) {
 		:global(.topbar .profile-chip-label) {
@@ -216,11 +183,6 @@
 		}
 		:global(.topbar .profile-chip) {
 			padding: 4px 8px;
-		}
-	}
-	@media (max-width: 350px) {
-		.opp-badge-label {
-			max-width: 60px;
 		}
 	}
 </style>

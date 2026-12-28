@@ -5,6 +5,14 @@
 	import { resolve } from '$app/paths';
 	import { app } from '#lib/app.svelte.js';
 	import Board from '#lib/board/Board.svelte';
+	import {
+		capturedChessPieceKey,
+		capturedChessPieceUrl,
+		capturedMaterialSum,
+		capturedPieceLabel,
+		capturedXiangqiGlyph,
+		sortCaptured
+	} from '#lib/board/captured.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { db } from '#lib/db.js';
 	import { createGame } from '#lib/game/index.js';
@@ -243,23 +251,35 @@
 		return sideName(status.winner) + ' wins · ' + why;
 	});
 
-	const PIECE_VAL_CHESS: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-	const PIECE_VAL_XQ: Record<string, number> = { p: 1, a: 2, b: 2, n: 4, c: 4.5, r: 9 };
-
-	function materialSum(roles: string[]): number {
-		const table = game.gameType === 'xiangqi' ? PIECE_VAL_XQ : PIECE_VAL_CHESS;
-		return roles.reduce((acc, r) => acc + (table[r] ?? 0), 0);
-	}
-
 	const topSide = $derived<Side>(flipped ? 'w' : 'b');
 	const bottomSide = $derived<Side>(flipped ? 'b' : 'w');
+	function buildCapturedItems(side: Side) {
+		const victimSide: Side = side === 'w' ? 'b' : 'w';
+		const roles = sortCaptured(game.gameType, captured[side]);
+		return roles.map((role, i) => ({
+			role,
+			victimSide,
+			stacked: i > 0 && roles[i - 1] === role,
+			label: capturedPieceLabel(game.gameType, victimSide, role),
+			pieceKey: capturedChessPieceKey(victimSide, role),
+			url: capturedChessPieceUrl(app.pieceStyle, victimSide, role),
+			glyph: capturedXiangqiGlyph(victimSide, role)
+		}));
+	}
+
+	const topCaptured = $derived(buildCapturedItems(topSide));
+	const bottomCaptured = $derived(buildCapturedItems(bottomSide));
 
 	const topMatLead = $derived.by(() => {
-		const diff = materialSum(captured[topSide]) - materialSum(captured[bottomSide]);
+		const diff =
+			capturedMaterialSum(game.gameType, captured[topSide]) -
+			capturedMaterialSum(game.gameType, captured[bottomSide]);
 		return diff >= 1 ? Math.round(diff) : 0;
 	});
 	const bottomMatLead = $derived.by(() => {
-		const diff = materialSum(captured[bottomSide]) - materialSum(captured[topSide]);
+		const diff =
+			capturedMaterialSum(game.gameType, captured[bottomSide]) -
+			capturedMaterialSum(game.gameType, captured[topSide]);
 		return diff >= 1 ? Math.round(diff) : 0;
 	});
 
@@ -586,6 +606,7 @@
 		thinking = true;
 		thinkingArrow = null;
 		engineNote = '';
+		const startedAt = performance.now();
 		try {
 			const engine = await engineFor(game.gameType);
 			const preset = getLevel(level);
@@ -595,13 +616,25 @@
 			const legal = game.legalMoves();
 			if (preset.slipChance > 0 && legal.length > 1 && Math.random() < preset.slipChance) {
 				const others = legal.filter((m) => m.uci !== uci);
-				uci = others[Math.floor(Math.random() * others.length)]?.uci ?? uci;
+				if (others.length) {
+					uci = others[Math.floor(Math.random() * others.length)].uci;
+				}
 			}
 			if (!uci || !legal.some((m) => m.uci === uci)) {
 				uci =
 					legal.find((m) => m.uci.slice(0, 4) === uci?.slice(0, 4))?.uci ?? legal[0]?.uci ?? null;
 			}
 			if (!uci) return;
+			if (showThinkingArrow && uci.length >= 4) {
+				if (!thinkingArrow) {
+					thinkingArrow = { from: uci.slice(0, 2), to: uci.slice(2, 4) };
+				}
+				const elapsed = performance.now() - startedAt;
+				if (elapsed < 280) {
+					await new Promise((r) => setTimeout(r, 280 - elapsed));
+					if (mine !== epoch || game.fen() !== fen) return;
+				}
+			}
 			const played = game.play(uci);
 			if (!played) return;
 			selected = null;
@@ -830,18 +863,6 @@
 
 	const summaryCounts = $derived(finished?.moveCounts ?? emptyCounts());
 
-	const CHESS_ICON: Record<Side, Record<string, string>> = {
-		w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
-		b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
-	};
-	const XQ_ICON: Record<Side, Record<string, string>> = {
-		w: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
-		b: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒' }
-	};
-	function icon(role: string, side: Side) {
-		return (game.gameType === 'xiangqi' ? XQ_ICON : CHESS_ICON)[side][role] ?? role;
-	}
-
 	const PROMOS = [
 		{ role: 'q', name: 'Queen', icon: '♕' },
 		{ role: 'r', name: 'Rook', icon: '♖' },
@@ -984,8 +1005,25 @@
 								<span class="thinking-pill warn">{engineNote}</span>
 							{/if}
 							<div class="strip-caps" data-testid="captured">
-								{#each captured[topSide] as role, i (i)}
-									<span class="cap-glyph">{icon(role, topSide === 'w' ? 'b' : 'w')}</span>
+								{#each topCaptured as item, i (i)}
+									{#if game.gameType === 'chess'}
+										<img
+											class={['cap-piece', { stacked: item.stacked }]}
+											src={item.url}
+											alt={item.label}
+											title={item.label}
+											data-piece={item.pieceKey}
+											draggable="false"
+										/>
+									{:else}
+										<span
+											class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+											aria-label={item.label}
+											title={item.label}
+										>
+											{item.glyph}
+										</span>
+									{/if}
 								{/each}
 								{#if topMatLead > 0}
 									<span class="mat-plus">+{topMatLead}</span>
@@ -1077,9 +1115,26 @@
 									Sign in
 								</a>
 							{/if}
-							<div class="strip-caps">
-								{#each captured[bottomSide] as role, i (i)}
-									<span class="cap-glyph">{icon(role, bottomSide === 'w' ? 'b' : 'w')}</span>
+							<div class="strip-caps" data-testid="captured-bottom">
+								{#each bottomCaptured as item, i (i)}
+									{#if game.gameType === 'chess'}
+										<img
+											class={['cap-piece', { stacked: item.stacked }]}
+											src={item.url}
+											alt={item.label}
+											title={item.label}
+											data-piece={item.pieceKey}
+											draggable="false"
+										/>
+									{:else}
+										<span
+											class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+											aria-label={item.label}
+											title={item.label}
+										>
+											{item.glyph}
+										</span>
+									{/if}
 								{/each}
 								{#if bottomMatLead > 0}
 									<span class="mat-plus">+{bottomMatLead}</span>
@@ -1783,16 +1838,49 @@
 	.strip-caps {
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: 1px;
 		min-height: 0;
 		font-size: 13px;
 		line-height: 1;
 		color: var(--muted);
 		overflow: hidden;
+		min-width: 0;
 	}
 
-	.cap-glyph {
-		opacity: 0.85;
+	.cap-piece {
+		width: 17px;
+		height: 17px;
+		flex-shrink: 0;
+		object-fit: contain;
+		pointer-events: none;
+		filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
+	}
+
+	.cap-piece.stacked {
+		margin-left: -5px;
+	}
+
+	.cap-xq-disc {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 17px;
+		height: 17px;
+		border-radius: 50%;
+		font-size: 11px;
+		font-weight: 800;
+		line-height: 1;
+		flex-shrink: 0;
+		background: var(--xq-board, #f2dcb2);
+		border: 1px solid currentColor;
+	}
+
+	.cap-xq-disc.red {
+		color: var(--xq-red, #b51d1d);
+	}
+
+	.cap-xq-disc.black {
+		color: var(--xq-black, #18232c);
 	}
 
 	.mat-plus {

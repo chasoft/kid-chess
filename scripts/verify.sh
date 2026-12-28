@@ -506,6 +506,64 @@ if [ "$FAILED" -eq 0 ]; then
 	tap_square e2
 	expect "xiangqi: selecting the central cannon highlights the capturable e6 soldier" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.captureTargets === 'e6' && d.captureCount === '1'; })()"
 
+
+	# Native-app meta tags & Safari-compatible COEP crossOriginIsolated
+	expect "native-app viewport meta locks zoom" "(() => { const m=document.querySelector('meta[name=viewport]')?.getAttribute('content')||''; return m.includes('user-scalable=no') && m.includes('minimum-scale=1') && m.includes('maximum-scale=1') && m.includes('viewport-fit=cover'); })()"
+	expect "native-app apple & application meta tags present" "(() => { const g=(n)=>document.querySelector('meta[name=' + n + ']')?.getAttribute('content'); return g('apple-mobile-web-app-capable')==='yes' && g('mobile-web-app-capable')==='yes' && g('application-name')==='Kid Chess' && !!g('format-detection'); })()"
+	expect "page is crossOriginIsolated for Safari SharedArrayBuffer" "window.crossOriginIsolated === true"
+
+	# Chess captured pieces render mini SVG piece icons (not text names) + accurate +1 lead
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	sleep 0.5
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+	play_move e2 e4
+	play_move d7 d5
+	play_move e4 d5
+	sleep 0.3
+	expect "chess captured piece renders SVG img icon (not text name)" "(() => { const el=document.querySelector('[data-testid=captured-bottom]'); const img=el?.querySelector('img.cap-piece'); return !!img && img.src.startsWith('data:image/svg+xml') && img.dataset.piece==='bP' && !(el.textContent||'').toLowerCase().includes('pawn'); })()"
+	expect "chess captured piece shows +1 material lead" "(document.querySelector('[data-testid=captured-bottom] .mat-plus')?.textContent || '').trim() === '+1'"
+
+	# VariantInspector maximize, restore & resize handle
+	ab click "[data-testid=inspect-move-1]" >/dev/null 2>&1
+	ab wait "[data-testid=variant-inspector]" >/dev/null 2>&1
+	sleep 0.6
+	expect "VariantInspector shows maximize button and resize handle" "!!document.querySelector('[data-testid=variant-maximize]') && !!document.querySelector('[data-testid=variant-resize-handle]')"
+	ab click "[data-testid=variant-maximize]" >/dev/null 2>&1
+	sleep 0.4
+	expect "VariantInspector maximizes to full viewport with no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=variant-inspector]'); const r=p?.getBoundingClientRect(); return !!p && p.dataset.maximized==='true' && r.width>=1278 && r.height>=798 && p.scrollHeight<=p.clientHeight+1; })()"
+	ab click "[data-testid=variant-maximize]" >/dev/null 2>&1
+	sleep 0.3
+	expect "VariantInspector restores cleanly from maximized state" "document.querySelector('[data-testid=variant-inspector]')?.dataset.maximized === 'false'"
+	ab click "[data-testid=variant-close]" >/dev/null 2>&1
+	sleep 0.3
+
+	# Live thinking arrow fires during bot search in Chess
+	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+	ab eval "(() => { window.__seenThinkingArrow = ''; const c = document.querySelector('[data-testid=board-canvas]'); const obs = new MutationObserver(() => { if (c.dataset.thinkingArrow) window.__seenThinkingArrow = c.dataset.thinkingArrow; }); obs.observe(c, { attributes: true, attributeFilter: ['data-thinking-arrow'] }); window.__stopThinkingObs = () => obs.disconnect(); })()" >/dev/null 2>&1
+	play_move e2 e4
+	sleep 2.2
+	ab eval "window.__stopThinkingObs?.()" >/dev/null 2>&1
+	expect "chess bot search shows live thinking arrow on canvas" "typeof window.__seenThinkingArrow === 'string' && window.__seenThinkingArrow.length >= 4"
+
+	# Xiangqi vs Bot plays a move and engine replies cleanly
+	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
+	sleep 0.6
+	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.5
+	play_move h2 e2
+	sleep 3.5
+	expect "xiangqi vs bot replies cleanly (2+ plies played)" "document.querySelectorAll('.move-row .move-btn').length >= 2"
+
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"
 	if echo "$CONSOLE" | grep -Eiq '\[(error)\]|^error|uncaught' ; then

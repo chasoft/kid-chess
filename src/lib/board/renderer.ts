@@ -195,6 +195,8 @@ export class BoardRenderer {
 	private pieceLayer = new Container();
 	private fxLayer = new Container();
 	private captureLayer = new Container();
+	private arrowLayer = new Container();
+	private arrowG = new Graphics();
 	private captureG = new Graphics();
 	private boardG = new Graphics();
 	private markG = new Graphics();
@@ -264,11 +266,13 @@ export class BoardRenderer {
 		this.markLayer.addChild(this.markG, this.checkPulseG);
 		this.fxLayer.addChild(this.fxG);
 		this.captureLayer.addChild(this.captureG);
+		this.arrowLayer.addChild(this.arrowG);
 		this.app.stage.addChild(
 			this.boardLayer,
 			this.markLayer,
 			this.pieceLayer,
 			this.captureLayer,
+			this.arrowLayer,
 			this.fxLayer
 		);
 		this.app.stage.eventMode = 'static';
@@ -429,9 +433,11 @@ export class BoardRenderer {
 		c.dataset.hint = this.state.hintArrow
 			? this.state.hintArrow.from + this.state.hintArrow.to
 			: '';
-		c.dataset.thinking = this.state.thinkingArrow
+		const thinkingVal = this.state.thinkingArrow
 			? this.state.thinkingArrow.from + this.state.thinkingArrow.to
 			: '';
+		c.dataset.thinking = thinkingVal;
+		c.dataset.thinkingArrow = thinkingVal;
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
 		c.dataset.pieceStyle = this.pieceStyle;
@@ -441,6 +447,7 @@ export class BoardRenderer {
 		this.drawMarks();
 		this.rebuildPieces();
 		this.drawCaptures();
+		this.drawArrows();
 	}
 
 	private getXiangqiBoardTexture(flipped: boolean): Texture | null {
@@ -863,6 +870,13 @@ export class BoardRenderer {
 				g.circle(c.x, c.y, this.cell * 0.145).fill({ color: '#0f172a', alpha: 0.22 });
 			}
 		}
+	}
+
+	/** Arrows (thinking & coach hint), drawn above pieces so they are never occluded. */
+	private drawArrows(): void {
+		const s = this.state!;
+		const g = this.arrowG;
+		g.clear();
 
 		if (s.thinkingArrow) {
 			const a = this.center(s.thinkingArrow.from);
@@ -874,8 +888,8 @@ export class BoardRenderer {
 				if (len > 4) {
 					const ux = dx / len;
 					const uy = dy / len;
-					const head = this.cell * 0.3;
-					const shaftW = Math.max(4, this.cell * 0.11);
+					const head = this.cell * 0.34;
+					const shaftW = Math.max(5, this.cell * 0.13);
 					const startX = a.x + ux * this.cell * 0.16;
 					const startY = a.y + uy * this.cell * 0.16;
 					const tipX = b.x - ux * this.cell * 0.08;
@@ -885,12 +899,12 @@ export class BoardRenderer {
 					g.moveTo(startX, startY)
 						.lineTo(endX, endY)
 						.stroke({
-							color: '#38bdf8',
+							color: '#ffffff',
 							width: shaftW * 1.9,
-							alpha: 0.24,
+							alpha: 0.42,
 							cap: 'round'
 						});
-					const segLen = Math.max(8, this.cell * 0.19);
+					const segLen = Math.max(8, this.cell * 0.2);
 					const gapLen = Math.max(5, this.cell * 0.11);
 					const total = Math.hypot(endX - startX, endY - startY);
 					let d = 0;
@@ -901,17 +915,16 @@ export class BoardRenderer {
 							.stroke({
 								color: '#0284c7',
 								width: shaftW,
-								alpha: 0.78,
+								alpha: 0.88,
 								cap: 'round'
 							});
 						d = d2 + gapLen;
 					}
-					const px = -uy * head * 0.54;
-					const py = ux * head * 0.54;
-					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py]).fill({
-						color: '#0284c7',
-						alpha: 0.84
-					});
+					const px = -uy * head * 0.56;
+					const py = ux * head * 0.56;
+					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py])
+						.fill({ color: '#0284c7', alpha: 0.92 })
+						.stroke({ color: '#ffffff', width: 1.5, alpha: 0.8 });
 				}
 			}
 		}
@@ -942,10 +955,9 @@ export class BoardRenderer {
 					});
 					const px = -uy * head * 0.56;
 					const py = ux * head * 0.56;
-					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py]).fill({
-						color: '#16a34a',
-						alpha: 0.92
-					});
+					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py])
+						.fill({ color: '#16a34a', alpha: 0.92 })
+						.stroke({ color: '#ffffff', width: 1.5, alpha: 0.75 });
 				}
 			}
 		}

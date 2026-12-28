@@ -3,7 +3,19 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+const coiHeaders = {
+	'Cross-Origin-Opener-Policy': 'same-origin',
+	'Cross-Origin-Embedder-Policy': 'require-corp',
+	'Cross-Origin-Resource-Policy': 'same-origin'
+};
+
 export default defineConfig({
+	server: {
+		headers: coiHeaders
+	},
+	preview: {
+		headers: coiHeaders
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

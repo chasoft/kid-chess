@@ -1,4 +1,5 @@
 import { db } from '#lib/db.js';
+import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
 import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
 
 export const BACKUP_FORMAT = 'kidchess';
@@ -62,6 +63,25 @@ function isProfile(v: unknown): v is Profile {
 	);
 }
 
+function isEvalPoint(v: unknown): boolean {
+	if (typeof v !== 'object' || v === null) return false;
+	const e = v as Record<string, unknown>;
+	return (
+		typeof e.ply === 'number' &&
+		typeof e.cp === 'number' &&
+		(e.mate === undefined || typeof e.mate === 'number') &&
+		(e.accuracy === undefined || typeof e.accuracy === 'number') &&
+		(e.bestMove === undefined || isString(e.bestMove)) &&
+		(e.quality === undefined || (MOVE_QUALITIES as unknown[]).includes(e.quality))
+	);
+}
+
+function isMoveCounts(v: unknown): boolean {
+	if (typeof v !== 'object' || v === null) return false;
+	const c = v as Record<string, unknown>;
+	return MOVE_QUALITIES.every((q) => typeof c[q] === 'number');
+}
+
 function isGame(v: unknown): v is Game {
 	if (typeof v !== 'object' || v === null) return false;
 	const g = v as Record<string, unknown>;
@@ -73,6 +93,13 @@ function isGame(v: unknown): v is Game {
 		isString(g.result) &&
 		isString(g.moves) &&
 		(g.accuracy === null || typeof g.accuracy === 'number') &&
+		(g.mode === 'bot' || g.mode === 'local') &&
+		(g.botLevel === null ||
+			(typeof g.botLevel === 'number' && g.botLevel >= 1 && g.botLevel <= 6)) &&
+		(g.playerSide === 'w' || g.playerSide === 'b') &&
+		Array.isArray(g.evals) &&
+		g.evals.every(isEvalPoint) &&
+		isMoveCounts(g.moveCounts) &&
 		isDate(g.createdAt) &&
 		isDate(g.updatedAt)
 	);

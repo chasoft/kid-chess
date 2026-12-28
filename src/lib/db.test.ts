@@ -63,6 +63,11 @@ describe('profiles', () => {
 			result: 'win',
 			moves: '1. e4 e5',
 			accuracy: 80,
+			mode: 'bot',
+			botLevel: 2,
+			playerSide: 'w',
+			evals: [],
+			moveCounts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
 			createdAt: stamp,
 			updatedAt: stamp
 		});

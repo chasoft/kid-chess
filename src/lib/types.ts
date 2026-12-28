@@ -1,3 +1,5 @@
+import type { EvalPoint, MoveCounts } from '#lib/analytics/analytics.js';
+
 export const THEME_IDS = [
 	'classic-wood',
 	'sunny-meadow',
@@ -23,13 +25,25 @@ export interface Profile {
 	updatedAt: string;
 }
 
+export type GameMode = 'bot' | 'local';
+
 export interface Game {
 	id: string;
 	profileId: string;
 	gameType: GameType;
+	/** `win` / `draw` / `loss` from the kid's side (vs Bot) or White/Red (2 Players). */
 	result: string;
+	/** Space-separated UCI/UCCI moves. */
 	moves: string;
 	accuracy: number | null;
+	mode: GameMode;
+	/** Beat Dad level 1–6 when mode is `bot`, otherwise null. */
+	botLevel: number | null;
+	/** The kid's side vs Bot, or `w` (White/Red) for 2 Players. */
+	playerSide: 'w' | 'b';
+	/** Per-ply evaluations of the judged moves (the kid's moves vs Bot). */
+	evals: EvalPoint[];
+	moveCounts: MoveCounts;
 	createdAt: string;
 	updatedAt: string;
 }

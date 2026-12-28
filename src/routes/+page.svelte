@@ -4,12 +4,12 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { app } from '#lib/app.svelte.js';
+	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import Board from '#lib/board/Board.svelte';
 	import {
 		capturedChessPieceKey,
 		capturedChessPieceUrl,
 		capturedMaterialSum,
-		capturedPieceLabel,
 		capturedXiangqiGlyph,
 		sortCaptured
 	} from '#lib/board/captured.js';
@@ -80,11 +80,22 @@
 	let beatenLevels = $state<number[]>([]);
 
 	let thinking = $state(false);
-	let engineNote = $state('');
+	let engineNote = $state(false);
 	let loadPct = $state<number | null>(null);
 	let evalScore = $state<Score | null>(null);
 	let showThreats = $state(false);
-	let hintTip = $state('');
+	type HintTip =
+		{ kind: 'thinking' } | { kind: 'failed' } | { kind: 'best'; move: string; rest: string } | null;
+	let hintTip = $state<HintTip>(null);
+	const hintText = $derived(
+		!hintTip
+			? ''
+			: hintTip.kind === 'best'
+				? t('play.best', { move: hintTip.move }) + hintTip.rest
+				: hintTip.kind === 'thinking'
+					? t('play.coachThinking')
+					: t('play.engineFailed')
+	);
 	let judgements = $state<(Judgement | null)[]>([]);
 	/** Eval after each ply (index = ply, 0 = start), White/Red point of view. */
 	let evals = $state<(EvalPoint | undefined)[]>([{ ply: 0, cp: 0 }]);
@@ -226,29 +237,57 @@
 	const sideName = (side: Side) =>
 		game.gameType === 'xiangqi'
 			? side === 'w'
-				? 'Red'
-				: 'Black'
+				? t('side.red')
+				: t('side.black')
 			: side === 'w'
-				? 'White'
-				: 'Black';
+				? t('side.white')
+				: t('side.black');
 
-	const REASONS: Record<string, string> = {
-		checkmate: 'Checkmate',
-		stalemate: 'Stalemate',
-		repetition: 'Draw by repetition',
-		'fifty-move': 'Draw: 50 moves without a capture',
-		insufficient: 'Draw: not enough pieces',
-		'perpetual-check': 'Perpetual check',
-		'sixty-move': 'Draw: 60 moves without a capture'
+	const REASONS: Record<string, MessageKey> = {
+		checkmate: 'reason.checkmate',
+		stalemate: 'reason.stalemate',
+		repetition: 'reason.repetition',
+		'fifty-move': 'reason.fiftyMove',
+		insufficient: 'reason.insufficient',
+		'perpetual-check': 'reason.perpetualCheck',
+		'sixty-move': 'reason.sixtyMove'
 	};
+
+	const PIECE_KEYS: Record<string, MessageKey> = {
+		p: 'piece.pawn',
+		n: 'piece.knight',
+		b: 'piece.bishop',
+		r: 'piece.rook',
+		q: 'piece.queen',
+		k: 'piece.king'
+	};
+	const XQ_KEYS: Record<string, MessageKey> = {
+		k: 'xq.general',
+		a: 'xq.advisor',
+		b: 'xq.elephant',
+		n: 'xq.horse',
+		r: 'xq.chariot',
+		c: 'xq.cannon',
+		p: 'xq.soldier'
+	};
+	function capturedLabel(victimSide: Side, role: string): string {
+		const xq = game.gameType === 'xiangqi';
+		const side = xq ? (victimSide === 'w' ? t('side.red') : t('side.black')) : sideName(victimSide);
+		const key = (xq ? XQ_KEYS : PIECE_KEYS)[role];
+		return t('captured.label', { side, piece: key ? t(key) : role });
+	}
 
 	const banner = $derived.by(() => {
 		if (!status.over) {
-			return sideName(turn) + "'s turn" + (status.check ? ' · Check!' : '');
+			return (
+				t('turn.side', { side: sideName(turn) }) + (status.check ? ' · ' + t('turn.check') : '')
+			);
 		}
-		const why = status.reason ? (REASONS[status.reason] ?? '') : '';
-		if (status.winner === 'draw' || status.winner === null) return 'Draw · ' + why;
-		return sideName(status.winner) + ' wins · ' + why;
+		const why = status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : '';
+		if (status.winner === 'draw' || status.winner === null)
+			return why ? t('result.draw') + ' · ' + why : t('result.draw');
+		const wins = t('result.wins', { side: sideName(status.winner) });
+		return why ? wins + ' · ' + why : wins;
 	});
 
 	const topSide = $derived<Side>(flipped ? 'w' : 'b');
@@ -260,7 +299,7 @@
 			role,
 			victimSide,
 			stacked: i > 0 && roles[i - 1] === role,
-			label: capturedPieceLabel(game.gameType, victimSide, role),
+			label: capturedLabel(victimSide, role),
 			pieceKey: capturedChessPieceKey(victimSide, role),
 			url: capturedChessPieceUrl(app.pieceStyle, victimSide, role),
 			glyph: capturedXiangqiGlyph(victimSide, role)
@@ -332,7 +371,7 @@
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		activeBranchId = null;
 		activeBranchStep = 0;
 		viewPly = clamped === history.length ? null : clamped;
@@ -344,7 +383,7 @@
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		viewPly = branch.parentPly;
 		activeBranchId = branch.id;
 		activeBranchStep = Math.max(1, Math.min(branch.moves.length, step));
@@ -354,7 +393,7 @@
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		viewPly = null;
 		activeBranchId = null;
 		activeBranchStep = 0;
@@ -436,7 +475,7 @@
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		const res = addVariationMove(variations, parentPly, activeBranchId, activeBranchStep, played);
 		variations = res.branches;
 		activeBranchId = res.activeBranchId;
@@ -453,7 +492,7 @@
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		version++;
 		announce(played);
 		const kidMove = mode === 'bot' && mover === kidSide;
@@ -478,7 +517,7 @@
 		savedId = null;
 		hintArrow = null;
 		thinkingArrow = null;
-		hintTip = '';
+		hintTip = null;
 		judgements = [];
 		evals = [{ ply: 0, cp: 0 }];
 		pending = [];
@@ -487,7 +526,7 @@
 		summaryHidden = false;
 		evalScore = null;
 		thinking = false;
-		engineNote = '';
+		engineNote = false;
 		viewPly = null;
 		variations = [];
 		activeBranchId = null;
@@ -546,7 +585,7 @@
 				recordEval(ply, evalScore);
 			}
 		} catch {
-			if (mine === epoch) engineNote = 'Engine could not start';
+			if (mine === epoch) engineNote = true;
 		}
 	}
 
@@ -595,7 +634,7 @@
 			};
 			evals = updated;
 		} catch {
-			if (mine === epoch) engineNote = 'Engine could not start';
+			if (mine === epoch) engineNote = true;
 		}
 	}
 
@@ -605,7 +644,7 @@
 		const fen = game.fen();
 		thinking = true;
 		thinkingArrow = null;
-		engineNote = '';
+		engineNote = false;
 		const startedAt = performance.now();
 		try {
 			const engine = await engineFor(game.gameType);
@@ -644,7 +683,7 @@
 			void refreshEval();
 			void saveIfOver();
 		} catch {
-			if (mine === epoch) engineNote = 'Engine could not start';
+			if (mine === epoch) engineNote = true;
 		} finally {
 			if (mine === epoch) {
 				thinking = false;
@@ -660,7 +699,7 @@
 		const targetSide = displayGame.turn();
 		const targetMoves = [...displayMoves];
 		const targetType = displayGame.gameType;
-		hintTip = 'Coach thinking at full strength…';
+		hintTip = { kind: 'thinking' };
 		thinkingArrow = null;
 		try {
 			const engine = await engineFor(targetType);
@@ -680,9 +719,9 @@
 			const first = pvSteps[0]?.label ?? a.bestMove;
 			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
 			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
-			hintTip = 'Best: ' + first + scoreStr + lineStr;
+			hintTip = { kind: 'best', move: first, rest: scoreStr + lineStr };
 		} catch {
-			hintTip = 'Engine could not start';
+			hintTip = { kind: 'failed' };
 		} finally {
 			if (mine === epoch) thinkingArrow = null;
 		}
@@ -791,7 +830,7 @@
 		} else if (!game.undo()) return;
 		selected = null;
 		hintArrow = null;
-		hintTip = '';
+		hintTip = null;
 		judgements = judgements.slice(0, game.history().length);
 		evals = evals.slice(0, game.history().length + 1);
 		variations = variations.filter((v) => v.parentPly <= game.history().length);
@@ -863,19 +902,36 @@
 
 	const summaryCounts = $derived(finished?.moveCounts ?? emptyCounts());
 
-	const PROMOS = [
-		{ role: 'q', name: 'Queen', icon: '♕' },
-		{ role: 'r', name: 'Rook', icon: '♖' },
-		{ role: 'b', name: 'Bishop', icon: '♗' },
-		{ role: 'n', name: 'Knight', icon: '♘' }
+	const PROMOS: { role: string; key: MessageKey; icon: string }[] = [
+		{ role: 'q', key: 'piece.queen', icon: '♕' },
+		{ role: 'r', key: 'piece.rook', icon: '♖' },
+		{ role: 'b', key: 'piece.bishop', icon: '♗' },
+		{ role: 'n', key: 'piece.knight', icon: '♘' }
 	];
+
+	const QUALITY_EMOJI: Record<string, string> = {
+		brilliant: '✨',
+		great: '🌟',
+		good: '👍',
+		inaccuracy: '🤔',
+		mistake: '😬',
+		blunder: '💥'
+	};
+	const botName = (lvl: number) => tDynamic('level.' + lvl + '.name');
 
 	const latestBadge = $derived.by(() => {
 		for (let i = judgements.length - 1; i >= 0; i--) {
 			const j = judgements[i];
-			if (j && (mode !== 'bot' || history[i]?.side === kidSide)) return j.badge + ' · ' + j.tip;
+			if (j && (mode !== 'bot' || history[i]?.side === kidSide))
+				return (
+					QUALITY_EMOJI[j.quality] +
+					' ' +
+					t(('quality.' + j.quality) as MessageKey) +
+					' · ' +
+					t(('tip.' + j.quality) as MessageKey)
+				);
 		}
-		return 'Make a move for live coach feedback';
+		return t('play.coachIdle');
 	});
 
 	const pairs = $derived.by(() => {
@@ -938,7 +994,7 @@
 	});
 </script>
 
-<svelte:head><title>Play · Kid Chess</title></svelte:head>
+<svelte:head><title>{t('play.title')}</title></svelte:head>
 
 {#if reviewing && finished}
 	<Replay
@@ -947,15 +1003,15 @@
 		evals={finished.evals}
 		accuracy={finished.accuracy}
 		moveCounts={finished.moveCounts}
-		title="Game Review"
+		title={t('play.gameReview')}
 		flipped={finished.playerSide === 'b'}
 		onclose={() => (reviewing = false)}
-		closeLabel="Back"
+		closeLabel={t('play.back')}
 	/>
 {:else}
 	<div class="play-layout">
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
-		<section class="play-center" aria-label="Chess board">
+		<section class="play-center" aria-label={t('play.board')}>
 			<div
 				class="player-strip clickable"
 				style:width={stripWidthStyle}
@@ -963,7 +1019,7 @@
 				role="button"
 				tabindex="0"
 				aria-haspopup="dialog"
-				aria-label="Choose opponent"
+				aria-label={t('play.chooseOpponent')}
 				onclick={() => (opponentModalOpen = true)}
 				onkeydown={onStripKey}
 			>
@@ -979,30 +1035,36 @@
 					{/if}
 					<div class="strip-meta">
 						<div class="strip-name-row">
-							<strong class="strip-name" data-testid="level-name">
-								{mode === 'bot' ? currentBot.name : 'Player 2 (' + sideName(topSide) + ')'}
+							<strong
+								class="strip-name"
+								data-testid="level-name"
+								data-level={mode === 'bot' ? currentBot.level : undefined}
+							>
+								{mode === 'bot'
+									? botName(currentBot.level)
+									: t('play.player2', { side: sideName(topSide) })}
 							</strong>
 						</div>
 						<div class="strip-sub-row">
 							{#if mode === 'bot'}
 								<span class="elo-chip">~{currentBot.elo}</span>
-								<span class="mini-stars" aria-label={'Level ' + currentBot.level}>
+								<span class="mini-stars" aria-label={t('play.level', { level: currentBot.level })}>
 									{#each Array.from({ length: currentBot.level }, (_v, idx) => idx) as i (i)}
 										<Icon name="star-filled" size={10} />
 									{/each}
 								</span>
 							{:else}
-								<span class="elo-chip">Pass & Play</span>
+								<span class="elo-chip">{t('play.passAndPlay')}</span>
 							{/if}
 							{#if thinking}
 								<span class="thinking-pill badge" data-testid="thinking-badge">
 									<span class="pulse-dot"></span>
-									Thinking
+									{t('play.thinking')}
 								</span>
 							{:else if loadPct !== null}
-								<span class="thinking-pill">Loading {loadPct}%</span>
+								<span class="thinking-pill">{t('play.loading', { pct: loadPct })}</span>
 							{:else if engineNote}
-								<span class="thinking-pill warn">{engineNote}</span>
+								<span class="thinking-pill warn">{t('play.engineFailed')}</span>
 							{/if}
 							<div class="strip-caps" data-testid="captured">
 								{#each topCaptured as item, i (i)}
@@ -1033,7 +1095,7 @@
 					</div>
 				</div>
 				<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
-					<span>Change</span>
+					<span>{t('play.change')}</span>
 					<Icon name="chevron-right" size={14} />
 				</span>
 			</div>
@@ -1045,7 +1107,7 @@
 					data-testid="eval-bar"
 					data-score={formatScore(evalScore)}
 					role="img"
-					aria-label="Engine evaluation"
+					aria-label={t('play.evaluation')}
 				>
 					<div
 						class={['eval-fill', { red: game.gameType === 'xiangqi' }]}
@@ -1072,7 +1134,7 @@
 				role="button"
 				tabindex="0"
 				aria-haspopup="dialog"
-				aria-label="Choose player"
+				aria-label={t('play.choosePlayer')}
 				onclick={() => (opponentModalOpen = true)}
 				onkeydown={onStripKey}
 			>
@@ -1090,7 +1152,7 @@
 								{#if app.active}
 									{app.active.name}
 								{:else}
-									You ({sideName(bottomSide)})
+									{t('play.you', { side: sideName(bottomSide) })}
 								{/if}
 							</strong>
 						</div>
@@ -1109,10 +1171,11 @@
 							{#if !app.active}
 								<a
 									class="quick-profile-link"
+									data-testid="sign-in"
 									href={resolve('/profiles')}
 									onclick={(e) => e.stopPropagation()}
 								>
-									Sign in
+									{t('play.signIn')}
 								</a>
 							{/if}
 							<div class="strip-caps" data-testid="captured-bottom">
@@ -1146,6 +1209,7 @@
 				<div
 					class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
 					data-testid="turn"
+					data-side={status.over ? undefined : turn}
 					aria-live="polite"
 				>
 					<span
@@ -1163,9 +1227,9 @@
 		</section>
 
 		<!-- Structured Right Sidebar Panel -->
-		<aside class="play-panel" aria-label="Game controls">
+		<aside class="play-panel" aria-label={t('play.controls')}>
 			<!-- 1. Game Switcher -->
-			<div class="segmented game-switch" role="group" aria-label="Choose a game">
+			<div class="segmented game-switch" role="group" aria-label={t('game.choose')}>
 				<button
 					type="button"
 					aria-pressed={gameType === 'chess'}
@@ -1173,7 +1237,7 @@
 					onclick={() => choose('chess')}
 				>
 					<Icon name="chess" size={15} />
-					<span>Chess</span>
+					<span>{t('game.chess')}</span>
 				</button>
 				<button
 					type="button"
@@ -1182,13 +1246,13 @@
 					onclick={() => choose('xiangqi')}
 				>
 					<Icon name="xiangqi" size={15} />
-					<span>Xiangqi 象棋</span>
+					<span>{t('game.xiangqiLong')}</span>
 				</button>
 			</div>
 
 			<!-- 2. Opponent Card -->
 			<div class="panel-section opponent-block" data-testid="opponent-block">
-				<div class="segmented mode-switch" role="group" aria-label="Opponent mode">
+				<div class="segmented mode-switch" role="group" aria-label={t('play.opponentMode')}>
 					<button
 						type="button"
 						aria-pressed={mode === 'bot'}
@@ -1196,7 +1260,7 @@
 						onclick={() => setMode('bot')}
 					>
 						<Icon name="bot" size={15} />
-						<span>vs Bot</span>
+						<span>{t('play.vsBot')}</span>
 					</button>
 					<button
 						type="button"
@@ -1205,7 +1269,7 @@
 						onclick={() => setMode('hotseat')}
 					>
 						<Icon name="two-players" size={15} />
-						<span>2 Players</span>
+						<span>{t('play.twoPlayers')}</span>
 					</button>
 				</div>
 
@@ -1218,13 +1282,13 @@
 					<BotAvatar variant={mode === 'bot' ? currentBot.icon : 'hotseat'} size={36} />
 					<div class="opp-picker-text">
 						<span class="opp-picker-label">
-							{mode === 'bot' ? 'Choose Opponent' : 'Pass & Play'}
+							{mode === 'bot' ? t('play.chooseOpponentTitle') : t('play.passAndPlay')}
 						</span>
 						<strong class="opp-picker-val">
 							{#if mode === 'bot'}
-								{currentBot.name} · ~{currentBot.elo}
+								{botName(currentBot.level)} · ~{currentBot.elo}
 							{:else}
-								2 Players on this device
+								{t('play.twoPlayersDevice')}
 							{/if}
 						</strong>
 					</div>
@@ -1232,14 +1296,14 @@
 				</button>
 
 				{#if mode === 'bot'}
-					<div class="segmented side-switch" role="group" aria-label="Your side">
+					<div class="segmented side-switch" role="group" aria-label={t('play.yourSide')}>
 						<button
 							type="button"
 							aria-pressed={kidSide === 'w'}
 							data-testid="side-w"
 							onclick={() => setKidSide('w')}
 						>
-							Play {sideName('w')}
+							{t('play.playSide', { side: sideName('w') })}
 						</button>
 						<button
 							type="button"
@@ -1247,7 +1311,7 @@
 							data-testid="side-b"
 							onclick={() => setKidSide('b')}
 						>
-							Play Black
+							{t('play.playSide', { side: t('side.black') })}
 						</button>
 					</div>
 				{/if}
@@ -1262,10 +1326,10 @@
 						data-testid="hint"
 						onclick={showHint}
 						disabled={displayStatus.over || botTurn}
-						title="Strong coach hint (full engine strength)"
+						title={t('play.hintTitle')}
 					>
 						<Icon name="hint" size={15} />
-						<span>Hint</span>
+						<span>{t('play.hint')}</span>
 					</button>
 					<button
 						type="button"
@@ -1275,26 +1339,26 @@
 						onclick={() => (showThreats = !showThreats)}
 					>
 						<Icon name="shield" size={15} />
-						<span>Threats</span>
+						<span>{t('play.threats')}</span>
 					</button>
 					<button
 						type="button"
 						class="btn coach-btn"
 						data-testid="toggle-thinking-arrow"
 						aria-pressed={showThinkingArrow}
-						title="Show live engine thinking arrow"
+						title={t('play.thinkTitle')}
 						onclick={() => {
 							showThinkingArrow = !showThinkingArrow;
 							if (!showThinkingArrow) thinkingArrow = null;
 						}}
 					>
 						<Icon name="eye" size={14} />
-						<span>Think</span>
+						<span>{t('play.think')}</span>
 					</button>
 				</div>
 				<div class="coach-tip" data-testid="move-badge">
 					{#if hintTip}
-						<span data-testid="hint-tip">{hintTip}</span>
+						<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
 					{:else}
 						{latestBadge}
 					{/if}
@@ -1305,13 +1369,17 @@
 				<details class="xq-guide" data-testid="xiangqi-legend">
 					<summary>
 						<Icon name="book" size={14} />
-						<span>Xiangqi piece guide</span>
+						<span>{t('play.xqGuide')}</span>
 						<Icon name="chevron-down" size={14} class="guide-chev" />
 					</summary>
 					<div class="legend-grid">
-						<span>帥/將 General</span><span>仕/士 Advisor</span><span>相/象 Elephant</span>
-						<span>傌/馬 Horse</span><span>俥/車 Chariot</span><span>炮/砲 Cannon</span>
-						<span>兵/卒 Soldier</span>
+						<span>帥/將 {t('xq.general')}</span><span>仕/士 {t('xq.advisor')}</span><span>
+							相/象 {t('xq.elephant')}
+						</span>
+						<span>傌/馬 {t('xq.horse')}</span><span>俥/車 {t('xq.chariot')}</span><span>
+							炮/砲 {t('xq.cannon')}
+						</span>
+						<span>兵/卒 {t('xq.soldier')}</span>
 					</div>
 				</details>
 			{/if}
@@ -1319,13 +1387,13 @@
 			<!-- 4. Move History (clickable past moves + variations + inspect button) -->
 			<div class="moves-card">
 				<div class="moves-head">
-					<span>Moves</span>
+					<span>{t('play.moves')}</span>
 					<div class="moves-nav">
 						<button
 							type="button"
 							class="step-btn"
 							data-testid="step-prev"
-							aria-label="Previous move"
+							aria-label={t('play.prevMove')}
 							onclick={stepPrev}
 							disabled={history.length === 0 || (viewPly === 0 && !activeBranch)}
 						>
@@ -1335,14 +1403,14 @@
 							type="button"
 							class="step-btn"
 							data-testid="step-next"
-							aria-label="Next move"
+							aria-label={t('play.nextMove')}
 							onclick={stepNext}
 							disabled={!viewingHistory ||
 								(!!activeBranch && activeBranchStep >= activeBranch.moves.length)}
 						>
 							<Icon name="arrow-right" size={13} />
 						</button>
-						<span class="muted">{history.length} ply</span>
+						<span class="muted">{t('play.ply', { count: history.length })}</span>
 					</div>
 				</div>
 
@@ -1350,9 +1418,9 @@
 					<div class="history-banner" data-testid="history-banner">
 						<span class="hb-label">
 							{#if activeBranch}
-								Variation (from #{activeBranch.parentPly})
+								{t('play.variationFrom', { ply: activeBranch.parentPly })}
 							{:else}
-								Move {viewPly}
+								{t('play.moveN', { ply: viewPly ?? 0 })}
 							{/if}
 						</span>
 						<div class="hb-actions">
@@ -1364,7 +1432,7 @@
 								disabled={displayStatus.over}
 							>
 								<Icon name="hint" size={12} />
-								<span>Advise</span>
+								<span>{t('play.advise')}</span>
 							</button>
 							<button
 								type="button"
@@ -1372,7 +1440,7 @@
 								data-testid="back-to-live"
 								onclick={backToLive}
 							>
-								Live
+								{t('play.live')}
 							</button>
 						</div>
 					</div>
@@ -1380,7 +1448,7 @@
 
 				<ol class="history-table" bind:this={historyEl} data-testid="move-history">
 					{#if history.length === 0}
-						<li class="empty-moves">Tap a piece to start!</li>
+						<li class="empty-moves" data-testid="empty-moves">{t('play.emptyMoves')}</li>
 					{/if}
 					{#each startBranches as br (br.id)}
 						<li class="var-row" data-testid="variation-branch">
@@ -1403,7 +1471,7 @@
 							<button
 								type="button"
 								class="var-del"
-								aria-label="Dismiss variation"
+								aria-label={t('play.dismissVariation')}
 								onclick={() => dismissVariation(br.id)}
 							>
 								<Icon name="close" size={11} />
@@ -1431,8 +1499,8 @@
 										type="button"
 										class="inspect-btn"
 										data-testid={'inspect-move-' + row.wPly}
-										aria-label={'Inspect variations for ' + row.w.label}
-										title="See engine thinking & variations"
+										aria-label={t('play.inspect', { move: row.w.label })}
+										title={t('play.inspectTitle')}
 										onclick={() => (inspectorPly = row.wPly!)}
 									>
 										<Icon name="branch" size={12} />
@@ -1454,8 +1522,8 @@
 										type="button"
 										class="inspect-btn"
 										data-testid={'inspect-move-' + row.bPly}
-										aria-label={'Inspect variations for ' + row.b.label}
-										title="See engine thinking & variations"
+										aria-label={t('play.inspect', { move: row.b.label })}
+										title={t('play.inspectTitle')}
 										onclick={() => (inspectorPly = row.bPly!)}
 									>
 										<Icon name="branch" size={12} />
@@ -1484,7 +1552,7 @@
 								<button
 									type="button"
 									class="var-del"
-									aria-label="Dismiss variation"
+									aria-label={t('play.dismissVariation')}
 									onclick={() => dismissVariation(br.id)}
 								>
 									<Icon name="close" size={11} />
@@ -1505,15 +1573,15 @@
 					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
 				>
 					<Icon name="undo" size={15} />
-					<span>{viewingHistory ? 'Live' : 'Undo'}</span>
+					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
 				</button>
 				<button type="button" class="btn" data-testid="flip" onclick={() => (flipped = !flipped)}>
 					<Icon name="flip" size={15} />
-					<span>Flip</span>
+					<span>{t('play.flip')}</span>
 				</button>
 				<button type="button" class="btn btn-primary" data-testid="new-game" onclick={newGame}>
 					<Icon name="refresh" size={15} />
-					<span>New</span>
+					<span>{t('play.new')}</span>
 				</button>
 			</div>
 		</aside>
@@ -1524,7 +1592,7 @@
 				class="summary-overlay card"
 				data-testid="post-game"
 				role="dialog"
-				aria-label="Game summary"
+				aria-label={t('play.gameSummary')}
 			>
 				<div class="summary-head">
 					<div class="summary-title">
@@ -1534,7 +1602,7 @@
 					<button
 						type="button"
 						class="btn summary-close"
-						aria-label="Hide summary"
+						aria-label={t('play.hideSummary')}
 						data-testid="post-game-hide"
 						onclick={() => (summaryHidden = true)}
 					>
@@ -1544,11 +1612,17 @@
 				<div class="summary-line">
 					<span class="acc" data-testid="post-game-accuracy">
 						<Icon name="target" size={14} />
-						Accuracy {finished.accuracy === null ? '–' : finished.accuracy + '%'}
+						{t('play.accuracy', {
+							value: finished.accuracy === null ? '–' : finished.accuracy + '%'
+						})}
 					</span>
 					<div class="q-pills">
 						{#each MOVE_QUALITIES as q (q)}
-							<span class="q-pill" style:--c={QUALITY_INFO[q].color} title={QUALITY_INFO[q].label}>
+							<span
+								class="q-pill"
+								style:--c={QUALITY_INFO[q].color}
+								title={t(('quality.' + q) as MessageKey)}
+							>
 								<span class="q-pill-dot"></span>
 								<span>{summaryCounts[q]}</span>
 							</span>
@@ -1570,11 +1644,11 @@
 						onclick={() => (reviewing = true)}
 					>
 						<Icon name="search" size={15} />
-						<span>Review Game</span>
+						<span>{t('play.reviewGame')}</span>
 					</button>
 					<button type="button" class="btn" data-testid="summary-new" onclick={newGame}>
 						<Icon name="refresh" size={15} />
-						<span>New Game</span>
+						<span>{t('play.newGame')}</span>
 					</button>
 				</div>
 			</div>
@@ -1611,11 +1685,11 @@
 			class="modal-panel promo-modal"
 			role="dialog"
 			aria-modal="true"
-			aria-label="Choose a promotion"
+			aria-label={t('play.choosePromotion')}
 			data-testid="promotion"
 		>
 			<div class="modal-head promo-head">
-				<h2>Pick your new piece</h2>
+				<h2>{t('play.pickPiece')}</h2>
 			</div>
 			<div class="modal-body">
 				<div class="promo-grid">
@@ -1627,7 +1701,7 @@
 							onclick={() => promote(p.role)}
 						>
 							<span class="promo-icon">{p.icon}</span>
-							<span>{p.name}</span>
+							<span>{t(p.key)}</span>
 						</button>
 					{/each}
 				</div>

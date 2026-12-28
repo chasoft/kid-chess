@@ -1,6 +1,8 @@
 <!doctype html>
 <html
-	lang="en"
+	lang="vi"
+	data-color-mode="system"
+	data-resolved-mode="light"
 	data-theme="classic-wood"
 	data-piece-style="cburnett"
 	data-xiangqi-piece-style="classic-wood"
@@ -16,7 +18,7 @@
 		<meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
 		<meta name="description" content="Kid Chess — Practice chess to beat your dad" />
 		<meta name="application-name" content="Kid Chess" />
-		<meta name="theme-color" content="#8b5a2b" />
+		<meta name="theme-color" content="#ffffff" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -45,6 +47,19 @@
 				var xb = localStorage.getItem('kid-chess-xiangqi-board-style');
 				if (['double-frame', 'minimal'].indexOf(xb) !== -1)
 					document.documentElement.setAttribute('data-xiangqi-board-style', xb);
+				var lang = localStorage.getItem('kid-chess-locale');
+				document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'vi');
+				var cm = localStorage.getItem('kid-chess-color-mode');
+				if (['light', 'dark', 'system'].indexOf(cm) === -1) cm = 'system';
+				var dark =
+					cm === 'dark' ||
+					(cm === 'system' &&
+						window.matchMedia &&
+						window.matchMedia('(prefers-color-scheme: dark)').matches);
+				document.documentElement.setAttribute('data-color-mode', cm);
+				document.documentElement.setAttribute('data-resolved-mode', dark ? 'dark' : 'light');
+				var meta = document.querySelector('meta[name="theme-color"]');
+				if (meta) meta.setAttribute('content', dark ? '#1b202b' : '#ffffff');
 			} catch (e) {}
 		</script>
 		%sveltekit.head%

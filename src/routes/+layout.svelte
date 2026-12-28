@@ -9,19 +9,20 @@
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const tabs: readonly {
 		href: '/' | '/progress' | '/profiles' | '/settings';
-		label: string;
+		label: 'nav.play' | 'nav.progress' | 'nav.profiles' | 'nav.settings';
 		icon: IconName;
 	}[] = [
-		{ href: '/', label: 'Play', icon: 'chess' },
-		{ href: '/progress', label: 'Progress', icon: 'chart' },
-		{ href: '/profiles', label: 'Profiles', icon: 'users' },
-		{ href: '/settings', label: 'Settings', icon: 'settings' }
+		{ href: '/', label: 'nav.play', icon: 'chess' },
+		{ href: '/progress', label: 'nav.progress', icon: 'chart' },
+		{ href: '/profiles', label: 'nav.profiles', icon: 'users' },
+		{ href: '/settings', label: 'nav.settings', icon: 'settings' }
 	];
 
 	let pinError = $state('');
@@ -56,7 +57,7 @@
 	async function unlock(pin: string) {
 		if (!app.active) return;
 		const ok = await app.unlock(app.active.id, pin);
-		pinError = ok ? '' : 'Wrong PIN, try again!';
+		pinError = ok ? '' : t('lock.wrongPin');
 	}
 
 	function isCurrent(href: string) {
@@ -72,8 +73,8 @@
 	<UpdateBanner />
 
 	<!-- Desktop / iPad Landscape Left Navigation Rail -->
-	<aside class="rail" aria-label="Main navigation">
-		<a class="rail-brand" href={resolve('/')} aria-label="Kid Chess home" title="Kid Chess">
+	<aside class="rail" aria-label={t('nav.main')}>
+		<a class="rail-brand" href={resolve('/')} aria-label={t('nav.home')} title="Kid Chess">
 			<Icon name="crown" size={22} strokeWidth={2.2} />
 		</a>
 		<nav class="rail-nav">
@@ -84,7 +85,7 @@
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
 					<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
-					<span>{tab.label}</span>
+					<span>{t(tab.label)}</span>
 				</a>
 			{/each}
 		</nav>
@@ -92,21 +93,21 @@
 			class="rail-profile"
 			href={resolve('/profiles')}
 			data-testid="active-profile-rail"
-			title={app.active ? app.active.name : 'Create profile'}
+			title={app.active ? app.active.name : t('nav.createProfile')}
 		>
 			{#if app.active}
 				<span style="font-size: 18px; line-height: 1">{app.active.avatar}</span>
 				<span class="rail-profile-name">{app.active.name}</span>
 			{:else}
 				<Icon name="plus" size={16} />
-				<span class="rail-profile-name">Player</span>
+				<span class="rail-profile-name">{t('nav.player')}</span>
 			{/if}
 		</a>
 	</aside>
 
 	<!-- Mobile / Portrait Compact Topbar -->
 	<header class="topbar">
-		<a class="brand" href={resolve('/')} aria-label="Kid Chess home">
+		<a class="brand" href={resolve('/')} aria-label={t('nav.home')}>
 			<span class="brand-mark">
 				<Icon name="crown" size={17} strokeWidth={2.3} />
 			</span>
@@ -120,16 +121,14 @@
 					data-testid="mobile-game-toggle"
 					data-game={playHeader.gameType}
 					aria-label={playHeader.gameType === 'chess'
-						? 'Chess, switch to Xiangqi'
-						: 'Xiangqi, switch to Chess'}
-					title={playHeader.gameType === 'chess'
-						? 'Chess · tap for Xiangqi'
-						: 'Xiangqi · tap for Chess'}
+						? t('game.switchToXiangqi')
+						: t('game.switchToChess')}
+					title={playHeader.gameType === 'chess' ? t('game.tapForXiangqi') : t('game.tapForChess')}
 					onclick={() => playHeader.toggleGame()}
 				>
 					<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={16} />
 					<span class="game-toggle-label">
-						{playHeader.gameType === 'chess' ? 'Chess' : 'Xiangqi'}
+						{playHeader.gameType === 'chess' ? t('game.chess') : t('game.xiangqi')}
 					</span>
 				</button>
 			</div>
@@ -141,7 +140,7 @@
 				{#if app.active.pinHash}<Icon name="lock" size={13} />{/if}
 			{:else}
 				<Icon name="plus" size={14} />
-				<span class="profile-chip-label">New player</span>
+				<span class="profile-chip-label">{t('nav.newPlayer')}</span>
 			{/if}
 		</a>
 	</header>
@@ -149,7 +148,11 @@
 	{#if app.ready && app.locked && app.active}
 		<div class="lock-screen">
 			<div class="card">
-				<PinPad title="Hi {app.active.name}! Enter your PIN" error={pinError} oncomplete={unlock} />
+				<PinPad
+					title={t('lock.greeting', { name: app.active.name })}
+					error={pinError}
+					oncomplete={unlock}
+				/>
 			</div>
 		</div>
 	{:else}
@@ -159,7 +162,7 @@
 	{/if}
 
 	<!-- Mobile / Portrait Bottom Tabbar -->
-	<nav class="tabbar" aria-label="Main">
+	<nav class="tabbar" aria-label={t('nav.main')}>
 		{#each tabs as tab (tab.href)}
 			<a
 				class="tab"
@@ -167,7 +170,7 @@
 				aria-current={isCurrent(tab.href) ? 'page' : undefined}
 			>
 				<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
-				<span>{tab.label}</span>
+				<span>{t(tab.label)}</span>
 			</a>
 		{/each}
 	</nav>

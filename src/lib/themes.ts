@@ -64,11 +64,6 @@ export function applyTheme(
 	storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage
 ): void {
 	root.setAttribute('data-theme', theme);
-	const info = THEMES.find((t) => t.id === theme);
-	if (info && typeof document !== 'undefined') {
-		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute('content', info.swatches[3]);
-	}
 	try {
 		storage?.setItem(THEME_KEY, theme);
 	} catch {

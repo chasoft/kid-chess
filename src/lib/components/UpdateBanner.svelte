@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pwa } from '#lib/pwa.svelte.js';
 	import Icon from './Icon.svelte';
+	import { t } from '#lib/i18n/index.svelte.js';
 </script>
 
 {#if pwa.updatePhase}
@@ -22,18 +23,18 @@
 		</span>
 		<span class="update-text">
 			{#if pwa.updatePhase === 'updating'}
-				Updating Kid Chess…
+				{t('update.updating')}
 			{:else if pwa.updatePhase === 'success'}
-				Kid Chess updated!
+				{t('update.updated')}
 			{:else}
-				Update failed
+				{t('update.failed')}
 			{/if}
 		</span>
 		{#if pwa.updatePhase !== 'updating'}
 			<button
 				type="button"
 				class="update-dismiss"
-				aria-label="Dismiss"
+				aria-label={t('update.dismiss')}
 				data-testid="update-dismiss"
 				onclick={() => pwa.dismissUpdate()}
 			>

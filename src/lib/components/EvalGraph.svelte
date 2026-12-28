@@ -5,6 +5,7 @@
 		graphPoints,
 		type EvalPoint
 	} from '#lib/analytics/analytics.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 
 	let {
 		evals,
@@ -52,7 +53,7 @@
 		viewBox="0 0 {W} {H}"
 		preserveAspectRatio="none"
 		role="img"
-		aria-label="Evaluation graph"
+		aria-label={t('graph.label')}
 		onpointerdown={pick}
 		class:clickable={!!onselect}
 	>

@@ -105,3 +105,27 @@ describe('backup import', () => {
 		expect(await db.profiles.count()).toBe(0);
 	});
 });
+
+describe('locale and color mode in backups', () => {
+	it('round-trips profile locale and colorMode through export and import', async () => {
+		await db.profiles.put(profile({ locale: 'en', colorMode: 'dark' }));
+		const backup = await exportBackup();
+		await db.profiles.clear();
+		await importBackup(JSON.stringify(backup));
+		const restored = await db.profiles.get('p-alex');
+		expect(restored?.locale).toBe('en');
+		expect(restored?.colorMode).toBe('dark');
+	});
+
+	it('skips profiles with an unknown locale or color mode', () => {
+		const { backup, skipped } = parseBackup(
+			file([
+				profile({ id: 'ok', locale: 'vi', colorMode: 'system' }),
+				{ ...profile({ id: 'bad-locale' }), locale: 'fr' },
+				{ ...profile({ id: 'bad-mode' }), colorMode: 'sepia' }
+			])
+		);
+		expect(backup.profiles.map((p) => p.id)).toEqual(['ok']);
+		expect(skipped).toBe(2);
+	});
+});

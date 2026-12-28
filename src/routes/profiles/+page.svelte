@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { app } from '#lib/app.svelte.js';
-	import { backupFileName, describeSummary, exportBackup, importBackup } from '#lib/backup.js';
+	import {
+		BackupError,
+		backupFileName,
+		exportBackup,
+		importBackup,
+		type MergeSummary
+	} from '#lib/backup.js';
+	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import { AVATARS, type GameType, type Profile } from '#lib/types.js';
@@ -10,19 +17,57 @@
 	let name = $state('');
 	let avatar = $state<string>(AVATARS[0]);
 	let preferredGame = $state<GameType>('chess');
-	let formError = $state('');
+	let formError = $state<MessageKey | ''>('');
 
 	let pendingSwitch = $state<Profile | null>(null);
-	let switchError = $state('');
+	let switchError = $state<MessageKey | ''>('');
 
 	let pinTarget = $state<Profile | null>(null);
 	let pinStep = $state<'enter' | 'confirm'>('enter');
 	let firstPin = $state('');
-	let pinError = $state('');
+	let pinError = $state<MessageKey | ''>('');
 
 	let confirmDelete = $state<string | null>(null);
-	let syncMessage = $state('');
-	let syncError = $state('');
+	type SyncMessage =
+		| { kind: 'exported'; profiles: number; games: number }
+		| { kind: 'imported'; summary: MergeSummary }
+		| null;
+	let syncMessage = $state<SyncMessage>(null);
+	let syncError = $state<MessageKey | ''>('');
+	let syncErrorVersion = $state('');
+
+	const syncText = $derived.by(() => {
+		if (!syncMessage) return '';
+		if (syncMessage.kind === 'exported')
+			return t('profiles.exported', {
+				profiles: syncMessage.profiles,
+				games: syncMessage.games
+			});
+		const s = syncMessage.summary;
+		const parts = [
+			t('profiles.summaryProfiles', {
+				added: s.profilesAdded,
+				updated: s.profilesUpdated,
+				kept: s.profilesKept
+			}),
+			t('profiles.summaryGames', {
+				added: s.gamesAdded,
+				updated: s.gamesUpdated,
+				kept: s.gamesKept
+			})
+		];
+		if (s.skipped) parts.push(t('profiles.summarySkipped', { count: s.skipped }));
+		return t('profiles.imported') + ' ' + parts.join(' · ');
+	});
+
+	function backupErrorKey(err: unknown): MessageKey {
+		if (!(err instanceof BackupError)) return 'profiles.importFailed';
+		if (err.code === 'invalidJson') return 'backup.invalidJson';
+		if (err.code === 'version') return 'backup.version';
+		if (err.code === 'missing') return 'backup.missing';
+		if (err.code === 'empty') return 'backup.empty';
+		return 'backup.notBackup';
+	}
 	let fileInput: HTMLInputElement;
 
 	function startCreate() {
@@ -45,7 +90,7 @@
 
 	async function save() {
 		if (!name.trim()) {
-			formError = 'Please type a name.';
+			formError = 'profiles.nameRequired';
 			return;
 		}
 		if (creating) await app.create({ name, avatar, preferredGame });
@@ -70,7 +115,7 @@
 			app.switchTo(pendingSwitch.id);
 			pendingSwitch = null;
 		} else {
-			switchError = 'Wrong PIN, try again!';
+			switchError = 'lock.wrongPin';
 		}
 	}
 
@@ -91,7 +136,7 @@
 		}
 		if (pin !== firstPin) {
 			pinStep = 'enter';
-			pinError = 'PINs did not match. Try again.';
+			pinError = 'profiles.pinMismatch';
 			return;
 		}
 		await app.setPin(pinTarget.id, pin);
@@ -117,7 +162,11 @@
 		a.download = backupFileName();
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
-		syncMessage = `Exported ${backup.profiles.length} profile(s) and ${backup.games.length} game(s).`;
+		syncMessage = {
+			kind: 'exported',
+			profiles: backup.profiles.length,
+			games: backup.games.length
+		};
 	}
 
 	async function doImport(event: Event) {
@@ -125,51 +174,57 @@
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
-		syncMessage = '';
+		syncMessage = null;
 		syncError = '';
 		try {
 			const summary = await importBackup(await file.text());
 			await app.refresh();
 			if (!app.activeId && app.profiles[0]) app.switchTo(app.profiles[0].id);
-			syncMessage = 'Imported! ' + describeSummary(summary);
+			syncMessage = { kind: 'imported', summary };
 		} catch (err) {
-			syncError = err instanceof Error ? err.message : 'Could not import this file.';
+			syncError = backupErrorKey(err);
+			syncErrorVersion =
+				err instanceof BackupError
+					? typeof err.version === 'number' || typeof err.version === 'string'
+						? String(err.version)
+						: ''
+					: '';
 		}
 	}
 </script>
 
-<svelte:head><title>Profiles · Kid Chess</title></svelte:head>
+<svelte:head><title>{t('profiles.title')}</title></svelte:head>
 
 <div class="page-scroll">
 	<div class="page-inner">
 		<div class="page-header">
 			<h1 class="page-title">
 				<Icon name="users" size={22} />
-				<span>Player Profiles</span>
+				<span>{t('profiles.heading')}</span>
 			</h1>
 			<button type="button" class="btn btn-primary" data-testid="new-profile" onclick={startCreate}>
 				<Icon name="plus" size={16} />
-				<span>New Profile</span>
+				<span>{t('profiles.new')}</span>
 			</button>
 		</div>
 
 		{#if creating || editingId}
 			<section class="card" data-testid="profile-form">
-				<h2>{creating ? 'Create Profile' : 'Edit Profile'}</h2>
+				<h2>{creating ? t('profiles.create') : t('profiles.editTitle')}</h2>
 				<div class="field">
-					<label for="profile-name">Name</label>
+					<label for="profile-name">{t('profiles.name')}</label>
 					<input
 						id="profile-name"
 						class="input"
 						type="text"
 						maxlength="24"
-						placeholder="e.g. Alex"
+						placeholder={t('profiles.namePlaceholder')}
 						bind:value={name}
 						data-testid="profile-name"
 					/>
 				</div>
 				<div class="field">
-					<label>Avatar</label>
+					<label>{t('profiles.avatar')}</label>
 					<div class="avatar-grid">
 						{#each AVATARS as a (a)}
 							<button
@@ -184,7 +239,7 @@
 					</div>
 				</div>
 				<div class="field">
-					<label>Favorite Game</label>
+					<label>{t('profiles.favoriteGame')}</label>
 					<div class="segmented" style="max-width: 300px">
 						<button
 							type="button"
@@ -192,7 +247,7 @@
 							onclick={() => (preferredGame = 'chess')}
 						>
 							<Icon name="chess" size={15} />
-							<span>Chess</span>
+							<span>{t('game.chess')}</span>
 						</button>
 						<button
 							type="button"
@@ -200,15 +255,15 @@
 							onclick={() => (preferredGame = 'xiangqi')}
 						>
 							<Icon name="xiangqi" size={15} />
-							<span>Xiangqi</span>
+							<span>{t('game.xiangqi')}</span>
 						</button>
 					</div>
 				</div>
-				{#if formError}<p class="pin-error" style="text-align: left">{formError}</p>{/if}
+				{#if formError}<p class="pin-error" style="text-align: left">{t(formError)}</p>{/if}
 				<div style="display: flex; gap: 8px">
 					<button type="button" class="btn btn-primary" data-testid="save-profile" onclick={save}>
 						<Icon name="check" size={15} />
-						<span>Save Profile</span>
+						<span>{t('profiles.save')}</span>
 					</button>
 					<button
 						type="button"
@@ -218,17 +273,17 @@
 							editingId = null;
 						}}
 					>
-						Cancel
+						{t('profiles.cancel')}
 					</button>
 				</div>
 			</section>
 		{/if}
 
 		<section class="card" data-testid="profile-list">
-			<h2>Saved Players</h2>
+			<h2>{t('profiles.saved')}</h2>
 			{#if app.profiles.length === 0}
 				<p class="muted" style="margin: 0">
-					No profiles yet. Tap <strong>New Profile</strong> to save your games and Beat Dad badges!
+					{t('profiles.empty')}
 				</p>
 			{:else}
 				<div class="profile-list">
@@ -246,7 +301,7 @@
 											<span
 												style="font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent); color: var(--accent-text)"
 											>
-												Active
+												{t('profiles.active')}
 											</span>
 										{/if}
 										{#if p.pinHash}
@@ -254,14 +309,16 @@
 										{/if}
 									</div>
 									<div class="muted" style="font-size: 12px; font-weight: 600">
-										Prefers {p.preferredGame === 'xiangqi' ? 'Xiangqi' : 'Chess'}
+										{t('profiles.prefers', {
+											game: p.preferredGame === 'xiangqi' ? t('game.xiangqi') : t('game.chess')
+										})}
 									</div>
 								</div>
 							</div>
 							<div class="profile-actions">
 								{#if p.id !== app.activeId}
 									<button type="button" class="btn btn-primary" onclick={() => choose(p)}>
-										Switch
+										{t('profiles.switch')}
 									</button>
 								{:else if p.pinHash}
 									<button
@@ -271,29 +328,33 @@
 										onclick={() => app.lock(p.id)}
 									>
 										<Icon name="lock" size={14} />
-										<span>Lock</span>
+										<span>{t('profiles.lock')}</span>
 									</button>
 								{/if}
 								<button type="button" class="btn" data-testid="set-pin" onclick={() => startPin(p)}>
 									<Icon name={p.pinHash ? 'lock' : 'unlock'} size={14} />
-									<span>{p.pinHash ? 'Change PIN' : 'Set PIN'}</span>
+									<span>{p.pinHash ? t('profiles.changePin') : t('profiles.setPin')}</span>
 								</button>
 								{#if p.pinHash}
-									<button type="button" class="btn" onclick={() => removePin(p)}>Remove PIN</button>
+									<button type="button" class="btn" onclick={() => removePin(p)}>
+										{t('profiles.removePin')}
+									</button>
 								{/if}
-								<button type="button" class="btn" onclick={() => startEdit(p)}>Edit</button>
+								<button type="button" class="btn" onclick={() => startEdit(p)}>
+									{t('profiles.edit')}
+								</button>
 								{#if confirmDelete === p.id}
 									<button type="button" class="btn btn-danger" onclick={() => remove(p.id)}>
-										Confirm Delete
+										{t('profiles.confirmDelete')}
 									</button>
 									<button type="button" class="btn" onclick={() => (confirmDelete = null)}>
-										Cancel
+										{t('profiles.cancel')}
 									</button>
 								{:else}
 									<button
 										type="button"
 										class="btn btn-danger"
-										aria-label="Delete profile"
+										aria-label={t('profiles.delete')}
 										onclick={() => (confirmDelete = p.id)}
 									>
 										<Icon name="trash" size={15} />
@@ -309,20 +370,19 @@
 		<section class="card">
 			<h2>
 				<Icon name="download" size={17} />
-				<span>Backup &amp; Transfer</span>
+				<span>{t('profiles.backup')}</span>
 			</h2>
 			<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
-				All profiles and games stay locally on this device. Export a file to move them to another
-				iPad or computer.
+				{t('profiles.backupText')}
 			</p>
 			<div style="display: flex; flex-wrap: wrap; gap: 10px">
 				<button type="button" class="btn" data-testid="export" onclick={doExport}>
 					<Icon name="download" size={15} />
-					<span>Export Backup</span>
+					<span>{t('profiles.export')}</span>
 				</button>
 				<button type="button" class="btn" data-testid="import" onclick={() => fileInput.click()}>
 					<Icon name="upload" size={15} />
-					<span>Import Backup</span>
+					<span>{t('profiles.import')}</span>
 				</button>
 				<input
 					bind:this={fileInput}
@@ -334,11 +394,11 @@
 				/>
 			</div>
 			{#if syncMessage}
-				<p class="notice" style="margin-top: 12px" data-testid="sync-message">{syncMessage}</p>
+				<p class="notice" style="margin-top: 12px" data-testid="sync-message">{syncText}</p>
 			{/if}
 			{#if syncError}
 				<p class="pin-error" style="margin-top: 12px; text-align: left" data-testid="sync-error">
-					{syncError}
+					{syncError ? t(syncError, { version: syncErrorVersion }) : ''}
 				</p>
 			{/if}
 		</section>
@@ -350,8 +410,8 @@
 		<div class="modal-panel" style="max-width: 340px; padding: 20px">
 			<div class="modal-body">
 				<PinPad
-					title="Enter PIN for {pendingSwitch.name}"
-					error={switchError}
+					title={t('profiles.pinFor', { name: pendingSwitch.name })}
+					error={switchError ? t(switchError) : ''}
 					oncomplete={confirmSwitch}
 					oncancel={() => (pendingSwitch = null)}
 				/>
@@ -366,9 +426,9 @@
 			<div class="modal-body">
 				<PinPad
 					title={pinStep === 'enter'
-						? `Choose a 4-digit PIN for ${pinTarget.name}`
-						: 'Enter the PIN again to confirm'}
-					error={pinError}
+						? t('profiles.choosePin', { name: pinTarget.name })
+						: t('profiles.confirmPin')}
+					error={pinError ? t(pinError) : ''}
 					oncomplete={pinEntered}
 					oncancel={() => (pinTarget = null)}
 				/>

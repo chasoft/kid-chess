@@ -18,6 +18,7 @@
 	} from '#lib/analytics/analytics.js';
 	import { LEVELS } from '#lib/engine/levels.js';
 	import type { Game, GameType } from '#lib/types.js';
+	import { i18n, t, tDynamic } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
 
@@ -63,22 +64,31 @@
 			.join(' ')
 	);
 
-	const VARIANTS: { type: GameType; label: string; icon: 'chess' | 'xiangqi' }[] = [
-		{ type: 'chess', label: 'Chess', icon: 'chess' },
-		{ type: 'xiangqi', label: 'Xiangqi', icon: 'xiangqi' }
+	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' }[] = [
+		{ type: 'chess', icon: 'chess' },
+		{ type: 'xiangqi', icon: 'xiangqi' }
 	];
 
 	function opponent(g: Game) {
-		return g.mode === 'bot' ? `Level ${g.botLevel ?? '?'} Bot` : '2 Players';
+		return g.mode === 'bot'
+			? t('progress.levelBot', { level: g.botLevel ?? '?' })
+			: t('play.twoPlayers');
 	}
 	function variantLabel(g: Game) {
-		return g.gameType === 'xiangqi' ? 'Xiangqi' : 'Chess';
+		return g.gameType === 'xiangqi' ? t('game.xiangqi') : t('game.chess');
 	}
 	function dateLabel(iso: string) {
-		return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+		return new Date(iso).toLocaleDateString(i18n.locale === 'vi' ? 'vi-VN' : 'en-US', {
+			month: 'short',
+			day: 'numeric'
+		});
 	}
 	function resultLabel(g: Game) {
-		return g.result === 'win' ? 'Win' : g.result === 'draw' ? 'Draw' : 'Loss';
+		return g.result === 'win'
+			? t('result.win')
+			: g.result === 'draw'
+				? t('result.draw')
+				: t('result.loss');
 	}
 	function replayTitle(g: Game) {
 		return `${variantLabel(g)} · vs ${opponent(g)} · ${resultLabel(g)}`;
@@ -89,7 +99,7 @@
 	}
 </script>
 
-<svelte:head><title>Progress · Kid Chess</title></svelte:head>
+<svelte:head><title>{t('progress.title')}</title></svelte:head>
 
 {#if replaying && picked}
 	<Replay
@@ -108,27 +118,27 @@
 			<section class="card empty">
 				<h1 class="page-title" style="justify-content: center">
 					<Icon name="chart" size={22} />
-					<span>Progress</span>
+					<span>{t('progress.heading')}</span>
 				</h1>
 				<p class="muted">
-					Create a player profile to start tracking accuracy, games, and Beat Dad badges.
+					{t('progress.needProfile')}
 				</p>
-				<a class="btn btn-primary" href={resolve('/profiles')}>Go to Profiles</a>
+				<a class="btn btn-primary" href={resolve('/profiles')}>{t('progress.goProfiles')}</a>
 			</section>
 		{:else}
 			<section class="card kpi" data-testid="progress-stats">
 				<h2>
 					<Icon name="chart" size={17} />
-					<span>{app.active.name}'s Training</span>
+					<span>{t('progress.training', { name: app.active.name })}</span>
 				</h2>
 				<div class="kpis">
-					<div class="kpi-item"><b>{stats.played}</b><span>Games</span></div>
+					<div class="kpi-item"><b>{stats.played}</b><span>{t('progress.games')}</span></div>
 					<div class="kpi-item" data-testid="kpi-record">
-						<b>{stats.wins}/{stats.draws}/{stats.losses}</b><span>W / D / L</span>
+						<b>{stats.wins}/{stats.draws}/{stats.losses}</b><span>{t('progress.wdl')}</span>
 					</div>
 					<div class="kpi-item">
 						<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy + '%'}</b><span>
-							Avg Accuracy
+							{t('progress.avgAccuracy')}
 						</span>
 					</div>
 					<div class="kpi-item" data-testid="kpi-streak">
@@ -136,7 +146,7 @@
 							<Icon name="flame" size={16} />
 							{stats.streak}
 						</b>
-						<span>Win Streak</span>
+						<span>{t('progress.winStreak')}</span>
 					</div>
 				</div>
 			</section>
@@ -144,19 +154,19 @@
 			<section class="card ladder-card" data-testid="beat-dad">
 				<h2>
 					<Icon name="trophy" size={17} />
-					<span>Beat Dad Ladder</span>
+					<span>{t('progress.ladder')}</span>
 				</h2>
 				{#each VARIANTS as v (v.type)}
 					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
 						<span class="variant">
 							<Icon name={v.icon} size={14} />
-							{v.label}
+							{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
 						</span>
 						{#each LEVELS as l (l.level)}
 							<span
 								class={['badge-lvl', { beaten: l.level <= beaten[v.type] }]}
-								title={l.name}
-								aria-label={`${l.name}${l.level <= beaten[v.type] ? ', beaten' : ''}`}
+								title={tDynamic('level.' + l.level + '.name')}
+								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
 							>
 								<BotAvatar variant={l.icon} size={26} />
 								{#if l.level <= beaten[v.type]}
@@ -169,9 +179,9 @@
 				<p class="muted goal" data-testid="beat-dad-goal">
 					<Icon name="crown" size={14} />
 					{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
-						You beat Level 6! Amazing!
+						{t('progress.beatLevel6')}
 					{:else}
-						Beat Dad at Level 6: {Math.max(beaten.chess, beaten.xiangqi)} / 6 levels
+						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
 					{/if}
 				</p>
 			</section>
@@ -180,7 +190,9 @@
 				{#if picked}
 					<div class="chart-head">
 						<h2>{replayTitle(picked)}</h2>
-						<button type="button" class="btn small" onclick={() => (pickedId = null)}>Trend</button>
+						<button type="button" class="btn small" onclick={() => (pickedId = null)}>
+							{t('progress.trend')}
+						</button>
 					</div>
 					<div class="chart-box">
 						<EvalGraph
@@ -204,7 +216,7 @@
 				{:else}
 					<h2>
 						<Icon name="target" size={17} />
-						<span>Accuracy Trend</span>
+						<span>{t('progress.accuracyTrend')}</span>
 					</h2>
 					<div class="chart-box">
 						{#if trend.length}
@@ -212,21 +224,21 @@
 								viewBox="0 0 320 120"
 								preserveAspectRatio="none"
 								role="img"
-								aria-label="Accuracy over recent games"
+								aria-label={t('progress.trendLabel')}
 								data-testid="accuracy-trend"
 							>
 								<line x1="10" y1="60" x2="310" y2="60" class="mid" />
 								{#if trend.length >= 2}
 									<polyline points={trendLine} class="line" />
 								{/if}
-								{#each trend as t, i (t.id)}
+								{#each trend as pt, i (pt.id)}
 									{@const x = trend.length < 2 ? 160 : 10 + (i / (trend.length - 1)) * 300}
-									{@const y = 110 - (t.accuracy / 100) * 100}
+									{@const y = 110 - (pt.accuracy / 100) * 100}
 									<circle cx={x} cy={y} r="4" class="dot" />
 								{/each}
 							</svg>
 						{:else}
-							<p class="muted empty-chart">Finish a game to see your accuracy graph.</p>
+							<p class="muted empty-chart">{t('progress.emptyChart')}</p>
 						{/if}
 					</div>
 				{/if}
@@ -234,8 +246,8 @@
 
 			<section class="card games" data-testid="saved-games">
 				<div class="games-head">
-					<h2>Recent Games ({listed.length})</h2>
-					<div class="segmented mini" role="group" aria-label="Filter games">
+					<h2>{t('progress.recent', { count: listed.length })}</h2>
+					<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
 						{#each ['all', 'chess', 'xiangqi'] as const as f (f)}
 							<button
 								type="button"
@@ -243,23 +255,32 @@
 								data-testid={'filter-' + f}
 								onclick={() => (filter = f)}
 							>
-								{f === 'all' ? 'All' : f === 'chess' ? 'Chess' : 'Xiangqi'}
+								{f === 'all'
+									? t('progress.all')
+									: f === 'chess'
+										? t('game.chess')
+										: t('game.xiangqi')}
 							</button>
 						{/each}
 					</div>
 				</div>
 				{#if listed.length === 0}
 					<div class="empty-list" data-testid="progress-empty">
-						<p class="muted">No saved games yet. Finish a game on Play to review it here!</p>
+						<p class="muted">{t('progress.noGames')}</p>
 						<a class="btn btn-primary" href={resolve('/')}>
 							<Icon name="play" size={14} />
-							<span>Play a Game</span>
+							<span>{t('progress.playGame')}</span>
 						</a>
 					</div>
 				{:else}
 					<ul class="game-list">
 						{#each listed as g (g.id)}
-							<li class={['game-row', { selected: pickedId === g.id }]} data-testid="saved-game">
+							<li
+								class={['game-row', { selected: pickedId === g.id }]}
+								data-testid="saved-game"
+								data-mode={g.mode}
+								data-result={g.result}
+							>
 								<button
 									type="button"
 									class="game-info"
@@ -284,7 +305,7 @@
 									}}
 								>
 									<Icon name="play" size={13} />
-									<span>Replay</span>
+									<span>{t('progress.replay')}</span>
 								</button>
 							</li>
 						{/each}

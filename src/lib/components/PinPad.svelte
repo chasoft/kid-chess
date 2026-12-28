@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { PIN_LENGTH } from '#lib/pin.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 
 	let {
-		title = 'Enter PIN',
+		title = undefined,
 		error = '',
 		oncomplete,
 		oncancel
@@ -40,9 +41,13 @@
 
 <svelte:window {onkeydown} />
 
-<div class="pinpad" role="group" aria-label={title}>
-	<p class="pinpad-title">{title}</p>
-	<div class="dots" aria-live="polite" aria-label="{digits.length} of {PIN_LENGTH} digits">
+<div class="pinpad" role="group" aria-label={title ?? t('pin.enter')}>
+	<p class="pinpad-title">{title ?? t('pin.enter')}</p>
+	<div
+		class="dots"
+		aria-live="polite"
+		aria-label={t('pin.digits', { count: digits.length, total: PIN_LENGTH })}
+	>
 		{#each Array.from({ length: PIN_LENGTH }), i (i)}
 			<span class={['dot', { filled: i < digits.length }]}></span>
 		{/each}
@@ -53,11 +58,13 @@
 			<button type="button" class="key" data-testid="pin-{d}" onclick={() => press(d)}>{d}</button>
 		{/each}
 		{#if oncancel}
-			<button type="button" class="key key-alt" onclick={oncancel}>Cancel</button>
+			<button type="button" class="key key-alt" onclick={oncancel}>{t('pin.cancel')}</button>
 		{:else}
 			<span></span>
 		{/if}
 		<button type="button" class="key" data-testid="pin-0" onclick={() => press('0')}>0</button>
-		<button type="button" class="key key-alt" aria-label="Delete" onclick={backspace}>⌫</button>
+		<button type="button" class="key key-alt" aria-label={t('pin.delete')} onclick={backspace}>
+			⌫
+		</button>
 	</div>
 </div>

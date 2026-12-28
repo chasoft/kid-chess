@@ -10,8 +10,16 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { pwa } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
+	import { LOCALES_INFO, t, tDynamic } from '#lib/i18n/index.svelte.js';
+	import { COLOR_MODES } from '#lib/color-mode.js';
+	import type { IconName } from '#lib/components/Icon.svelte';
 
 	const sound = $derived(app.active?.soundEnabled ?? true);
+	const MODE_ICONS: Record<(typeof COLOR_MODES)[number], IconName> = {
+		light: 'sun',
+		dark: 'moon',
+		system: 'monitor'
+	};
 
 	// Mini board preview: 9x10 grid in a 100x112 box, cell 10.
 	const MC = 10;
@@ -28,26 +36,68 @@
 	] as const;
 </script>
 
-<svelte:head><title>Settings · Kid Chess</title></svelte:head>
+<svelte:head><title>{t('settings.title')}</title></svelte:head>
 
 <div class="page-scroll">
 	<div class="page-inner">
 		<div class="page-header">
 			<h1 class="page-title">
 				<Icon name="settings" size={22} />
-				<span>Settings</span>
+				<span>{t('settings.heading')}</span>
 			</h1>
 		</div>
 
 		<div class="page-grid">
+			<section class="card" data-testid="language-section">
+				<h2>
+					<Icon name="globe" size={17} />
+					<span>{t('settings.language')}</span>
+				</h2>
+				<div class="choice-row" role="group" aria-label={t('settings.language')}>
+					{#each LOCALES_INFO as loc (loc.id)}
+						<button
+							type="button"
+							class="choice-btn"
+							aria-pressed={app.locale === loc.id}
+							data-testid="locale-{loc.id}"
+							lang={loc.id}
+							onclick={() => app.setLocale(loc.id)}
+						>
+							<span>{loc.label}</span>
+							{#if app.locale === loc.id}<Icon name="check" size={15} strokeWidth={2.8} />{/if}
+						</button>
+					{/each}
+				</div>
+			</section>
+
+			<section class="card" data-testid="color-mode-section">
+				<h2>
+					<Icon name={app.colorMode === 'dark' ? 'moon' : 'sun'} size={17} />
+					<span>{t('settings.appearance')}</span>
+				</h2>
+				<div class="choice-row" role="group" aria-label={t('settings.appearance')}>
+					{#each COLOR_MODES as mode (mode)}
+						<button
+							type="button"
+							class="choice-btn"
+							aria-pressed={app.colorMode === mode}
+							data-testid="color-mode-{mode}"
+							onclick={() => app.setColorMode(mode)}
+						>
+							<Icon name={MODE_ICONS[mode]} size={16} />
+							<span>{t(`settings.${mode}`)}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
 			<section class="card span-2">
 				<h2>
 					<Icon name="palette" size={17} />
-					<span>Board &amp; App Theme</span>
+					<span>{t('settings.theme')}</span>
 				</h2>
 				{#if app.active}
 					<p class="muted" style="margin: -4px 0 12px; font-size: 13px">
-						Saved automatically for {app.active.name}.
+						{t('settings.savedFor', { name: app.active.name })}
 					</p>
 				{/if}
 				<div class="theme-grid">
@@ -65,12 +115,12 @@
 								{/each}
 							</span>
 							<div class="theme-meta">
-								<span>{theme.name}</span>
+								<span>{tDynamic('theme.' + theme.id + '.name')}</span>
 								{#if app.theme === theme.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
-							<span class="theme-tag">{theme.tagline}</span>
+							<span class="theme-tag">{tDynamic('theme.' + theme.id + '.tag')}</span>
 						</button>
 					{/each}
 				</div>
@@ -79,7 +129,7 @@
 			<section class="card span-2" data-testid="piece-style-section">
 				<h2>
 					<Icon name="chess" size={17} />
-					<span>Chess Piece Style</span>
+					<span>{t('settings.chessPieces')}</span>
 				</h2>
 				<div class="piece-style-grid">
 					{#each PIECE_STYLES as style (style.id)}
@@ -102,12 +152,12 @@
 								{/each}
 							</span>
 							<div class="theme-meta">
-								<span>{style.name}</span>
+								<span>{tDynamic('pieces.' + style.id + '.name')}</span>
 								{#if app.pieceStyle === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
-							<span class="theme-tag">{style.tagline}</span>
+							<span class="theme-tag">{tDynamic('pieces.' + style.id + '.tag')}</span>
 						</button>
 					{/each}
 				</div>
@@ -116,7 +166,7 @@
 			<section class="card span-2" data-testid="xiangqi-piece-style-section">
 				<h2>
 					<Icon name="chess" size={17} />
-					<span>Xiangqi Piece Style</span>
+					<span>{t('settings.xiangqiPieces')}</span>
 				</h2>
 				<div class="piece-style-grid">
 					{#each XIANGQI_PIECE_STYLES as style (style.id)}
@@ -135,12 +185,12 @@
 								{/each}
 							</span>
 							<div class="theme-meta">
-								<span>{style.name}</span>
+								<span>{tDynamic('xqPieces.' + style.id + '.name')}</span>
 								{#if app.xiangqiPieceStyle === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
-							<span class="theme-tag">{style.tagline}</span>
+							<span class="theme-tag">{tDynamic('xqPieces.' + style.id + '.tag')}</span>
 						</button>
 					{/each}
 				</div>
@@ -149,7 +199,7 @@
 			<section class="card span-2" data-testid="xiangqi-board-style-section">
 				<h2>
 					<Icon name="chess" size={17} />
-					<span>Xiangqi Board Style</span>
+					<span>{t('settings.xiangqiBoard')}</span>
 				</h2>
 				<div class="piece-style-grid board-style-grid">
 					{#each XIANGQI_BOARD_STYLES as style (style.id)}
@@ -198,12 +248,12 @@
 								</svg>
 							</span>
 							<div class="theme-meta">
-								<span>{style.name}</span>
+								<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
 								{#if app.xiangqiBoardStyle === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
-							<span class="theme-tag">{style.tagline}</span>
+							<span class="theme-tag">{tDynamic('xqBoard.' + style.id + '.tag')}</span>
 						</button>
 					{/each}
 				</div>
@@ -212,11 +262,11 @@
 			<section class="card">
 				<h2>
 					<Icon name={sound ? 'volume' : 'volume-x'} size={17} />
-					<span>Sound Effects</span>
+					<span>{t('settings.sound')}</span>
 				</h2>
 				{#if app.active}
 					<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
-						Move clicks, captures, checks, and celebration sounds.
+						{t('settings.soundText')}
 					</p>
 					<button
 						type="button"
@@ -226,11 +276,11 @@
 						onclick={() => app.setSound(!sound)}
 					>
 						<Icon name={sound ? 'volume' : 'volume-x'} size={16} />
-						<span>{sound ? 'Sound On' : 'Sound Off'}</span>
+						<span>{sound ? t('settings.soundOn') : t('settings.soundOff')}</span>
 					</button>
 				{:else}
 					<p class="muted" style="margin: 0; font-size: 13.5px">
-						Create a player profile to save sound preferences.
+						{t('settings.soundNeedProfile')}
 					</p>
 				{/if}
 			</section>
@@ -238,24 +288,24 @@
 			<section class="card" data-testid="install-card">
 				<h2>
 					<Icon name="download" size={17} />
-					<span>Install &amp; Offline</span>
+					<span>{t('settings.install')}</span>
 				</h2>
 				<p
 					style="margin: 0 0 12px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap"
 				>
 					<span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700">
 						<Icon name={pwa.offlineReady ? 'check' : 'refresh'} size={15} />
-						{pwa.offlineReady ? 'Ready offline' : 'Preparing offline cache…'}
+						{pwa.offlineReady ? t('settings.readyOffline') : t('settings.preparingOffline')}
 					</span>
 					<span class="muted">·</span>
 					<span class="muted" style="display: inline-flex; align-items: center; gap: 5px">
 						<Icon name={pwa.online ? 'wifi' : 'wifi-off'} size={14} />
-						{pwa.online ? 'Online' : 'Offline'}
+						{pwa.online ? t('settings.online') : t('settings.offline')}
 					</span>
 				</p>
 				<div>
 					{#if pwa.standalone || pwa.installed}
-						<p class="notice">Kid Chess is installed on this device.</p>
+						<p class="notice">{t('settings.installed')}</p>
 					{:else if pwa.canInstall}
 						<button
 							type="button"
@@ -264,17 +314,15 @@
 							onclick={() => pwa.install()}
 						>
 							<Icon name="download" size={15} />
-							<span>Install Kid Chess</span>
+							<span>{t('settings.installButton')}</span>
 						</button>
 					{:else if pwa.isIOS}
 						<p class="notice" data-testid="ios-install-tip">
-							On iPad or iPhone: tap <strong>Share</strong> then
-							<strong>Add to Home Screen</strong>.
+							{t('settings.iosTip')}
 						</p>
 					{:else}
 						<p class="muted" style="margin: 0; font-size: 13px">
-							Use your browser's menu and choose <strong>Install app</strong> or
-							<strong>Add to Home Screen</strong>.
+							{t('settings.browserTip')}
 						</p>
 					{/if}
 				</div>
@@ -284,6 +332,34 @@
 </div>
 
 <style>
+	.choice-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.choice-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		min-height: 40px;
+		padding: 0 14px;
+		border-radius: 6px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface-2);
+		color: var(--text);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.choice-btn:hover {
+		background: var(--surface-hover);
+	}
+	.choice-btn[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--text);
+		box-shadow: inset 0 0 0 1px var(--accent);
+	}
 	.piece-style-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));

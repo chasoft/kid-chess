@@ -6,6 +6,7 @@
 	import type { PlayedMove } from '#lib/game/types.js';
 	import { formatPvFromMoves, type PvStep } from '#lib/game/variations.js';
 	import type { GameType } from '#lib/types.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import Icon from './Icon.svelte';
 
 	let {
@@ -33,7 +34,7 @@
 	} = $props();
 
 	let loading = $state(false);
-	let error = $state('');
+	let error = $state(false);
 	let lines = $state<EngineLine[]>([]);
 	let selectedLine = $state(0);
 	/** 0 = base position before the move; 1..N = stepped along the selected variation PV. */
@@ -150,7 +151,7 @@
 		selectedLine = 0;
 		step = 0;
 		showActual = false;
-		error = '';
+		error = false;
 		if (cachedLines && cachedLines.length > 0) {
 			lines = cachedLines;
 			loading = false;
@@ -168,7 +169,7 @@
 			})
 			.catch(() => {
 				if (cancelled) return;
-				error = 'Could not analyze this position';
+				error = true;
 				loading = false;
 			});
 		return () => {
@@ -237,7 +238,7 @@
 				: undefined}
 			role="dialog"
 			aria-modal="true"
-			aria-label="Engine thinking and variations"
+			aria-label={t('vi.dialog')}
 			data-testid="variant-inspector"
 			data-maximized={maximized ? 'true' : 'false'}
 		>
@@ -245,16 +246,16 @@
 				<div class="vi-title">
 					<Icon name="branch" size={18} />
 					<div>
-						<h2>Engine Thinking · {moveLabel}</h2>
-						<p class="muted">Explore top candidate lines without changing your live game</p>
+						<h2>{t('vi.title', { move: moveLabel })}</h2>
+						<p class="muted">{t('vi.subtitle')}</p>
 					</div>
 				</div>
 				<div class="vi-head-actions">
 					<button
 						type="button"
 						class="btn vi-icon-btn"
-						aria-label={maximized ? 'Restore' : 'Maximize'}
-						title={maximized ? 'Restore' : 'Maximize'}
+						aria-label={maximized ? t('vi.restore') : t('vi.maximize')}
+						title={maximized ? t('vi.restore') : t('vi.maximize')}
 						data-testid="variant-maximize"
 						onclick={toggleMaximize}
 					>
@@ -263,7 +264,7 @@
 					<button
 						type="button"
 						class="btn vi-icon-btn vi-close"
-						aria-label="Close variations"
+						aria-label={t('vi.close')}
 						data-testid="variant-close"
 						onclick={onclose}
 					>
@@ -290,23 +291,23 @@
 							data-testid="variant-actual-move"
 							onclick={() => (showActual = !showActual)}
 						>
-							<span class="vi-tag">Played</span>
+							<span class="vi-tag">{t('vi.played')}</span>
 							<strong>{moveLabel}</strong>
-							<span class="muted">{showActual ? 'Showing on board' : 'Click to view'}</span>
+							<span class="muted">{showActual ? t('vi.showing') : t('vi.clickToView')}</span>
 						</button>
 					{/if}
 
-					<div class="vi-section-label">Top Engine Variations</div>
+					<div class="vi-section-label">{t('vi.topLines')}</div>
 
 					{#if loading}
 						<div class="vi-loading" data-testid="variant-loading">
 							<span class="vi-spinner"></span>
-							<span>Calculating top variations…</span>
+							<span>{t('vi.calculating')}</span>
 						</div>
 					{:else if error}
-						<p class="vi-err">{error}</p>
+						<p class="vi-err">{t('vi.error')}</p>
 					{:else if formattedLines.length === 0}
-						<p class="muted">No variations available for this position.</p>
+						<p class="muted">{t('vi.none')}</p>
 					{:else}
 						<div class="vi-lines" data-testid="variant-lines">
 							{#each formattedLines as line, li (line.multipv)}
@@ -351,7 +352,7 @@
 					disabled={step === 0 && !showActual}
 				>
 					<Icon name="refresh" size={14} />
-					<span>Reset</span>
+					<span>{t('vi.reset')}</span>
 				</button>
 				<button
 					type="button"
@@ -361,7 +362,7 @@
 					disabled={step === 0 && !showActual}
 				>
 					<Icon name="arrow-left" size={14} />
-					<span>Prev</span>
+					<span>{t('vi.prev')}</span>
 				</button>
 				<button
 					type="button"
@@ -370,7 +371,7 @@
 					onclick={nextStep}
 					disabled={!showActual && step >= activeSteps.length}
 				>
-					<span>Next</span>
+					<span>{t('vi.next')}</span>
 					<Icon name="arrow-right" size={14} />
 				</button>
 			</div>
@@ -379,7 +380,7 @@
 					class="vi-resize-handle"
 					data-testid="variant-resize-handle"
 					role="separator"
-					aria-label="Resize dialog"
+					aria-label={t('vi.resize')}
 					onpointerdown={onResizeDown}
 					onpointermove={onResizeMove}
 					onpointerup={onResizeUp}

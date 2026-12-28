@@ -27,6 +27,13 @@ import {
 	type XiangqiPieceStyleId
 } from '#lib/board/xiangqi-styles.js';
 import { applyTheme, readStoredTheme } from '#lib/themes.js';
+import { applyLocale, readStoredLocale, type Locale } from '#lib/i18n/index.svelte.js';
+import {
+	applyColorMode,
+	readStoredColorMode,
+	watchSystemColorMode,
+	type ColorMode
+} from '#lib/color-mode.js';
 import type { GameType, Profile, ThemeId } from '#lib/types.js';
 
 const ACTIVE_KEY = 'kid-chess-active-profile';
@@ -41,6 +48,8 @@ class AppState {
 	pieceStyle = $state<PieceStyleId>('cburnett');
 	xiangqiPieceStyle = $state<XiangqiPieceStyleId>('classic-wood');
 	xiangqiBoardStyle = $state<XiangqiBoardStyleId>('double-frame');
+	locale = $state<Locale>('vi');
+	colorMode = $state<ColorMode>('system');
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
 	locked = $derived(!!this.active?.pinHash && !this.unlocked.includes(this.active.id));
@@ -54,6 +63,9 @@ class AppState {
 		this.xiangqiBoardStyle = readStoredXiangqiBoardStyle(localStorage);
 		applyXiangqiPieceStyle(this.xiangqiPieceStyle);
 		applyXiangqiBoardStyle(this.xiangqiBoardStyle);
+		this.locale = applyLocale(readStoredLocale(localStorage));
+		this.colorMode = applyColorMode(readStoredColorMode(localStorage));
+		watchSystemColorMode(() => this.colorMode);
 		this.profiles = await listProfiles();
 		let saved: string | null = null;
 		try {
@@ -67,6 +79,8 @@ class AppState {
 		if (pick) this.setPieceStyle(pick.pieceStyle, false);
 		if (pick) this.setXiangqiPieceStyle(pick.xiangqiPieceStyle, false);
 		if (pick) this.setXiangqiBoardStyle(pick.xiangqiBoardStyle, false);
+		if (pick?.locale) this.setLocale(pick.locale, false);
+		if (pick?.colorMode) this.setColorMode(pick.colorMode, false);
 		this.ready = true;
 	}
 
@@ -104,6 +118,20 @@ class AppState {
 		}
 	}
 
+	setLocale(locale: unknown, persistToProfile = true) {
+		this.locale = applyLocale(locale);
+		if (persistToProfile && this.active && this.active.locale !== this.locale) {
+			void updateProfile(this.active.id, { locale: this.locale }).then(() => this.refresh());
+		}
+	}
+
+	setColorMode(mode: unknown, persistToProfile = true) {
+		this.colorMode = applyColorMode(mode);
+		if (persistToProfile && this.active && this.active.colorMode !== this.colorMode) {
+			void updateProfile(this.active.id, { colorMode: this.colorMode }).then(() => this.refresh());
+		}
+	}
+
 	setTheme(theme: ThemeId, persistToProfile = true) {
 		this.theme = theme;
 		if (browser) applyTheme(theme);
@@ -125,6 +153,8 @@ class AppState {
 		this.setPieceStyle(profile.pieceStyle, false);
 		this.setXiangqiPieceStyle(profile.xiangqiPieceStyle, false);
 		this.setXiangqiBoardStyle(profile.xiangqiBoardStyle, false);
+		if (profile.locale) this.setLocale(profile.locale, false);
+		if (profile.colorMode) this.setColorMode(profile.colorMode, false);
 	}
 
 	async create(input: ProfileInput) {
@@ -133,7 +163,9 @@ class AppState {
 			theme: input.theme ?? this.theme,
 			pieceStyle: input.pieceStyle ?? this.pieceStyle,
 			xiangqiPieceStyle: input.xiangqiPieceStyle ?? this.xiangqiPieceStyle,
-			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.xiangqiBoardStyle
+			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.xiangqiBoardStyle,
+			locale: input.locale ?? this.locale,
+			colorMode: input.colorMode ?? this.colorMode
 		});
 		await this.refresh();
 		this.switchTo(profile.id);

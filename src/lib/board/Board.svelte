@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n/index.svelte.js';
 	import type { BoardCallbacks, BoardRenderer, BoardState } from './renderer.js';
 
 	let {
@@ -59,7 +60,7 @@
 	data-testid="board-host"
 >
 	{#if failed}
-		<p class="notice">The board could not start. Please reload the page.</p>
+		<p class="notice">{t('board.failed')}</p>
 	{/if}
 </div>
 

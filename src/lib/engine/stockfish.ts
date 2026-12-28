@@ -1,11 +1,13 @@
 import { getLevel } from './levels.js';
 import {
+	collectMultiPvLines,
 	parseBestMove,
 	parseInfo,
 	type Analysis,
 	type EngineController,
 	type EngineInfo,
-	type Score
+	type Score,
+	type StrongAnalyzeOptions
 } from './types.js';
 
 interface Search {
@@ -30,6 +32,7 @@ export class StockfishEngine implements EngineController {
 	private search: Search | null = null;
 	private queue: Promise<unknown> = Promise.resolve();
 	private depth = 12;
+	private skill = 20;
 
 	init(): Promise<void> {
 		this.ready ??= new Promise<void>((resolve, reject) => {
@@ -64,41 +67,79 @@ export class StockfishEngine implements EngineController {
 		if (best === undefined) return;
 		this.search = null;
 		const last = [...s.infos].reverse().find((i) => i.multipv === 1) ?? null;
-		const lines: Analysis['lines'] = [];
-		for (const i of s.infos) {
-			if (i.pv[0]) lines[i.multipv - 1] = { move: i.pv[0], score: i.score };
-		}
+		const lines = collectMultiPvLines(s.infos);
 		s.resolve({
 			bestMove: best,
 			score: last?.score ?? null,
 			pv: last?.pv ?? [],
-			lines: lines.filter(Boolean)
+			lines:
+				lines.length > 0
+					? lines
+					: best
+						? [{ multipv: 1, move: best, score: last?.score ?? null, pv: [best] }]
+						: []
 		});
 	}
 
-	private run(fen: string, go: string, onInfo?: (info: EngineInfo) => void): Promise<Analysis> {
+	private run(
+		fen: string,
+		go: string,
+		opts?: {
+			onInfo?: (info: EngineInfo) => void;
+			multiPV?: number;
+			strong?: boolean;
+		}
+	): Promise<Analysis> {
 		const job = this.queue.then(async () => {
 			await this.init();
-			return new Promise<Analysis>((resolve, reject) => {
-				this.search = { infos: [], onInfo, resolve, reject };
-				this.worker!.postMessage('ucinewgame');
-				this.worker!.postMessage('position fen ' + fen);
-				this.worker!.postMessage(go);
-			});
+			const worker = this.worker!;
+			const multiPV = Math.max(1, opts?.multiPV ?? 1);
+			const strong = opts?.strong ?? false;
+			if (strong) {
+				worker.postMessage('setoption name UCI_LimitStrength value false');
+				worker.postMessage('setoption name Skill Level value 20');
+			}
+			if (multiPV !== 1) {
+				worker.postMessage('setoption name MultiPV value ' + multiPV);
+			}
+			try {
+				return await new Promise<Analysis>((resolve, reject) => {
+					this.search = { infos: [], onInfo: opts?.onInfo, resolve, reject };
+					worker.postMessage('ucinewgame');
+					worker.postMessage('position fen ' + fen);
+					worker.postMessage(go);
+				});
+			} finally {
+				if (multiPV !== 1) {
+					worker.postMessage('setoption name MultiPV value 1');
+				}
+				if (strong) {
+					worker.postMessage('setoption name Skill Level value ' + this.skill);
+				}
+			}
 		});
 		this.queue = job.catch(() => undefined);
 		return job;
 	}
 
 	async setDifficulty(level: number): Promise<void> {
-		await this.init();
 		const l = getLevel(level);
 		this.depth = l.depth;
-		this.worker!.postMessage('setoption name Skill Level value ' + l.skill);
+		this.skill = l.skill;
+		const job = this.queue.then(async () => {
+			await this.init();
+			this.worker!.postMessage('setoption name Skill Level value ' + l.skill);
+		});
+		this.queue = job.catch(() => undefined);
+		return job;
 	}
 
-	async bestMove(fen: string, movetimeMs = 800): Promise<string | null> {
-		const a = await this.run(fen, `go depth ${this.depth} movetime ${movetimeMs}`);
+	async bestMove(
+		fen: string,
+		movetimeMs = 800,
+		onInfo?: (info: EngineInfo) => void
+	): Promise<string | null> {
+		const a = await this.run(fen, 'go depth ' + this.depth + ' movetime ' + movetimeMs, { onInfo });
 		return a.bestMove;
 	}
 
@@ -108,13 +149,18 @@ export class StockfishEngine implements EngineController {
 		onInfo?: (info: EngineInfo) => void,
 		multiPV = 1
 	): Promise<Analysis> {
-		this.worker?.postMessage('setoption name MultiPV value ' + multiPV);
-		const job = this.run(fen, 'go depth ' + depth, onInfo);
-		if (multiPV !== 1) {
-			const reset = () => this.worker?.postMessage('setoption name MultiPV value 1');
-			void job.then(reset, reset);
-		}
-		return job;
+		return this.run(fen, 'go depth ' + depth, { onInfo, multiPV });
+	}
+
+	analyzeStrong(fen: string, opts: StrongAnalyzeOptions = {}): Promise<Analysis> {
+		const depth = opts.depth ?? 16;
+		const movetime = opts.movetimeMs ?? 1100;
+		const multiPV = opts.multiPV ?? 1;
+		return this.run(fen, 'go depth ' + depth + ' movetime ' + movetime, {
+			onInfo: opts.onInfo,
+			multiPV,
+			strong: true
+		});
 	}
 
 	stop(): void {

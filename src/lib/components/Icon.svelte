@@ -42,7 +42,9 @@
 		| 'target'
 		| 'shuffle'
 		| 'wifi'
-		| 'wifi-off';
+		| 'wifi-off'
+		| 'branch'
+		| 'eye';
 
 	let {
 		name,
@@ -227,6 +229,14 @@
 		<path d="M5 12.55a11 11 0 0 1 14.08 0" />
 		<path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
 		<line x1="12" y1="20" x2="12.01" y2="20" />
+	{:else if name === 'branch'}
+		<line x1="6" y1="3" x2="6" y2="15" />
+		<circle cx="18" cy="6" r="3" />
+		<circle cx="6" cy="18" r="3" />
+		<path d="M18 9a9 9 0 0 1-9 9" />
+	{:else if name === 'eye'}
+		<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+		<circle cx="12" cy="12" r="3" />
 	{:else if name === 'wifi-off'}
 		<line x1="2" y1="2" x2="22" y2="22" />
 		<path d="M8.5 16.5a5 5 0 0 1 7 0" />

@@ -8,12 +8,20 @@
 	import { db } from '#lib/db.js';
 	import { createGame } from '#lib/game/index.js';
 	import type { GameAdapter, PlayedMove, Side } from '#lib/game/types.js';
+	import {
+		addVariationMove,
+		formatPvFromMoves,
+		removeVariationBranch,
+		replayToPly,
+		type VariationBranch
+	} from '#lib/game/variations.js';
 	import { judgeMove, type Judgement } from '#lib/engine/coach.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import OpponentModal from '#lib/components/OpponentModal.svelte';
 	import Replay from '#lib/components/Replay.svelte';
+	import VariantInspector from '#lib/components/VariantInspector.svelte';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -27,10 +35,15 @@
 	import { getLevel } from '#lib/engine/levels.js';
 	import { hangingPieces } from '#lib/engine/threats.js';
 	import {
+		coachHintOptions,
 		evalShare,
 		formatScore,
+		multiPvOptions,
 		toFirstPov,
+		type Analysis,
 		type EngineController,
+		type EngineInfo,
+		type EngineLine,
 		type Score
 	} from '#lib/engine/types.js';
 	import { playSound, unlockAudio } from '#lib/sound.js';
@@ -44,8 +57,11 @@
 	let flipped = $state(false);
 	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
 	let savedId: string | null = null;
+	let boardSize = $state<{ width: number; height: number }>({ width: 0, height: 0 });
 
 	let hintArrow = $state<{ from: string; to: string } | null>(null);
+	let thinkingArrow = $state<{ from: string; to: string } | null>(null);
+	let showThinkingArrow = $state(true);
 
 	type Mode = 'bot' | 'hotseat';
 	let mode = $state<Mode>('bot');
@@ -68,6 +84,14 @@
 	let reviewing = $state(false);
 	let summaryHidden = $state(false);
 	let epoch = 0;
+
+	// Past-move inspection, variations & separate-board VariantInspector state
+	let viewPly = $state<number | null>(null);
+	let variations = $state<VariationBranch[]>([]);
+	let activeBranchId = $state<string | null>(null);
+	let activeBranchStep = $state(0);
+	let inspectorPly = $state<number | null>(null);
+	let cachedMultiPv = $state<Record<number, EngineLine[]>>({});
 
 	const engines: Partial<Record<GameType, Promise<EngineController>>> = {};
 
@@ -149,6 +173,33 @@
 		return game.captured();
 	});
 
+	const activeBranch = $derived(
+		activeBranchId ? (variations.find((b) => b.id === activeBranchId) ?? null) : null
+	);
+	const viewingHistory = $derived(viewPly !== null || activeBranch !== null);
+
+	const displayGame = $derived.by(() => {
+		void version;
+		if (!viewingHistory) return game;
+		return replayToPly(
+			game.gameType,
+			history,
+			viewPly ?? history.length,
+			activeBranch,
+			activeBranchStep
+		);
+	});
+
+	const displayMoves = $derived.by(() => {
+		void version;
+		return [...displayGame.history()];
+	});
+
+	const displayStatus = $derived.by(() => {
+		void version;
+		return displayGame.status();
+	});
+
 	const sideName = (side: Side) =>
 		game.gameType === 'xiangqi'
 			? side === 'w'
@@ -201,39 +252,162 @@
 		void version;
 		if (!selected) return [];
 		const seen = new SvelteMap<string, boolean>();
-		for (const m of game.legalMovesFrom(selected)) seen.set(m.to, m.capture);
+		for (const m of displayGame.legalMovesFrom(selected)) seen.set(m.to, m.capture);
 		return [...seen].map(([to, capture]) => ({ to, capture }));
 	});
 
 	const boardState = $derived.by((): BoardState => {
 		void version;
+		const g = displayGame;
+		const st = displayStatus;
 		return {
-			gameType: game.gameType,
-			files: game.files,
-			ranks: game.ranks,
-			intersections: game.intersections,
-			pieces: game.pieces(),
+			gameType: g.gameType,
+			files: g.files,
+			ranks: g.ranks,
+			intersections: g.intersections,
+			pieces: g.pieces(),
 			selected,
 			targets,
-			lastMove: game.lastMove(),
-			checkedKing: game.checkedKing(),
+			lastMove: g.lastMove(),
+			checkedKing: g.checkedKing(),
 			flipped,
 			hintArrow,
-			threats: showThreats ? hangingPieces(game.gameType, game.fen(), threatSide) : [],
-			ply: game.history().length,
-			over: status.over && status.reason === 'checkmate'
+			thinkingArrow: showThinkingArrow ? thinkingArrow : null,
+			threats: showThreats ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
+			ply: g.history().length,
+			over: !viewingHistory && st.over && st.reason === 'checkmate'
 		};
 	});
 
-	function tryMove(from: string, to: string) {
-		if (status.over) return;
-		const options = game.legalMovesFrom(from).filter((m) => m.to === to);
-		if (!options.length) return;
-		if (options.some((m) => m.promotion)) {
-			pendingPromotion = { from, to };
+	function makeThinkingHandler(mine: number): (info: EngineInfo) => void {
+		let lastAt = 0;
+		return (info) => {
+			if (!showThinkingArrow || mine !== epoch || info.multipv !== 1) return;
+			const m = info.pv[0];
+			if (!m || m.length < 4) return;
+			const now = performance.now();
+			if (now - lastAt < 75 && thinkingArrow) return;
+			lastAt = now;
+			thinkingArrow = { from: m.slice(0, 2), to: m.slice(2, 4) };
+		};
+	}
+
+	function jumpToPly(ply: number) {
+		const clamped = Math.max(0, Math.min(history.length, ply));
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = '';
+		activeBranchId = null;
+		activeBranchStep = 0;
+		viewPly = clamped === history.length ? null : clamped;
+	}
+
+	function selectVariationStep(branchId: string, step: number) {
+		const branch = variations.find((b) => b.id === branchId);
+		if (!branch) return;
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = '';
+		viewPly = branch.parentPly;
+		activeBranchId = branch.id;
+		activeBranchStep = Math.max(1, Math.min(branch.moves.length, step));
+	}
+
+	function backToLive() {
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = '';
+		viewPly = null;
+		activeBranchId = null;
+		activeBranchStep = 0;
+	}
+
+	function stepPrev() {
+		if (activeBranch) {
+			if (activeBranchStep > 1) {
+				activeBranchStep--;
+			} else {
+				const p = activeBranch.parentPly;
+				activeBranchId = null;
+				activeBranchStep = 0;
+				viewPly = p;
+			}
+			selected = null;
+			hintArrow = null;
 			return;
 		}
+		const cur = viewPly ?? history.length;
+		if (cur > 0) jumpToPly(cur - 1);
+	}
+
+	function stepNext() {
+		if (activeBranch) {
+			if (activeBranchStep < activeBranch.moves.length) {
+				activeBranchStep++;
+				selected = null;
+				hintArrow = null;
+			}
+			return;
+		}
+		if (viewPly === null) return;
+		jumpToPly(viewPly + 1);
+	}
+
+	function dismissVariation(id: string) {
+		if (activeBranchId === id) {
+			activeBranchId = null;
+			activeBranchStep = 0;
+		}
+		variations = removeVariationBranch(variations, id);
+	}
+
+	function tryMove(from: string, to: string): boolean {
+		if (viewingHistory) {
+			if (displayStatus.over) return false;
+			const options = displayGame.legalMovesFrom(from).filter((m) => m.to === to);
+			if (!options.length) return false;
+			if (options.some((m) => m.promotion)) {
+				pendingPromotion = { from, to };
+				return true;
+			}
+			commitVariation(options[0].uci);
+			return true;
+		}
+		if (status.over) return false;
+		const options = game.legalMovesFrom(from).filter((m) => m.to === to);
+		if (!options.length) return false;
+		if (options.some((m) => m.promotion)) {
+			pendingPromotion = { from, to };
+			return true;
+		}
 		commit(options[0].uci);
+		return true;
+	}
+
+	function commitVariation(uci: string) {
+		const parentPly = activeBranch ? activeBranch.parentPly : (viewPly ?? history.length);
+		const clone = replayToPly(
+			game.gameType,
+			history,
+			parentPly,
+			activeBranch,
+			activeBranch ? activeBranchStep : 0
+		);
+		const played = clone.play(uci);
+		if (!played) return;
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = '';
+		const res = addVariationMove(variations, parentPly, activeBranchId, activeBranchStep, played);
+		variations = res.branches;
+		activeBranchId = res.activeBranchId;
+		activeBranchStep = res.branchStep;
+		viewPly = parentPly;
+		playSound(played.captured ? 'capture' : 'move', soundOn);
 	}
 
 	function commit(uci: string) {
@@ -256,10 +430,11 @@
 
 	const threatSide = $derived.by((): Side => {
 		void version;
+		if (viewingHistory) return displayGame.turn();
 		return mode === 'bot' ? kidSide : turn;
 	});
 
-	const botTurn = $derived(mode === 'bot' && !status.over && turn !== kidSide);
+	const botTurn = $derived(!viewingHistory && mode === 'bot' && !status.over && turn !== kidSide);
 
 	function resetRound() {
 		epoch++;
@@ -267,6 +442,7 @@
 		pendingPromotion = null;
 		savedId = null;
 		hintArrow = null;
+		thinkingArrow = null;
 		hintTip = '';
 		judgements = [];
 		evals = [{ ply: 0, cp: 0 }];
@@ -277,6 +453,12 @@
 		evalScore = null;
 		thinking = false;
 		engineNote = '';
+		viewPly = null;
+		variations = [];
+		activeBranchId = null;
+		activeBranchStep = 0;
+		inspectorPly = null;
+		cachedMultiPv = {};
 		version++;
 		void refreshEval();
 		void maybeBotMove();
@@ -387,12 +569,13 @@
 		const mine = epoch;
 		const fen = game.fen();
 		thinking = true;
+		thinkingArrow = null;
 		engineNote = '';
 		try {
 			const engine = await engineFor(game.gameType);
 			const preset = getLevel(level);
 			await engine.setDifficulty(level);
-			let uci = await engine.bestMove(fen, preset.movetimeMs);
+			let uci = await engine.bestMove(fen, preset.movetimeMs, makeThinkingHandler(mine));
 			if (mine !== epoch || game.fen() !== fen) return;
 			const legal = game.legalMoves();
 			if (preset.slipChance > 0 && legal.length > 1 && Math.random() < preset.slipChance) {
@@ -406,6 +589,8 @@
 			if (!uci) return;
 			const played = game.play(uci);
 			if (!played) return;
+			selected = null;
+			thinkingArrow = null;
 			version++;
 			announce(played);
 			void refreshEval();
@@ -413,24 +598,56 @@
 		} catch {
 			if (mine === epoch) engineNote = 'Engine could not start';
 		} finally {
-			if (mine === epoch) thinking = false;
+			if (mine === epoch) {
+				thinking = false;
+				thinkingArrow = null;
+			}
 		}
 	}
 
 	async function showHint() {
-		if (status.over || botTurn) return;
+		if (displayStatus.over || botTurn) return;
 		const mine = epoch;
-		const fen = game.fen();
-		hintTip = 'Finding the best move…';
+		const targetFen = displayGame.fen();
+		const targetSide = displayGame.turn();
+		const targetMoves = [...displayMoves];
+		const targetType = displayGame.gameType;
+		hintTip = 'Coach thinking at full strength…';
+		thinkingArrow = null;
 		try {
-			const engine = await engineFor(game.gameType);
-			const a = await engine.analyze(fen, 12);
-			if (mine !== epoch || game.fen() !== fen || !a.bestMove) return;
+			const engine = await engineFor(targetType);
+			const opts = coachHintOptions(targetType);
+			const a = await engine.analyzeStrong(targetFen, {
+				...opts,
+				onInfo: makeThinkingHandler(mine)
+			});
+			if (mine !== epoch || displayGame.fen() !== targetFen || !a.bestMove) return;
 			hintArrow = { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
-			hintTip = 'Follow the green arrow on the board!';
+			const pvSteps = formatPvFromMoves(
+				targetType,
+				targetMoves,
+				a.pv.length ? a.pv : [a.bestMove],
+				4
+			);
+			const first = pvSteps[0]?.label ?? a.bestMove;
+			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
+			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
+			hintTip = 'Best: ' + first + scoreStr + lineStr;
 		} catch {
 			hintTip = 'Engine could not start';
+		} finally {
+			if (mine === epoch) thinkingArrow = null;
 		}
+	}
+
+	async function analyzeForInspector(ply: number, fen: string): Promise<Analysis> {
+		const engine = await engineFor(game.gameType);
+		const opts = multiPvOptions(game.gameType);
+		const a = await engine.analyzeStrong(fen, opts);
+		if (a.lines.length > 0) {
+			cachedMultiPv = { ...cachedMultiPv, [ply]: a.lines };
+		}
+		return a;
 	}
 
 	function setMode(next: Mode) {
@@ -465,16 +682,16 @@
 	}
 
 	function onTap(square: string) {
-		if (status.over || pendingPromotion || botTurn || thinking) return;
+		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
 		if (selected && selected !== square) {
-			const legal = game.legalMovesFrom(selected).some((m) => m.to === square);
+			const legal = displayGame.legalMovesFrom(selected).some((m) => m.to === square);
 			if (legal) {
 				tryMove(selected, square);
 				return;
 			}
 		}
-		const piece = game.pieceAt(square);
-		if (piece && piece.side === game.turn()) {
+		const piece = displayGame.pieceAt(square);
+		if (piece && piece.side === displayGame.turn()) {
 			selected = selected === square ? null : square;
 			if (selected) playSound('select', soundOn);
 		} else {
@@ -483,17 +700,24 @@
 	}
 
 	function onDrop(from: string, to: string) {
-		if (status.over || pendingPromotion || botTurn || thinking) return;
-		const piece = game.pieceAt(from);
-		if (!piece || piece.side !== game.turn()) return;
-		selected = from;
-		tryMove(from, to);
-		if (!game.legalMovesFrom(from).some((m) => m.to === to)) selected = from;
+		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
+		const piece = displayGame.pieceAt(from);
+		if (!piece || piece.side !== displayGame.turn()) return;
+		if (from === to) {
+			selected = from;
+			return;
+		}
+		const moved = tryMove(from, to);
+		if (!moved) {
+			selected = from;
+		}
 	}
 
 	function promote(role: string) {
 		if (!pendingPromotion) return;
-		commit(pendingPromotion.from + pendingPromotion.to + role);
+		const uci = pendingPromotion.from + pendingPromotion.to + role;
+		if (viewingHistory) commitVariation(uci);
+		else commit(uci);
 	}
 
 	async function undo() {
@@ -501,8 +725,13 @@
 			pendingPromotion = null;
 			return;
 		}
+		if (viewingHistory) {
+			backToLive();
+			return;
+		}
 		epoch++;
 		thinking = false;
+		thinkingArrow = null;
 		if (mode === 'bot') {
 			let undone = false;
 			while (game.history().length && (game.status().over || game.turn() !== kidSide || !undone)) {
@@ -517,6 +746,7 @@
 		hintTip = '';
 		judgements = judgements.slice(0, game.history().length);
 		evals = evals.slice(0, game.history().length + 1);
+		variations = variations.filter((v) => v.parentPly <= game.history().length);
 		finished = null;
 		reviewing = false;
 		summaryHidden = false;
@@ -613,21 +843,46 @@
 	});
 
 	const pairs = $derived.by(() => {
-		const rows: { n: number; w?: PlayedMove; b?: PlayedMove }[] = [];
+		const rows: {
+			n: number;
+			w?: PlayedMove;
+			wPly?: number;
+			b?: PlayedMove;
+			bPly?: number;
+		}[] = [];
 		history.forEach((m, i) => {
 			const n = Math.floor(i / 2);
 			rows[n] ??= { n: n + 1 };
-			if (m.side === 'w' && i % 2 === 0) rows[n].w = m;
-			else if (i % 2 === 0) rows[n].w = m;
-			else rows[n].b = m;
+			if (i % 2 === 0) {
+				rows[n].w = m;
+				rows[n].wPly = i + 1;
+			} else {
+				rows[n].b = m;
+				rows[n].bPly = i + 1;
+			}
 		});
 		return rows;
 	});
 
-	function qualityDotColor(m: PlayedMove | undefined): string | null {
-		if (!m) return null;
-		const i = history.indexOf(m);
-		const j = i >= 0 ? judgements[i] : null;
+	function branchesForRow(wPly?: number, bPly?: number): VariationBranch[] {
+		return variations.filter(
+			(v) =>
+				(wPly !== undefined && v.parentPly === wPly) || (bPly !== undefined && v.parentPly === bPly)
+		);
+	}
+
+	const startBranches = $derived(variations.filter((v) => v.parentPly === 0));
+
+	function isMoveActive(ply: number | undefined): boolean {
+		if (!ply) return false;
+		if (activeBranch) return false;
+		const cur = viewPly ?? history.length;
+		return cur === ply;
+	}
+
+	function qualityDotColor(ply: number | undefined): string | null {
+		if (!ply) return null;
+		const j = judgements[ply - 1] ?? null;
 		if (!j) return null;
 		const q = bucketQuality(j.quality);
 		return QUALITY_INFO[q].color;
@@ -636,10 +891,14 @@
 	const evalPct = $derived(evalShare(evalScore) * 100);
 	const whiteAhead = $derived(evalPct >= 50);
 
+	const stripWidthStyle = $derived(
+		boardSize.width > 0 ? Math.max(boardSize.width + 34, 340) + 'px' : undefined
+	);
+
 	let historyEl = $state<HTMLOListElement | null>(null);
 	$effect(() => {
 		void history.length;
-		if (historyEl) historyEl.scrollTop = historyEl.scrollHeight;
+		if (historyEl && !viewingHistory) historyEl.scrollTop = historyEl.scrollHeight;
 	});
 </script>
 
@@ -661,7 +920,7 @@
 	<div class="play-layout">
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label="Chess board">
-			<div class="player-strip" data-testid="opponent-bar">
+			<div class="player-strip" style:width={stripWidthStyle} data-testid="opponent-bar">
 				<div class="strip-left">
 					<BotAvatar variant={mode === 'bot' ? currentBot.icon : 'hotseat'} size={34} />
 					<div class="strip-meta">
@@ -712,6 +971,7 @@
 			<div class="stage-row" data-testid="board-stage">
 				<div
 					class="evalbar"
+					style:height={boardSize.height ? boardSize.height + 'px' : undefined}
 					data-testid="eval-bar"
 					data-score={formatScore(evalScore)}
 					role="img"
@@ -726,11 +986,16 @@
 					</span>
 				</div>
 				<div class={['board-wrap', { xq: game.gameType === 'xiangqi' }]}>
-					<Board board={boardState} ontap={onTap} ondrop={onDrop} />
+					<Board
+						board={boardState}
+						ontap={onTap}
+						ondrop={onDrop}
+						onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
+					/>
 				</div>
 			</div>
 
-			<div class="player-strip" data-testid="player-bar">
+			<div class="player-strip" style:width={stripWidthStyle} data-testid="player-bar">
 				<div class="strip-left">
 					{#if app.active}
 						<span class="kid-badge" aria-hidden="true">{app.active.avatar}</span>
@@ -889,7 +1154,8 @@
 						class="btn coach-btn"
 						data-testid="hint"
 						onclick={showHint}
-						disabled={status.over || botTurn}
+						disabled={displayStatus.over || botTurn}
+						title="Strong coach hint (full engine strength)"
 					>
 						<Icon name="hint" size={15} />
 						<span>Hint</span>
@@ -903,6 +1169,20 @@
 					>
 						<Icon name="shield" size={15} />
 						<span>Threats</span>
+					</button>
+					<button
+						type="button"
+						class="btn coach-btn"
+						data-testid="toggle-thinking-arrow"
+						aria-pressed={showThinkingArrow}
+						title="Show live engine thinking arrow"
+						onclick={() => {
+							showThinkingArrow = !showThinkingArrow;
+							if (!showThinkingArrow) thinkingArrow = null;
+						}}
+					>
+						<Icon name="eye" size={14} />
+						<span>Think</span>
 					</button>
 				</div>
 				<div class="coach-tip" data-testid="move-badge">
@@ -929,30 +1209,181 @@
 				</details>
 			{/if}
 
-			<!-- 4. Move History (2-column Chess.com/Lichess style) -->
+			<!-- 4. Move History (clickable past moves + variations + inspect button) -->
 			<div class="moves-card">
 				<div class="moves-head">
 					<span>Moves</span>
-					<span class="muted">{history.length} ply</span>
+					<div class="moves-nav">
+						<button
+							type="button"
+							class="step-btn"
+							data-testid="step-prev"
+							aria-label="Previous move"
+							onclick={stepPrev}
+							disabled={history.length === 0 || (viewPly === 0 && !activeBranch)}
+						>
+							<Icon name="arrow-left" size={13} />
+						</button>
+						<button
+							type="button"
+							class="step-btn"
+							data-testid="step-next"
+							aria-label="Next move"
+							onclick={stepNext}
+							disabled={!viewingHistory ||
+								(!!activeBranch && activeBranchStep >= activeBranch.moves.length)}
+						>
+							<Icon name="arrow-right" size={13} />
+						</button>
+						<span class="muted">{history.length} ply</span>
+					</div>
 				</div>
+
+				{#if viewingHistory}
+					<div class="history-banner" data-testid="history-banner">
+						<span class="hb-label">
+							{#if activeBranch}
+								Variation (from #{activeBranch.parentPly})
+							{:else}
+								Move {viewPly}
+							{/if}
+						</span>
+						<div class="hb-actions">
+							<button
+								type="button"
+								class="hb-btn"
+								data-testid="history-advise"
+								onclick={showHint}
+								disabled={displayStatus.over}
+							>
+								<Icon name="hint" size={12} />
+								<span>Advise</span>
+							</button>
+							<button
+								type="button"
+								class="hb-btn primary"
+								data-testid="back-to-live"
+								onclick={backToLive}
+							>
+								Live
+							</button>
+						</div>
+					</div>
+				{/if}
+
 				<ol class="history-table" bind:this={historyEl} data-testid="move-history">
 					{#if history.length === 0}
 						<li class="empty-moves">Tap a piece to start!</li>
 					{/if}
+					{#each startBranches as br (br.id)}
+						<li class="var-row" data-testid="variation-branch">
+							<span class="var-arrow">↳</span>
+							<div class="var-moves">
+								{#each br.moves as vm, vi (vi)}
+									<button
+										type="button"
+										class={[
+											'var-chip',
+											{ active: activeBranchId === br.id && activeBranchStep === vi + 1 }
+										]}
+										data-testid={'variation-move-' + br.id + '-' + vi}
+										onclick={() => selectVariationStep(br.id, vi + 1)}
+									>
+										{vm.label}
+									</button>
+								{/each}
+							</div>
+							<button
+								type="button"
+								class="var-del"
+								aria-label="Dismiss variation"
+								onclick={() => dismissVariation(br.id)}
+							>
+								<Icon name="close" size={11} />
+							</button>
+						</li>
+					{/each}
 					{#each pairs as row (row.n)}
-						{@const wDot = qualityDotColor(row.w)}
-						{@const bDot = qualityDotColor(row.b)}
+						{@const wDot = qualityDotColor(row.wPly)}
+						{@const bDot = qualityDotColor(row.bPly)}
+						{@const rowVars = branchesForRow(row.wPly, row.bPly)}
 						<li class="move-row">
 							<span class="move-num">{row.n}.</span>
 							<span class="move-cell">
-								{row.w?.label ?? ''}
-								{#if wDot}<span class="q-dot" style:background={wDot}></span>{/if}
+								{#if row.w && row.wPly}
+									<button
+										type="button"
+										class={['move-btn', { active: isMoveActive(row.wPly) }]}
+										data-testid={'move-ply-' + row.wPly}
+										onclick={() => jumpToPly(row.wPly!)}
+									>
+										<span>{row.w.label}</span>
+										{#if wDot}<span class="q-dot" style:background={wDot}></span>{/if}
+									</button>
+									<button
+										type="button"
+										class="inspect-btn"
+										data-testid={'inspect-move-' + row.wPly}
+										aria-label={'Inspect variations for ' + row.w.label}
+										title="See engine thinking & variations"
+										onclick={() => (inspectorPly = row.wPly!)}
+									>
+										<Icon name="branch" size={12} />
+									</button>
+								{/if}
 							</span>
 							<span class="move-cell">
-								{row.b?.label ?? ''}
-								{#if bDot}<span class="q-dot" style:background={bDot}></span>{/if}
+								{#if row.b && row.bPly}
+									<button
+										type="button"
+										class={['move-btn', { active: isMoveActive(row.bPly) }]}
+										data-testid={'move-ply-' + row.bPly}
+										onclick={() => jumpToPly(row.bPly!)}
+									>
+										<span>{row.b.label}</span>
+										{#if bDot}<span class="q-dot" style:background={bDot}></span>{/if}
+									</button>
+									<button
+										type="button"
+										class="inspect-btn"
+										data-testid={'inspect-move-' + row.bPly}
+										aria-label={'Inspect variations for ' + row.b.label}
+										title="See engine thinking & variations"
+										onclick={() => (inspectorPly = row.bPly!)}
+									>
+										<Icon name="branch" size={12} />
+									</button>
+								{/if}
 							</span>
 						</li>
+						{#each rowVars as br (br.id)}
+							<li class="var-row" data-testid="variation-branch">
+								<span class="var-arrow">↳</span>
+								<div class="var-moves">
+									{#each br.moves as vm, vi (vi)}
+										<button
+											type="button"
+											class={[
+												'var-chip',
+												{ active: activeBranchId === br.id && activeBranchStep === vi + 1 }
+											]}
+											data-testid={'variation-move-' + br.id + '-' + vi}
+											onclick={() => selectVariationStep(br.id, vi + 1)}
+										>
+											{vm.label}
+										</button>
+									{/each}
+								</div>
+								<button
+									type="button"
+									class="var-del"
+									aria-label="Dismiss variation"
+									onclick={() => dismissVariation(br.id)}
+								>
+									<Icon name="close" size={11} />
+								</button>
+							</li>
+						{/each}
 					{/each}
 				</ol>
 			</div>
@@ -964,10 +1395,10 @@
 					class="btn"
 					data-testid="undo"
 					onclick={undo}
-					disabled={history.length === 0 && !pendingPromotion}
+					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
 				>
 					<Icon name="undo" size={15} />
-					<span>Undo</span>
+					<span>{viewingHistory ? 'Live' : 'Undo'}</span>
 				</button>
 				<button type="button" class="btn" data-testid="flip" onclick={() => (flipped = !flipped)}>
 					<Icon name="flip" size={15} />
@@ -1055,6 +1486,18 @@
 	onstart={applyOpponentChoice}
 />
 
+<VariantInspector
+	open={inspectorPly !== null}
+	{gameType}
+	baseMoves={inspectorPly !== null ? history.slice(0, Math.max(0, inspectorPly - 1)) : []}
+	actualMove={inspectorPly !== null ? (history[inspectorPly - 1] ?? null) : null}
+	ply={inspectorPly ?? 1}
+	{flipped}
+	cachedLines={inspectorPly !== null ? (cachedMultiPv[inspectorPly] ?? null) : null}
+	onanalyze={(fen: string) => analyzeForInspector(inspectorPly ?? 1, fen)}
+	onclose={() => (inspectorPly = null)}
+/>
+
 {#if pendingPromotion}
 	<div class="modal-backdrop" role="presentation">
 		<div
@@ -1087,10 +1530,10 @@
 		position: relative;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 336px;
-		gap: 16px;
+		gap: 14px;
 		height: 100%;
 		width: 100%;
-		padding: 14px 18px;
+		padding: 10px 16px;
 		overflow: hidden;
 	}
 
@@ -1108,7 +1551,7 @@
 
 	.player-strip {
 		width: 100%;
-		max-width: 720px;
+		max-width: 100%;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -1119,7 +1562,7 @@
 		border: 1px solid var(--border);
 		box-shadow: var(--shadow);
 		flex-shrink: 0;
-		min-height: 48px;
+		min-height: 46px;
 	}
 
 	.strip-left {
@@ -1328,13 +1771,14 @@
 
 	/* ---------- Board + Eval Bar Row ---------- */
 	.stage-row {
+		--eval-gutter: 34px;
+		container-type: size;
 		flex: 1;
 		min-height: 0;
 		min-width: 0;
 		width: 100%;
-		max-width: 720px;
 		display: flex;
-		align-items: stretch;
+		align-items: center;
 		justify-content: center;
 		gap: 8px;
 	}
@@ -1342,6 +1786,7 @@
 	.evalbar {
 		position: relative;
 		width: 26px;
+		height: 100%;
 		border-radius: 8px;
 		background: #2b2d31;
 		border: 1px solid var(--border-strong);
@@ -1387,23 +1832,18 @@
 	}
 
 	.board-wrap {
-		flex: 1;
-		min-width: 0;
-		min-height: 0;
+		flex: 0 0 auto;
+		width: min(calc(100cqw - var(--eval-gutter)), 100cqh);
+		height: min(calc(100cqw - var(--eval-gutter)), 100cqh);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
-	@media (min-width: 900px) {
-		.board-wrap {
-			flex: 0 1 auto;
-			height: 100%;
-			aspect-ratio: 1 / 1;
-			max-width: calc(100% - 34px);
-		}
-		.board-wrap.xq {
-			aspect-ratio: 9.35 / 10.35;
-		}
+
+	.board-wrap.xq {
+		--xq-h: min(100cqh, calc((100cqw - var(--eval-gutter)) * 10.35 / 9.35));
+		height: var(--xq-h);
+		width: calc(var(--xq-h) * 9.35 / 10.35);
 	}
 
 	/* ---------- Right Control Panel ---------- */
@@ -1444,23 +1884,24 @@
 	}
 
 	.opp-picker-btn:hover {
-		background: var(--surface-hover);
 		border-color: var(--accent);
+		background: var(--accent-soft);
 	}
 
 	.opp-picker-text {
-		flex: 1;
-		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+		flex: 1;
 	}
 
 	.opp-picker-label {
-		font-size: 11px;
-		font-weight: 700;
-		color: var(--muted);
+		font-size: 10.5px;
+		font-weight: 800;
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
+		letter-spacing: 0.05em;
+		color: var(--muted);
 	}
 
 	.opp-picker-val {
@@ -1473,13 +1914,22 @@
 
 	.coach-btns {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 8px;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 6px;
 	}
 
 	.coach-btn {
-		min-height: 35px;
-		font-size: 13px;
+		min-height: 36px;
+		padding: 0 8px;
+		font-size: 12.5px;
+		border-radius: 10px;
+		gap: 5px;
+	}
+
+	.coach-btn[aria-pressed='true'] {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 
 	.coach-tip {
@@ -1488,19 +1938,16 @@
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		font-size: 12px;
-		font-weight: 600;
+		font-weight: 700;
 		color: var(--muted);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		line-height: 1.35;
 	}
 
 	.xq-guide {
+		border: 1px solid var(--border);
 		border-radius: 10px;
 		background: var(--surface-2);
-		border: 1px solid var(--border);
 		padding: 6px 10px;
-		font-size: 12px;
 		flex-shrink: 0;
 	}
 
@@ -1508,7 +1955,9 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
+		font-size: 12px;
 		font-weight: 700;
+		color: var(--text);
 		cursor: pointer;
 		list-style: none;
 	}
@@ -1519,15 +1968,16 @@
 
 	.xq-guide :global(.guide-chev) {
 		margin-left: auto;
+		color: var(--muted);
 	}
 
 	.legend-grid {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(2, 1fr);
 		gap: 4px 8px;
-		margin-top: 6px;
+		margin-top: 8px;
+		font-size: 11.5px;
 		color: var(--muted);
-		font-weight: 600;
 	}
 
 	/* ---------- Move History ---------- */
@@ -1536,9 +1986,9 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		border-radius: 12px;
 		border: 1px solid var(--border);
-		background: var(--bg);
+		border-radius: 12px;
+		background: var(--surface-2);
 		overflow: hidden;
 	}
 
@@ -1546,57 +1996,169 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 7px 11px;
+		padding: 6px 10px;
+		border-bottom: 1px solid var(--border);
 		font-size: 11.5px;
 		font-weight: 800;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
-		border-bottom: 1px solid var(--border);
-		background: var(--surface-2);
+		color: var(--muted);
 		flex-shrink: 0;
+	}
+
+	.moves-nav {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.step-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 22px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+	}
+
+	.step-btn:disabled {
+		opacity: 0.35;
+	}
+
+	.history-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		padding: 5px 8px;
+		background: var(--accent-soft);
+		border-bottom: 1px solid var(--border);
+		font-size: 11.5px;
+		font-weight: 800;
+		color: var(--accent);
+		flex-shrink: 0;
+	}
+
+	.hb-label {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.hb-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+	}
+
+	.hb-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		padding: 2px 7px;
+		border-radius: 6px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		font-size: 11px;
+		font-weight: 800;
+	}
+
+	.hb-btn.primary {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: #ffffff;
 	}
 
 	.history-table {
 		list-style: none;
 		margin: 0;
 		padding: 4px 0;
+		overflow-y: auto;
 		flex: 1;
 		min-height: 0;
-		overflow-y: auto;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.empty-moves {
 		padding: 18px 12px;
 		text-align: center;
+		font-size: 12.5px;
 		color: var(--muted);
-		font-size: 13px;
 		font-weight: 600;
 	}
 
 	.move-row {
 		display: grid;
-		grid-template-columns: 36px 1fr 1fr;
+		grid-template-columns: 30px 1fr 1fr;
 		align-items: center;
-		padding: 4px 10px;
+		padding: 2px 6px;
 		font-size: 13px;
 		font-weight: 700;
 	}
 
 	.move-row:nth-child(even) {
-		background: var(--surface-2);
+		background: rgba(15, 23, 42, 0.03);
 	}
 
 	.move-num {
+		font-size: 11.5px;
 		color: var(--muted);
-		font-size: 12px;
-		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.move-cell {
 		display: inline-flex;
 		align-items: center;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.move-btn {
+		display: inline-flex;
+		align-items: center;
 		gap: 5px;
+		padding: 2px 6px;
+		border-radius: 6px;
+		border: none;
+		background: transparent;
+		color: var(--text);
+		font-size: 13px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.move-btn:hover {
+		background: var(--surface);
+	}
+
+	.move-btn.active {
+		background: var(--accent);
+		color: #ffffff;
+	}
+
+	.inspect-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 6px;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		opacity: 0.65;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.inspect-btn:hover {
+		opacity: 1;
+		background: var(--surface);
+		color: var(--accent);
 	}
 
 	.q-dot {
@@ -1606,7 +2168,67 @@
 		flex-shrink: 0;
 	}
 
-	/* ---------- Action Footer ---------- */
+	.var-row {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 3px 8px 3px 22px;
+		background: rgba(2, 132, 199, 0.06);
+		border-left: 2px solid #0284c7;
+		margin: 1px 6px;
+		border-radius: 0 6px 6px 0;
+	}
+
+	.var-arrow {
+		font-size: 11px;
+		color: #0284c7;
+		font-weight: 800;
+		flex-shrink: 0;
+	}
+
+	.var-moves {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 3px;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.var-chip {
+		padding: 1px 6px;
+		border-radius: 5px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		font-size: 11.5px;
+		font-weight: 700;
+		color: var(--text);
+		cursor: pointer;
+	}
+
+	.var-chip.active {
+		background: #0284c7;
+		border-color: #0284c7;
+		color: #ffffff;
+	}
+
+	.var-del {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 4px;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.var-del:hover {
+		background: var(--surface);
+		color: var(--danger);
+	}
+
 	.action-footer {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -1615,23 +2237,23 @@
 	}
 
 	.action-footer .btn {
-		padding: 0 8px;
 		min-height: 38px;
 		font-size: 13px;
+		padding: 0 8px;
 	}
 
-	/* ---------- Post-Game Summary ---------- */
+	/* ---------- Post-Game Summary Overlay ---------- */
 	.summary-overlay {
 		position: absolute;
-		right: 22px;
-		bottom: 22px;
-		width: min(360px, calc(100% - 32px));
+		right: 18px;
+		bottom: 14px;
+		width: 336px;
 		z-index: 25;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 14px 16px;
-		box-shadow: var(--shadow-lg);
+		padding: 14px;
+		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
 		border-color: var(--accent);
 	}
 
@@ -1789,6 +2411,9 @@
 	}
 
 	@media (max-width: 480px) {
+		.stage-row {
+			--eval-gutter: 28px;
+		}
 		.evalbar {
 			width: 20px;
 		}

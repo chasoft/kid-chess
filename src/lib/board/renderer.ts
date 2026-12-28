@@ -1,6 +1,15 @@
-import { Application, Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
+import {
+	Application,
+	Container,
+	Graphics,
+	Sprite,
+	Text,
+	Texture,
+	type FederatedPointerEvent
+} from 'pixi.js';
 import type { GameType } from '#lib/types.js';
 import type { PieceView, Side } from '#lib/game/types.js';
+import { CHESS_PIECE_SVG } from './pieces.js';
 
 export interface BoardState {
 	gameType: GameType;
@@ -13,7 +22,7 @@ export interface BoardState {
 	lastMove: { from: string; to: string } | null;
 	checkedKing: string | null;
 	flipped: boolean;
-	/** Optional arrow overlay, e.g. an engine hint (PR 3). */
+	/** Optional arrow overlay, e.g. an engine hint. */
 	hintArrow?: { from: string; to: string } | null;
 	/** Friendly pieces in danger, drawn with an amber warning ring. */
 	threats?: string[];
@@ -31,6 +40,9 @@ interface Theme {
 	light: string;
 	dark: string;
 	line: string;
+	xqBoard: string;
+	xqLine: string;
+	xqFrame: string;
 	accent: string;
 	danger: string;
 }
@@ -56,8 +68,8 @@ interface Particle {
 }
 
 const FILES = 'abcdefghi';
-const MOVE_MS = 220;
-const CONFETTI = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93', '#ff924c'];
+const MOVE_MS = 200;
+const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
 
 export const XIANGQI_GLYPH: Record<Side, Record<string, string>> = {
 	w: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
@@ -69,14 +81,39 @@ function readTheme(): Theme {
 	const v = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
 	return {
 		light: v('--board-light', '#f0d9b5'),
-		dark: v('--board-dark', '#a9714b'),
+		dark: v('--board-dark', '#b58863'),
 		line: v('--board-line', '#5a3a22'),
-		accent: v('--accent', '#2f7a24'),
-		danger: v('--danger', '#c62828')
+		xqBoard: v('--xq-board', '#ecc98e'),
+		xqLine: v('--xq-line', '#4a2e16'),
+		xqFrame: v('--xq-frame', '#b6854d'),
+		accent: v('--accent', '#8b5a2b'),
+		danger: v('--danger', '#dc2626')
 	};
 }
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+const pieceImages = new Map<string, HTMLImageElement>();
+let pieceImagesPromise: Promise<void> | null = null;
+
+function preloadPieceImages(): Promise<void> {
+	if (pieceImagesPromise) return pieceImagesPromise;
+	pieceImagesPromise = Promise.all(
+		Object.entries(CHESS_PIECE_SVG).map(
+			([key, svg]) =>
+				new Promise<void>((resolve) => {
+					const img = new Image();
+					img.onload = () => {
+						pieceImages.set(key, img);
+						resolve();
+					};
+					img.onerror = () => resolve();
+					img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+				})
+		)
+	).then(() => {});
+	return pieceImagesPromise;
+}
 
 export class BoardRenderer {
 	private app = new Application();
@@ -93,6 +130,7 @@ export class BoardRenderer {
 	private markG = new Graphics();
 	private fxG = new Graphics();
 	private sprites = new Map<string, Container>();
+	private textureCache = new Map<string, Texture>();
 
 	private cell = 40;
 	private pad = 0;
@@ -129,6 +167,7 @@ export class BoardRenderer {
 			backgroundAlpha: 0,
 			preference: 'webgpu' as const
 		};
+		await preloadPieceImages();
 		try {
 			await this.app.init(opts);
 		} catch {
@@ -169,6 +208,8 @@ export class BoardRenderer {
 		this.destroyed = true;
 		this.resizeObs.disconnect();
 		this.themeObs.disconnect();
+		for (const tex of this.textureCache.values()) tex.destroy(true);
+		this.textureCache.clear();
 		if (this.app.renderer) this.app.destroy(true, { children: true });
 	}
 
@@ -200,7 +241,7 @@ export class BoardRenderer {
 				this.burst(at, false);
 			}
 		}
-		if (next.over && next.checkedKing && !this.celebrated) {
+		if (prev && !prev.over && next.over && next.checkedKing && !this.celebrated) {
 			this.celebrated = true;
 			this.confetti();
 		}
@@ -217,8 +258,8 @@ export class BoardRenderer {
 		const h = this.host.clientHeight;
 		if (w < 10 || h < 10) return;
 		if (s.intersections) {
-			this.cell = Math.min(w / (s.files - 1 + 1.3), h / (s.ranks - 1 + 1.3));
-			this.pad = this.cell * 0.65;
+			this.cell = Math.min(w / (s.files - 1 + 1.35), h / (s.ranks - 1 + 1.35));
+			this.pad = this.cell * 0.675;
 			this.width = this.cell * (s.files - 1) + this.pad * 2;
 			this.height = this.cell * (s.ranks - 1) + this.pad * 2;
 		} else {
@@ -295,6 +336,7 @@ export class BoardRenderer {
 			? this.state.hintArrow.from + this.state.hintArrow.to
 			: '';
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
+		c.dataset.flipped = String(this.state.flipped);
 		this.drawBoard();
 		this.drawMarks();
 		this.rebuildPieces();
@@ -303,12 +345,14 @@ export class BoardRenderer {
 	private drawBoard(): void {
 		const s = this.state!;
 		const g = this.boardG;
-		const { light, dark, line } = this.theme;
+		const { light, dark, xqBoard, xqLine, xqFrame } = this.theme;
 		g.clear();
+		this.boardLayer.removeChildren().forEach((c) => c !== g && c.destroy());
+		this.boardLayer.addChild(g);
+
 		if (!s.intersections) {
 			for (let r = 0; r < 8; r++) {
 				for (let f = 0; f < 8; f++) {
-					// r, f here are screen rows/cols; a1 is dark when (file+rank) even.
 					const file = s.flipped ? 7 - f : f;
 					const rank = s.flipped ? r : 7 - r;
 					g.rect(f * this.cell, r * this.cell, this.cell, this.cell).fill(
@@ -316,152 +360,244 @@ export class BoardRenderer {
 					);
 				}
 			}
-			const label = Math.max(9, this.cell * 0.2);
-			this.boardLayer.removeChildren().forEach((c) => c !== g && c.destroy());
-			this.boardLayer.addChild(g);
+			const label = Math.max(10, Math.round(this.cell * 0.175));
+			const bottomRank = s.flipped ? 7 : 0;
+			const leftFile = s.flipped ? 7 : 0;
 			for (let i = 0; i < 8; i++) {
 				const file = s.flipped ? 7 - i : i;
 				const rank = s.flipped ? i : 7 - i;
-				const darkSq = (file + 0) % 2 === 0;
+				const fileDark = (file + bottomRank) % 2 === 0;
 				const fl = new Text({
 					text: FILES[file],
-					style: { fontSize: label, fontWeight: '700', fill: darkSq ? light : dark }
+					style: {
+						fontFamily: 'system-ui, -apple-system, sans-serif',
+						fontSize: label,
+						fontWeight: '700',
+						fill: fileDark ? light : dark
+					}
 				});
 				fl.anchor.set(1, 1);
-				fl.position.set((i + 1) * this.cell - 3, this.height - 2);
+				fl.position.set((i + 1) * this.cell - Math.max(3, this.cell * 0.06), this.height - 2);
+
+				const rankDark = (leftFile + rank) % 2 === 0;
 				const rl = new Text({
 					text: String(rank + 1),
 					style: {
+						fontFamily: 'system-ui, -apple-system, sans-serif',
 						fontSize: label,
 						fontWeight: '700',
-						fill: (0 + rank) % 2 === 0 ? light : dark
+						fill: rankDark ? light : dark
 					}
 				});
-				rl.position.set(3, i * this.cell + 2);
+				rl.position.set(Math.max(3, this.cell * 0.06), i * this.cell + 2);
 				this.boardLayer.addChild(fl, rl);
 			}
 			return;
 		}
 
-		// Xiangqi: wooden board with grid lines on intersections.
-		g.roundRect(0, 0, this.width, this.height, this.cell * 0.25).fill(light);
-		const lw = Math.max(1.5, this.cell * 0.035);
+		// Xiangqi: warm wooden board with double frame, palaces, star-point crosshairs, and river calligraphy.
+		g.roundRect(0, 0, this.width, this.height, Math.max(8, this.cell * 0.22)).fill(xqBoard);
+		// Subtle warm outer bevel frame
+		g.roundRect(1, 1, this.width - 2, this.height - 2, Math.max(7, this.cell * 0.2)).stroke({
+			color: xqFrame,
+			width: Math.max(3, this.cell * 0.08),
+			alpha: 0.65
+		});
+
+		const lw = Math.max(1.3, this.cell * 0.032);
 		const X = (f: number) => this.pad + f * this.cell;
-		const Y = (r: number) => this.pad + r * this.cell; // screen row from top
+		const Y = (r: number) => this.pad + r * this.cell;
+
+		// Double outer border around the 9x10 grid
+		const gap = Math.max(3.5, this.cell * 0.085);
+		g.rect(X(0) - gap, Y(0) - gap, 8 * this.cell + gap * 2, 9 * this.cell + gap * 2).stroke({
+			color: xqLine,
+			width: lw * 1.85,
+			alpha: 0.85
+		});
+
+		// Main grid lines
 		for (let r = 0; r < 10; r++) g.moveTo(X(0), Y(r)).lineTo(X(8), Y(r));
 		for (let f = 0; f < 9; f++) {
-			if (f === 0 || f === 8) g.moveTo(X(f), Y(0)).lineTo(X(f), Y(9));
-			else {
+			if (f === 0 || f === 8) {
+				g.moveTo(X(f), Y(0)).lineTo(X(f), Y(9));
+			} else {
 				g.moveTo(X(f), Y(0)).lineTo(X(f), Y(4));
 				g.moveTo(X(f), Y(5)).lineTo(X(f), Y(9));
 			}
 		}
-		// Palaces.
-		g.moveTo(X(3), Y(0)).lineTo(X(5), Y(2)).moveTo(X(5), Y(0)).lineTo(X(3), Y(2));
-		g.moveTo(X(3), Y(7)).lineTo(X(5), Y(9)).moveTo(X(5), Y(7)).lineTo(X(3), Y(9));
-		// Outer border.
-		const b = this.cell * 0.12;
-		g.rect(X(0) - b, Y(0) - b, this.cell * 8 + 2 * b, this.cell * 9 + 2 * b);
-		g.stroke({ width: lw, color: line });
-		g.rect(X(0) - b, Y(0) - b, this.cell * 8 + 2 * b, this.cell * 9 + 2 * b).stroke({
-			width: lw * 1.6,
-			color: line
-		});
 
-		this.boardLayer.removeChildren().forEach((c) => c !== g && c.destroy());
-		this.boardLayer.addChild(g);
-		const size = this.cell * 0.55;
+		// Palaces (both 3x3 diagonals)
+		g.moveTo(X(3), Y(0)).lineTo(X(5), Y(2));
+		g.moveTo(X(5), Y(0)).lineTo(X(3), Y(2));
+		g.moveTo(X(3), Y(7)).lineTo(X(5), Y(9));
+		g.moveTo(X(5), Y(7)).lineTo(X(3), Y(9));
+
+		// Star-point crosshairs (L-shaped corner ticks at cannon & soldier intersections)
+		const starPoints: [number, number][] = [
+			[1, 2],
+			[7, 2],
+			[1, 7],
+			[7, 7],
+			[0, 3],
+			[2, 3],
+			[4, 3],
+			[6, 3],
+			[8, 3],
+			[0, 6],
+			[2, 6],
+			[4, 6],
+			[6, 6],
+			[8, 6]
+		];
+		const d = Math.max(3, this.cell * 0.08);
+		const arm = Math.max(5, this.cell * 0.14);
+		for (const [f, r] of starPoints) {
+			const cx = X(f);
+			const cy = Y(r);
+			const left = f > 0;
+			const right = f < 8;
+			if (left) {
+				g.moveTo(cx - d - arm, cy - d)
+					.lineTo(cx - d, cy - d)
+					.lineTo(cx - d, cy - d - arm);
+				g.moveTo(cx - d - arm, cy + d)
+					.lineTo(cx - d, cy + d)
+					.lineTo(cx - d, cy + d + arm);
+			}
+			if (right) {
+				g.moveTo(cx + d + arm, cy - d)
+					.lineTo(cx + d, cy - d)
+					.lineTo(cx + d, cy - d - arm);
+				g.moveTo(cx + d + arm, cy + d)
+					.lineTo(cx + d, cy + d)
+					.lineTo(cx + d, cy + d + arm);
+			}
+		}
+
+		g.stroke({ color: xqLine, width: lw, alpha: 0.85 });
+
+		// River calligraphy
 		const riverY = (Y(4) + Y(5)) / 2;
-		const mk = (text: string, x: number) => {
-			const t = new Text({
-				text,
-				style: {
-					fontSize: size,
-					fontWeight: '700',
-					fill: line,
-					fontFamily: '"Kaiti SC","KaiTi","Noto Serif CJK SC","Noto Serif CJK TC",serif'
-				}
-			});
-			t.anchor.set(0.5);
-			t.position.set(x, riverY);
-			t.alpha = 0.85;
-			this.boardLayer.addChild(t);
+		const riverStyle = {
+			fontFamily: '"KaiTi", "STKaiti", "Noto Serif SC", "Songti SC", Georgia, serif',
+			fontSize: Math.max(15, this.cell * 0.44),
+			fontWeight: '700' as const,
+			fill: xqLine
 		};
-		// 楚河 on the left, 漢界 on the right from Red's view; swap when flipped.
-		mk('楚河', X(s.flipped ? 6 : 2));
-		mk('漢界', X(s.flipped ? 2 : 6));
+		const leftRiver = new Text({ text: s.flipped ? '漢 界' : '楚 河', style: riverStyle });
+		leftRiver.anchor.set(0.5);
+		leftRiver.alpha = 0.68;
+		leftRiver.position.set((X(1) + X(3)) / 2, riverY);
+
+		const rightRiver = new Text({ text: s.flipped ? '楚 河' : '漢 界', style: riverStyle });
+		rightRiver.anchor.set(0.5);
+		rightRiver.alpha = 0.68;
+		rightRiver.position.set((X(5) + X(7)) / 2, riverY);
+
+		this.boardLayer.addChild(leftRiver, rightRiver);
 	}
 
 	private drawMarks(): void {
 		const s = this.state!;
 		const g = this.markG;
-		const c = this.cell;
 		g.clear();
-		const half = s.intersections ? c * 0.46 : c * 0.5;
-		const box = (sq: string, color: string, alpha: number) => {
-			const p = this.center(sq);
-			if (!p) return;
-			if (s.intersections) g.circle(p.x, p.y, half * 1.08).fill({ color, alpha });
-			else g.rect(p.x - half, p.y - half, half * 2, half * 2).fill({ color, alpha });
-		};
-		if (s.lastMove) {
-			box(s.lastMove.from, '#ffd54a', 0.45);
-			box(s.lastMove.to, '#ffd54a', 0.55);
-		}
-		if (s.selected) box(s.selected, this.theme.accent, 0.55);
-		for (const t of s.targets) {
-			const p = this.center(t.to);
-			if (!p) continue;
-			if (t.capture) {
-				g.circle(p.x, p.y, c * 0.44).stroke({
-					width: c * 0.08,
-					color: this.theme.accent,
-					alpha: 0.9
-				});
+
+		const highlight = (sq: string, color: string, alpha: number) => {
+			const c = this.center(sq);
+			if (!c) return;
+			if (s.intersections) {
+				g.circle(c.x, c.y, this.cell * 0.46).fill({ color, alpha });
 			} else {
-				g.circle(p.x, p.y, c * 0.16).fill({ color: this.theme.accent, alpha: 0.75 });
+				g.rect(c.x - this.cell / 2, c.y - this.cell / 2, this.cell, this.cell).fill({
+					color,
+					alpha
+				});
+			}
+		};
+
+		if (s.lastMove) {
+			highlight(s.lastMove.from, '#f6ce56', s.intersections ? 0.36 : 0.46);
+			highlight(s.lastMove.to, '#f6ce56', s.intersections ? 0.46 : 0.56);
+		}
+		if (s.selected) highlight(s.selected, '#fde047', s.intersections ? 0.45 : 0.55);
+
+		if (s.checkedKing) {
+			const c = this.center(s.checkedKing);
+			if (c) {
+				g.circle(c.x, c.y, this.cell * 0.48).fill({ color: '#ef4444', alpha: 0.32 });
+				g.circle(c.x, c.y, this.cell * 0.38).fill({ color: '#dc2626', alpha: 0.45 });
 			}
 		}
-		for (const sq of s.threats ?? []) {
-			const p = this.center(sq);
-			if (!p) continue;
-			g.circle(p.x, p.y, c * 0.46).stroke({ width: c * 0.09, color: '#ff8a00', alpha: 0.95 });
-		}
-		if (s.hintArrow) this.arrow(g, s.hintArrow.from, s.hintArrow.to);
-	}
 
-	private arrow(g: Graphics, from: string, to: string): void {
-		const a = this.center(from);
-		const b = this.center(to);
-		if (!a || !b) return;
-		const c = this.cell;
-		const ang = Math.atan2(b.y - a.y, b.x - a.x);
-		const head = c * 0.38;
-		const ex = b.x - Math.cos(ang) * head * 0.6;
-		const ey = b.y - Math.sin(ang) * head * 0.6;
-		g.moveTo(a.x, a.y)
-			.lineTo(ex, ey)
-			.stroke({ width: c * 0.16, color: '#2f9bff', alpha: 0.8, cap: 'round' });
-		g.poly([
-			b.x,
-			b.y,
-			ex - Math.sin(ang) * head * 0.55,
-			ey + Math.cos(ang) * head * 0.55,
-			ex + Math.sin(ang) * head * 0.55,
-			ey - Math.cos(ang) * head * 0.55
-		]).fill({ color: '#2f9bff', alpha: 0.85 });
+		for (const sq of s.threats ?? []) {
+			const c = this.center(sq);
+			if (!c) continue;
+			g.circle(c.x, c.y, this.cell * 0.45).stroke({
+				color: '#f59e0b',
+				width: Math.max(2.5, this.cell * 0.065),
+				alpha: 0.9
+			});
+		}
+
+		for (const t of s.targets) {
+			const c = this.center(t.to);
+			if (!c) continue;
+			if (t.capture) {
+				g.circle(c.x, c.y, this.cell * 0.43).stroke({
+					color: '#0f172a',
+					width: Math.max(3, this.cell * 0.085),
+					alpha: 0.24
+				});
+			} else {
+				g.circle(c.x, c.y, this.cell * 0.145).fill({ color: '#0f172a', alpha: 0.22 });
+			}
+		}
+
+		if (s.hintArrow) {
+			const a = this.center(s.hintArrow.from);
+			const b = this.center(s.hintArrow.to);
+			if (a && b) {
+				const dx = b.x - a.x;
+				const dy = b.y - a.y;
+				const len = Math.hypot(dx, dy);
+				if (len > 4) {
+					const ux = dx / len;
+					const uy = dy / len;
+					const head = this.cell * 0.34;
+					const shaftW = Math.max(5, this.cell * 0.14);
+					const startX = a.x + ux * this.cell * 0.16;
+					const startY = a.y + uy * this.cell * 0.16;
+					const tipX = b.x - ux * this.cell * 0.08;
+					const tipY = b.y - uy * this.cell * 0.08;
+					const endX = tipX - ux * head * 0.72;
+					const endY = tipY - uy * head * 0.72;
+					g.moveTo(startX, startY).lineTo(endX, endY).stroke({
+						color: '#16a34a',
+						width: shaftW,
+						alpha: 0.86,
+						cap: 'round'
+					});
+					const px = -uy * head * 0.56;
+					const py = ux * head * 0.56;
+					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py]).fill({
+						color: '#16a34a',
+						alpha: 0.92
+					});
+				}
+			}
+		}
 	}
 
 	private rebuildPieces(): void {
-		for (const sp of this.sprites.values()) sp.destroy({ children: true });
+		const s = this.state!;
+		for (const c of this.sprites.values()) c.destroy({ children: true });
 		this.sprites.clear();
 		this.pieceLayer.removeChildren();
-		const s = this.state!;
-		for (const p of s.pieces) {
-			const sp = s.intersections ? this.xiangqiPiece(p) : this.chessPiece(p);
-			sp.eventMode = 'none';
-			this.sprites.set(p.square, sp);
-			this.pieceLayer.addChild(sp);
+		for (const piece of s.pieces) {
+			const node = s.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
+			this.sprites.set(piece.square, node);
+			this.pieceLayer.addChild(node);
 		}
 		this.placePieces();
 	}
@@ -469,213 +605,200 @@ export class BoardRenderer {
 	private placePieces(): void {
 		const s = this.state;
 		if (!s) return;
-		for (const p of s.pieces) {
-			const sp = this.sprites.get(p.square);
-			const at = this.center(p.square);
-			if (!sp || !at) continue;
-			if (this.anim && this.anim.square === p.square) {
-				const t = Math.min(1, (this.time - this.anim.start) / MOVE_MS);
-				const k = easeOut(t);
-				sp.position.set(
-					this.anim.fromX + (at.x - this.anim.fromX) * k,
-					this.anim.fromY + (at.y - this.anim.fromY) * k
-				);
-				if (t >= 1) this.anim = null;
-			} else {
-				sp.position.set(at.x, at.y);
-			}
-			const hidden = this.press?.dragging && this.press.square === p.square;
-			sp.alpha = hidden ? 0.35 : 1;
+		for (const [sq, node] of this.sprites) {
+			const c = this.center(sq);
+			if (!c) continue;
+			node.position.set(c.x, c.y);
+			node.alpha = this.press?.dragging && this.press.square === sq ? 0.35 : 1;
 		}
 	}
 
-	private chessPiece(p: PieceView): Container {
-		const c = this.cell;
-		const u = c / 100; // piece art is drawn in a 100×100 box
-		const white = p.side === 'w';
-		const fill = white ? '#ffffff' : '#1b1f2a';
-		const stroke = white ? '#1a1d24' : '#f0f4ff';
-		const detail = white ? '#1a1d24' : '#ffffff';
-		const g = new Graphics();
-		const lw = 5;
-		const outline = () => g.stroke({ width: lw, color: stroke, join: 'round' });
+	private getPieceTexture(key: string): Texture | null {
+		const img = pieceImages.get(key);
+		if (!img) return null;
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const px = Math.max(48, Math.round((this.cell * dpr) / 8) * 8);
+		const cacheKey = key + '@' + px;
+		const cached = this.textureCache.get(cacheKey);
+		if (cached) return cached;
 
-		// Drop shadow.
-		g.ellipse(52, 90, 32, 6).fill({ color: '#000000', alpha: 0.22 });
-		// Base shared by every piece.
-		const base = () => {
-			g.roundRect(20, 76, 60, 12, 4).fill(fill);
-			outline();
+		const canvas = document.createElement('canvas');
+		canvas.width = px;
+		canvas.height = px;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		const pad = px * 0.06;
+		ctx.save();
+		ctx.shadowColor = 'rgba(15, 23, 42, 0.34)';
+		ctx.shadowBlur = px * 0.065;
+		ctx.shadowOffsetX = 0;
+		ctx.shadowOffsetY = px * 0.04;
+		ctx.drawImage(img, pad, pad * 0.8, px - pad * 2, px - pad * 2);
+		ctx.restore();
+
+		const tex = Texture.from(canvas);
+		this.textureCache.set(cacheKey, tex);
+		return tex;
+	}
+
+	private chessPiece(piece: PieceView): Container {
+		const c = new Container();
+		const roleMap: Record<string, string> = {
+			king: 'K',
+			queen: 'Q',
+			rook: 'R',
+			bishop: 'B',
+			knight: 'N',
+			pawn: 'P',
+			k: 'K',
+			q: 'Q',
+			r: 'R',
+			b: 'B',
+			n: 'N',
+			p: 'P'
 		};
-
-		switch (p.role) {
-			case 'pawn':
-				g.circle(50, 32, 15).fill(fill);
-				outline();
-				g.poly([36, 74, 42, 48, 58, 48, 64, 74]).fill(fill);
-				outline();
-				base();
-				break;
-			case 'rook':
-				g.poly([
-					26, 76, 30, 40, 24, 40, 24, 20, 36, 20, 36, 28, 44, 28, 44, 20, 56, 20, 56, 28, 64, 28,
-					64, 20, 76, 20, 76, 40, 70, 40, 74, 76
-				]).fill(fill);
-				outline();
-				g.moveTo(30, 46).lineTo(70, 46).stroke({ width: 3, color: detail });
-				base();
-				break;
-			case 'knight':
-				g.poly([
-					28, 76, 32, 60, 30, 46, 38, 30, 36, 16, 46, 24, 52, 14, 58, 24, 70, 34, 74, 48, 66, 52,
-					58, 46, 62, 60, 72, 76
-				]).fill(fill);
-				outline();
-				g.circle(52, 36, 3.2).fill(detail);
-				base();
-				break;
-			case 'bishop':
-				g.circle(50, 14, 5).fill(fill);
-				outline();
-				g.ellipse(50, 38, 17, 22).fill(fill);
-				outline();
-				g.moveTo(50, 24)
-					.lineTo(50, 42)
-					.moveTo(43, 33)
-					.lineTo(57, 33)
-					.stroke({ width: 3.5, color: detail });
-				g.poly([34, 74, 40, 58, 60, 58, 66, 74]).fill(fill);
-				outline();
-				base();
-				break;
-			case 'queen':
-				for (const [x, y] of [
-					[24, 26],
-					[37, 18],
-					[50, 14],
-					[63, 18],
-					[76, 26]
-				]) {
-					g.circle(x, y, 5).fill(fill);
-					outline();
-				}
-				g.poly([26, 74, 24, 30, 38, 52, 50, 20, 62, 52, 76, 30, 74, 74]).fill(fill);
-				outline();
-				g.moveTo(30, 64).lineTo(70, 64).stroke({ width: 3, color: detail });
-				base();
-				break;
-			case 'king':
-				g.rect(46, 6, 8, 22).fill(fill);
-				outline();
-				g.rect(39, 12, 22, 7).fill(fill);
-				outline();
-				g.poly([28, 76, 26, 44, 36, 32, 50, 40, 64, 32, 74, 44, 72, 76]).fill(fill);
-				outline();
-				g.moveTo(30, 64).lineTo(70, 64).stroke({ width: 3, color: detail });
-				base();
-				break;
+		const key =
+			(piece.side === 'w' ? 'w' : 'b') +
+			(roleMap[piece.role.toLowerCase()] ?? piece.role.toUpperCase());
+		const tex = this.getPieceTexture(key);
+		if (tex) {
+			const sp = new Sprite(tex);
+			sp.anchor.set(0.5);
+			const size = this.cell * 0.94;
+			sp.width = size;
+			sp.height = size;
+			c.addChild(sp);
+			return c;
 		}
-		g.scale.set(u);
-		g.position.set(-50 * u, -50 * u);
-		const wrap = new Container();
-		wrap.addChild(g);
-		return wrap;
-	}
-
-	private xiangqiPiece(p: PieceView): Container {
-		const c = this.cell;
-		const red = p.side === 'w';
-		const ink = red ? '#c81e1e' : '#141821';
-		const r = c * 0.43;
-		const g = new Graphics();
-		g.circle(c * 0.03, c * 0.05, r).fill({ color: '#000000', alpha: 0.25 });
-		g.circle(0, 0, r).fill('#fff8e7');
-		g.circle(0, 0, r * 0.8).fill('#f7ecd2');
-		g.circle(0, 0, r).stroke({ width: c * 0.06, color: ink });
-		g.circle(0, 0, r * 0.8).stroke({ width: c * 0.025, color: ink, alpha: 0.8 });
+		// Fallback if SVG not ready yet
 		const t = new Text({
-			text: XIANGQI_GLYPH[p.side][p.role] ?? '?',
+			text: piece.role.toUpperCase(),
 			style: {
-				fontSize: c * 0.5,
-				fontWeight: '800',
-				fill: ink,
-				fontFamily: '"Kaiti SC","KaiTi","Noto Serif CJK SC","Noto Serif CJK TC",serif'
+				fontSize: this.cell * 0.5,
+				fontWeight: '700',
+				fill: piece.side === 'w' ? '#fff' : '#111'
 			}
 		});
 		t.anchor.set(0.5);
-		const wrap = new Container();
-		wrap.addChild(g, t);
-		return wrap;
+		c.addChild(t);
+		return c;
 	}
 
-	// ---------- effects ----------
+	private xiangqiPiece(piece: PieceView): Container {
+		const c = new Container();
+		const r = this.cell * 0.44;
+		const ink = piece.side === 'w' ? '#b91c1c' : '#1e293b';
+		const g = new Graphics();
+
+		// Soft contact shadow underneath
+		g.circle(0, r * 0.13, r * 1.01).fill({ color: '#1c1208', alpha: 0.28 });
+		// 3D wooden disc lower bevel
+		g.circle(0, r * 0.06, r).fill('#b88952');
+		// Warm ivory/wood top face
+		g.circle(0, 0, r)
+			.fill('#fdf6e3')
+			.stroke({ color: '#c89d66', width: Math.max(1.4, r * 0.07) });
+		// Subtle top specular highlight arc
+		g.circle(0, -r * 0.04, r * 0.88).stroke({
+			color: '#ffffff',
+			width: Math.max(1, r * 0.04),
+			alpha: 0.55
+		});
+		// Recessed inner colored ring
+		g.circle(0, 0, r * 0.78).stroke({
+			color: ink,
+			width: Math.max(1.4, r * 0.075),
+			alpha: 0.88
+		});
+		c.addChild(g);
+
+		const glyph = XIANGQI_GLYPH[piece.side][piece.role] ?? '?';
+		const label = new Text({
+			text: glyph,
+			style: {
+				fontFamily: '"KaiTi", "STKaiti", "Noto Serif SC", "Songti SC", Georgia, serif',
+				fontSize: r * 1.15,
+				fontWeight: '700',
+				fill: ink
+			}
+		});
+		label.anchor.set(0.5, 0.52);
+		c.addChild(label);
+		return c;
+	}
+
+	// ---------- animation & effects ----------
 
 	private burst(square: string, big: boolean): void {
-		const p = this.center(square);
-		if (!p) return;
-		const n = big ? 30 : 14;
+		const c = this.center(square);
+		if (!c) return;
+		const n = big ? 18 : 10;
 		for (let i = 0; i < n; i++) {
-			const a = (Math.PI * 2 * i) / n + Math.random() * 0.4;
-			const speed = this.cell * (1.5 + Math.random() * 2.5);
+			const ang = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+			const spd = (big ? 140 : 95) * (0.5 + Math.random() * 0.8);
 			this.particles.push({
-				x: p.x,
-				y: p.y,
-				vx: Math.cos(a) * speed,
-				vy: Math.sin(a) * speed,
+				x: c.x,
+				y: c.y,
+				vx: Math.cos(ang) * spd,
+				vy: Math.sin(ang) * spd - 20,
 				life: 0,
-				max: 450 + Math.random() * 250,
+				max: 420 + Math.random() * 200,
 				color: CONFETTI[i % CONFETTI.length],
-				size: this.cell * (0.05 + Math.random() * 0.06),
-				gravity: this.cell * 2,
+				size: Math.max(3, this.cell * 0.09),
+				gravity: 240,
 				spin: 0
 			});
 		}
 	}
 
 	private confetti(): void {
-		for (let i = 0; i < 90; i++) {
+		for (let i = 0; i < 48; i++) {
 			this.particles.push({
 				x: Math.random() * this.width,
-				y: -Math.random() * this.height * 0.3,
-				vx: (Math.random() - 0.5) * this.cell * 2,
-				vy: this.cell * (1 + Math.random() * 2),
+				y: -10 - Math.random() * 40,
+				vx: (Math.random() - 0.5) * 90,
+				vy: 70 + Math.random() * 140,
 				life: 0,
-				max: 2200 + Math.random() * 800,
+				max: 1500 + Math.random() * 700,
 				color: CONFETTI[i % CONFETTI.length],
-				size: this.cell * (0.08 + Math.random() * 0.08),
-				gravity: this.cell * 0.6,
-				spin: Math.random() * 6
+				size: Math.max(4, this.cell * 0.12),
+				gravity: 160,
+				spin: (Math.random() - 0.5) * 6
 			});
 		}
 	}
 
-	private tick(dt: number): void {
-		this.time += dt;
-		if (this.anim) this.placePieces();
-		const g = this.fxG;
-		g.clear();
-		const s = this.state;
-		if (s?.checkedKing) {
-			const p = this.center(s.checkedKing);
-			if (p) {
-				const pulse = 0.5 + 0.5 * Math.sin(this.time / 180);
-				g.circle(p.x, p.y, this.cell * (0.42 + pulse * 0.08)).stroke({
-					width: this.cell * 0.08,
-					color: this.theme.danger,
-					alpha: 0.55 + pulse * 0.45
-				});
+	private tick(dtMs: number): void {
+		this.time += dtMs;
+		if (this.anim) {
+			const node = this.sprites.get(this.anim.square);
+			const dst = this.center(this.anim.square);
+			const t = Math.min(1, (this.time - this.anim.start) / MOVE_MS);
+			if (node && dst) {
+				const k = easeOut(t);
+				node.position.set(
+					this.anim.fromX + (dst.x - this.anim.fromX) * k,
+					this.anim.fromY + (dst.y - this.anim.fromY) * k
+				);
 			}
+			if (t >= 1) this.anim = null;
 		}
-		if (this.particles.length) {
-			const sec = dt / 1000;
-			this.particles = this.particles.filter((q) => (q.life += dt) < q.max);
+		if (this.particles.length > 0) {
+			const g = this.fxG;
+			g.clear();
+			const dt = dtMs / 1000;
+			this.particles = this.particles.filter((q) => q.life + dtMs < q.max);
 			for (const q of this.particles) {
-				q.vy += q.gravity * sec;
-				q.x += q.vx * sec;
-				q.y += q.vy * sec;
+				q.life += dtMs;
+				q.vy += q.gravity * dt;
+				q.x += q.vx * dt;
+				q.y += q.vy * dt;
 				const alpha = 1 - q.life / q.max;
 				g.rect(q.x, q.y, q.size, q.size * 1.4).fill({ color: q.color, alpha });
 			}
+		} else if (this.fxG.bounds.width > 0) {
+			this.fxG.clear();
 		}
 	}
 
@@ -703,10 +826,9 @@ export class BoardRenderer {
 			this.cb.onTap(pr.square);
 			{
 				const ghost = new Container();
-				// Re-create art for the ghost so the original can stay dimmed in place.
 				const art = this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
 				ghost.addChild(art);
-				ghost.scale.set(1.15);
+				ghost.scale.set(1.14);
 				ghost.eventMode = 'none';
 				this.fxLayer.addChild(ghost);
 				this.dragGhost = ghost;

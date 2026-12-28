@@ -1,0 +1,392 @@
+<script lang="ts">
+	import { LEVELS } from '#lib/engine/levels.js';
+	import type { Side } from '#lib/game/types.js';
+	import type { GameType } from '#lib/types.js';
+	import BotAvatar from './BotAvatar.svelte';
+	import Icon from './Icon.svelte';
+
+	type Mode = 'bot' | 'hotseat';
+	type SideChoice = Side | 'random';
+
+	let {
+		open,
+		gameType,
+		currentMode,
+		currentLevel,
+		currentSide,
+		beatenLevels = [] as number[],
+		onclose,
+		onstart
+	}: {
+		open: boolean;
+		gameType: GameType;
+		currentMode: Mode;
+		currentLevel: number;
+		currentSide: Side;
+		beatenLevels?: number[];
+		onclose: () => void;
+		onstart: (cfg: { mode: Mode; level: number; side: Side }) => void;
+	} = $props();
+
+	let tab = $state<Mode>('bot');
+	let pickedLevel = $state(2);
+	let pickedSide = $state<SideChoice>('w');
+
+	$effect(() => {
+		if (open) {
+			tab = currentMode;
+			pickedLevel = currentLevel;
+			pickedSide = currentSide;
+		}
+	});
+
+	const firstSideName = $derived(gameType === 'xiangqi' ? 'Red' : 'White');
+
+	function start() {
+		const side: Side = pickedSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : pickedSide;
+		onstart({ mode: tab, level: pickedLevel, side });
+	}
+</script>
+
+{#if open}
+	<div
+		class="modal-backdrop"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) onclose();
+		}}
+	>
+		<div
+			class="modal-panel opp-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Choose Opponent"
+			data-testid="opponent-modal"
+		>
+			<div class="opp-head">
+				<div>
+					<h2>Choose Opponent</h2>
+					<p class="muted opp-sub">
+						{gameType === 'xiangqi' ? 'Xiangqi · Beat Dad Ladder' : 'Chess · Beat Dad Ladder'}
+					</p>
+				</div>
+				<button type="button" class="icon-close" aria-label="Close" onclick={onclose}>
+					<Icon name="close" size={18} />
+				</button>
+			</div>
+
+			<div class="segmented opp-tabs" role="tablist" aria-label="Game mode">
+				<button
+					type="button"
+					role="tab"
+					aria-pressed={tab === 'bot'}
+					data-testid="modal-tab-bot"
+					onclick={() => (tab = 'bot')}
+				>
+					<Icon name="bot" size={16} />
+					<span>Play vs Bot</span>
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-pressed={tab === 'hotseat'}
+					data-testid="modal-tab-hotseat"
+					onclick={() => (tab = 'hotseat')}
+				>
+					<Icon name="two-players" size={16} />
+					<span>2 Players (Pass &amp; Play)</span>
+				</button>
+			</div>
+
+			{#if tab === 'bot'}
+				<div class="bot-grid">
+					{#each LEVELS as l (l.level)}
+						{@const beaten = beatenLevels.includes(l.level)}
+						<button
+							type="button"
+							class="bot-card"
+							aria-pressed={pickedLevel === l.level}
+							data-testid={'modal-level-' + l.level}
+							onclick={() => (pickedLevel = l.level)}
+						>
+							<div class="bot-card-top">
+								<BotAvatar variant={l.icon} size={44} />
+								<div class="bot-title">
+									<div class="bot-name-row">
+										<strong>{l.name}</strong>
+										<span class="elo-pill">~{l.elo}</span>
+									</div>
+									<div class="stars" aria-label={'Difficulty ' + l.level + ' of 6'}>
+										{#each [0, 1, 2, 3, 4, 5] as i (i)}
+											<span class={['star-ico', { on: i < l.level }]}>
+												<Icon name={i < l.level ? 'star-filled' : 'star'} size={12} />
+											</span>
+										{/each}
+									</div>
+								</div>
+								{#if beaten}
+									<span class="beaten-badge" title="Beaten">
+										<Icon name="check" size={12} strokeWidth={2.8} />
+										<span>Beaten</span>
+									</span>
+								{/if}
+							</div>
+							<p class="bot-tag">{l.tagline}</p>
+						</button>
+					{/each}
+				</div>
+
+				<div class="side-row">
+					<span class="side-label">Play as</span>
+					<div class="segmented side-seg" role="group" aria-label="Choose your side">
+						<button
+							type="button"
+							aria-pressed={pickedSide === 'w'}
+							data-testid="modal-side-w"
+							onclick={() => (pickedSide = 'w')}
+						>
+							<span class={['swatch-dot', { red: gameType === 'xiangqi' }]}></span>
+							<span>{firstSideName}</span>
+						</button>
+						<button
+							type="button"
+							aria-pressed={pickedSide === 'b'}
+							data-testid="modal-side-b"
+							onclick={() => (pickedSide = 'b')}
+						>
+							<span class="swatch-dot black"></span>
+							<span>Black</span>
+						</button>
+						<button
+							type="button"
+							aria-pressed={pickedSide === 'random'}
+							data-testid="modal-side-random"
+							onclick={() => (pickedSide = 'random')}
+						>
+							<Icon name="shuffle" size={14} />
+							<span>Random</span>
+						</button>
+					</div>
+				</div>
+			{:else}
+				<div class="hotseat-card">
+					<BotAvatar variant="hotseat" size={56} />
+					<div>
+						<h3>Pass &amp; Play on one screen</h3>
+						<p class="muted">
+							Take turns playing with Dad, a sibling, or a friend on the same device. Undo, hints,
+							and threat highlights are available whenever you want!
+						</p>
+					</div>
+				</div>
+			{/if}
+
+			<div class="opp-foot">
+				<button type="button" class="btn" onclick={onclose}>Cancel</button>
+				<button
+					type="button"
+					class="btn btn-primary opp-start"
+					data-testid="modal-start-game"
+					onclick={start}
+				>
+					<Icon name="play" size={15} />
+					<span>Start Game</span>
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.opp-modal {
+		max-width: 680px;
+		padding: 20px 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	.opp-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.opp-head h2 {
+		margin: 0;
+		font-size: 20px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+	}
+	.opp-sub {
+		margin: 2px 0 0;
+		font-size: 13px;
+	}
+	.icon-close {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--muted);
+		display: grid;
+		place-items: center;
+	}
+	.icon-close:hover {
+		background: var(--surface-hover);
+		color: var(--text);
+	}
+	.bot-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	@media (max-width: 560px) {
+		.bot-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+	.bot-card {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		border-radius: 14px;
+		border: 1.5px solid var(--border);
+		background: var(--surface-2);
+		text-align: left;
+		transition:
+			border-color 120ms ease,
+			background 120ms ease,
+			box-shadow 120ms ease;
+	}
+	.bot-card:hover {
+		border-color: var(--border-strong);
+		background: var(--surface-hover);
+	}
+	.bot-card[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--surface);
+		box-shadow: 0 0 0 3px var(--accent-soft);
+	}
+	.bot-card-top {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		position: relative;
+	}
+	.bot-title {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.bot-name-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.bot-name-row strong {
+		font-size: 14.5px;
+		font-weight: 800;
+	}
+	.elo-pill {
+		font-size: 11px;
+		font-weight: 700;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		color: var(--muted);
+	}
+	.stars {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.star-ico {
+		color: var(--border-strong);
+		display: inline-flex;
+	}
+	.star-ico.on {
+		color: #f59e0b;
+	}
+	.beaten-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: rgba(22, 163, 74, 0.14);
+		color: var(--ok);
+		font-size: 11px;
+		font-weight: 800;
+		flex-shrink: 0;
+	}
+	.bot-tag {
+		margin: 0;
+		font-size: 12.5px;
+		color: var(--muted);
+		line-height: 1.35;
+	}
+	.side-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.side-label {
+		font-weight: 700;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.side-seg {
+		flex: 1;
+		min-width: 220px;
+	}
+	.swatch-dot {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: #ffffff;
+		border: 1.5px solid rgba(15, 23, 42, 0.35);
+		display: inline-block;
+	}
+	.swatch-dot.red {
+		background: #dc2626;
+		border-color: #991b1b;
+	}
+	.swatch-dot.black {
+		background: #1e293b;
+		border-color: #0f172a;
+	}
+	.hotseat-card {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 18px;
+		border-radius: 14px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+	}
+	.hotseat-card h3 {
+		margin: 0 0 4px;
+		font-size: 16px;
+		font-weight: 800;
+	}
+	.hotseat-card p {
+		margin: 0;
+		font-size: 13.5px;
+	}
+	.opp-foot {
+		display: flex;
+		justify-content: flex-end;
+		gap: 10px;
+		padding-top: 4px;
+		border-top: 1px solid var(--border);
+	}
+	.opp-start {
+		min-width: 140px;
+	}
+</style>

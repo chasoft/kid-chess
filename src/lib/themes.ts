@@ -1,12 +1,12 @@
 import { THEME_IDS, isThemeId, type ThemeId } from '#lib/types.js';
 
 export const THEME_KEY = 'kid-chess-theme';
-export const DEFAULT_THEME: ThemeId = 'sunny-meadow';
+export const DEFAULT_THEME: ThemeId = 'classic-wood';
 
 export interface ThemeInfo {
 	id: ThemeId;
 	name: string;
-	emoji: string;
+	tagline: string;
 	/** [background, light square, dark square, accent] for the gallery preview */
 	swatches: [string, string, string, string];
 }
@@ -15,32 +15,32 @@ export const THEMES: ThemeInfo[] = [
 	{
 		id: 'classic-wood',
 		name: 'Classic Wood',
-		emoji: '🪵',
-		swatches: ['#f6efe4', '#f4e4cc', '#c5986e', '#8a4b1f']
+		tagline: 'Warm maple & walnut',
+		swatches: ['#f5f2ec', '#f0d9b5', '#b58863', '#8b5a2b']
 	},
 	{
 		id: 'sunny-meadow',
 		name: 'Sunny Meadow',
-		emoji: '🌻',
-		swatches: ['#f4fbdc', '#f3f7df', '#8db874', '#3d8b2f']
+		tagline: 'Tournament sage & cream',
+		swatches: ['#f3f5f0', '#eeeed2', '#769656', '#4d7c3f']
 	},
 	{
 		id: 'ocean-splash',
 		name: 'Ocean Splash',
-		emoji: '🌊',
-		swatches: ['#e6f7ff', '#e8f6fc', '#76b3cf', '#0077b6']
+		tagline: 'Crisp ice & slate blue',
+		swatches: ['#f0f5f9', '#dee3e6', '#8ca2ad', '#0284c7']
 	},
 	{
 		id: 'space-explorer',
 		name: 'Space Explorer',
-		emoji: '🪐',
-		swatches: ['#0e1230', '#dce3ff', '#7d8ec9', '#ffd166']
+		tagline: 'Starlight & midnight indigo',
+		swatches: ['#111528', '#e2e8f0', '#64748b', '#f59e0b']
 	},
 	{
 		id: 'dark-neon',
 		name: 'Dark Neon',
-		emoji: '🌈',
-		swatches: ['#09090f', '#9ea8c4', '#525c7a', '#39ff14']
+		tagline: 'Charcoal & electric emerald',
+		swatches: ['#14171f', '#cbd5e1', '#475569', '#10b981']
 	}
 ];
 

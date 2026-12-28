@@ -88,7 +88,17 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "pixi canvas mounts with size" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); return !!c && c.clientWidth > 200 && c.clientHeight > 200; })()"
 	expect "no outer page scrollbar (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 	expect "board is large on desktop" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.75 * s.height && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
+	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Clever Fox')"
 
+	ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	ab click "[data-testid=modal-level-3]" >/dev/null 2>&1
+	ab click "[data-testid=modal-start-game]" >/dev/null 2>&1
+	sleep 0.4
+	expect "choose opponent modal selects Wise Owl" "document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Wise Owl')"
+
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.4
 	play_move e2 e4
 	play_move e7 e5
 		expect "chess moves update history" "/^1\\. e4 .*e5/.test(document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim())"
@@ -98,7 +108,7 @@ if [ "$FAILED" -eq 0 ]; then
 		expect "undo removes last chess move" "(() => { const t=document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim(); return /^1\\. e4/.test(t) && !t.includes('e5'); })()"
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.4
-		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start! 👆'"
+		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start!'"
 
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
@@ -110,7 +120,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').textContent.includes(\"Black's turn\")"
 	ab click "[data-testid=undo]" >/dev/null 2>&1
 	sleep 0.4
-		expect "undo removes xiangqi move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start! 👆'"
+		expect "undo removes xiangqi move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start!'"
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.3
 
@@ -149,7 +159,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	sleep 0.4
 
-	ab click "a[href='/profiles']" >/dev/null 2>&1
+	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=new-profile]" >/dev/null 2>&1
 	ab click "[data-testid=new-profile]" >/dev/null 2>&1
 	ab fill "[data-testid=profile-name]" "Alex" >/dev/null 2>&1
@@ -157,7 +167,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=profile-Alex]" >/dev/null 2>&1
 	expect "profile created and active" "document.querySelector('[data-testid=active-profile]').textContent.includes('Alex')"
 
-	ab click "a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings']" >/dev/null 2>&1
 	ab wait "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	ab click "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	expect "theme switches" "document.documentElement.dataset.theme === 'ocean-splash'"
@@ -165,7 +175,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	expect "theme persists after reload" "document.documentElement.dataset.theme === 'ocean-splash'"
 
-	ab click "a[href='/profiles']" >/dev/null 2>&1
+	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
 	ab click "[data-testid=set-pin]" >/dev/null 2>&1
 	ab wait "[data-testid=pin-1]" >/dev/null 2>&1
@@ -183,7 +193,7 @@ if [ "$FAILED" -eq 0 ]; then
 	pin 1 2 3 4
 	expect "correct PIN unlocks" "!document.querySelector('.lock-screen')"
 
-	ab click "a[href='/progress']" >/dev/null 2>&1
+	ab click ".rail a[href='/progress']" >/dev/null 2>&1
 	ab wait "[data-testid=progress-stats]" >/dev/null 2>&1
 	expect "progress page renders" "!!document.querySelector('[data-testid=progress-stats]')"
 
@@ -199,11 +209,13 @@ if [ "$FAILED" -eq 0 ]; then
 
 	# Play Fool's mate (2 Players) so the game ends and is saved with analytics.
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click "a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
-	sleep 0.5
+	sleep 0.4
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.4
 	play_move f2 f3
 	play_move e7 e5
 	play_move g2 g4
@@ -236,7 +248,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.4
 	ab click "[data-testid=replay-close]" >/dev/null 2>&1; sleep 0.4
 
-	ab click "a[href='/progress']" >/dev/null 2>&1
+	ab click ".rail a[href='/progress']" >/dev/null 2>&1
 	ab wait "[data-testid=saved-game]" >/dev/null 2>&1
 	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && /Win|Loss|Draw/.test(r.textContent) && r.textContent.includes('2 Players'); })()"
 	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1Games')"

@@ -243,6 +243,42 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click ".rail a[href='/settings']" >/dev/null 2>&1
 	ab wait "[data-testid=piece-style-cburnett]" >/dev/null 2>&1
 
+	expect "settings renders 4 xiangqi piece style cards with previews" "document.querySelectorAll('[data-testid=xiangqi-piece-style-section] [data-testid^=xiangqi-piece-style-]').length === 4 && document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img').length === 16 && [...document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img')].every(i => i.complete && i.naturalWidth > 0)"
+	expect "settings renders 2 xiangqi board style cards with previews" "document.querySelectorAll('[data-testid=xiangqi-board-style-section] [data-testid^=xiangqi-board-style-] .board-preview svg').length === 2"
+	expect "default xiangqi styles are Classic Wood and Classic Frame" "document.documentElement.dataset.xiangqiPieceStyle === 'classic-wood' && document.documentElement.dataset.xiangqiBoardStyle === 'double-frame' && document.querySelector('[data-testid=xiangqi-piece-style-classic-wood]').getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=xiangqi-board-style-double-frame]').getAttribute('aria-pressed') === 'true'"
+	ab eval "document.querySelector('[data-testid=xiangqi-piece-style-lacquer]').scrollIntoView({block:'center'})" >/dev/null 2>&1
+	sleep 0.2
+	ab click "[data-testid=xiangqi-piece-style-lacquer]" >/dev/null 2>&1
+	ab eval "document.querySelector('[data-testid=xiangqi-board-style-minimal]').scrollIntoView({block:'center'})" >/dev/null 2>&1
+	sleep 0.2
+	ab click "[data-testid=xiangqi-board-style-minimal]" >/dev/null 2>&1
+	sleep 0.4
+	expect "selecting xiangqi styles updates dataset and localStorage" "document.documentElement.dataset.xiangqiPieceStyle === 'lacquer' && localStorage.getItem('kid-chess-xiangqi-piece-style') === 'lacquer' && document.documentElement.dataset.xiangqiBoardStyle === 'minimal' && localStorage.getItem('kid-chess-xiangqi-board-style') === 'minimal'"
+	ab reload >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-board-style-minimal]" >/dev/null 2>&1
+	sleep 0.4
+	expect "xiangqi styles persist across reload" "document.documentElement.dataset.xiangqiPieceStyle === 'lacquer' && localStorage.getItem('kid-chess-xiangqi-piece-style') === 'lacquer' && document.querySelector('[data-testid=xiangqi-piece-style-lacquer]').getAttribute('aria-pressed') === 'true' && document.documentElement.dataset.xiangqiBoardStyle === 'minimal' && localStorage.getItem('kid-chess-xiangqi-board-style') === 'minimal' && document.querySelector('[data-testid=xiangqi-board-style-minimal]').getAttribute('aria-pressed') === 'true'"
+	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	sleep 1
+	expect "xiangqi board renders with the selected styles" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.xiangqiPieceStyle === 'lacquer' && d.xiangqiBoardStyle === 'minimal'; })()"
+	expect "no outer scrollbars on xiangqi with minimal board" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	ab click "[data-testid=flip]" >/dev/null 2>&1
+	sleep 0.6
+	expect "flipped xiangqi board keeps the selected styles" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.flipped === 'true' && d.xiangqiPieceStyle === 'lacquer' && d.xiangqiBoardStyle === 'minimal'; })()"
+	ab click "[data-testid=flip]" >/dev/null 2>&1
+	sleep 0.4
+	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-piece-style-classic-wood]" >/dev/null 2>&1
+	ab eval "document.querySelector('[data-testid=xiangqi-piece-style-classic-wood]').scrollIntoView({block:'center'})" >/dev/null 2>&1
+	sleep 0.2
+	ab click "[data-testid=xiangqi-piece-style-classic-wood]" >/dev/null 2>&1
+	ab eval "document.querySelector('[data-testid=xiangqi-board-style-double-frame]').scrollIntoView({block:'center'})" >/dev/null 2>&1
+	sleep 0.2
+	ab click "[data-testid=xiangqi-board-style-double-frame]" >/dev/null 2>&1
+	sleep 0.3
+
 	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
 	ab click "[data-testid=set-pin]" >/dev/null 2>&1

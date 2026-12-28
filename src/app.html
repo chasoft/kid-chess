@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="classic-wood" data-piece-style="cburnett">
+<html
+	lang="en"
+	data-theme="classic-wood"
+	data-piece-style="cburnett"
+	data-xiangqi-piece-style="classic-wood"
+	data-xiangqi-board-style="double-frame"
+>
 	<head>
 		<meta charset="utf-8" />
 		<meta
@@ -31,6 +37,12 @@
 				var styles = ['cburnett', 'merida', 'chessnut', 'totoy', 'fantasy'];
 				if (styles.indexOf(ps) !== -1)
 					document.documentElement.setAttribute('data-piece-style', ps);
+				var xp = localStorage.getItem('kid-chess-xiangqi-piece-style');
+				if (['classic-wood', 'lacquer', 'porcelain', 'kid-friendly'].indexOf(xp) !== -1)
+					document.documentElement.setAttribute('data-xiangqi-piece-style', xp);
+				var xb = localStorage.getItem('kid-chess-xiangqi-board-style');
+				if (['double-frame', 'minimal'].indexOf(xb) !== -1)
+					document.documentElement.setAttribute('data-xiangqi-board-style', xb);
 			} catch (e) {}
 		</script>
 		%sveltekit.head%

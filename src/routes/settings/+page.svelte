@@ -1,11 +1,31 @@
 <script lang="ts">
 	import { app } from '#lib/app.svelte.js';
 	import { PIECE_STYLES, pieceSvg } from '#lib/board/pieces.js';
+	import {
+		XIANGQI_BOARD_STYLES,
+		XIANGQI_PIECE_STYLES,
+		xiangqiMarkSegments,
+		xiangqiPieceDataUrl
+	} from '#lib/board/xiangqi-styles.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import { pwa } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
 
 	const sound = $derived(app.active?.soundEnabled ?? true);
+
+	// Mini board preview: 9x10 grid in a 100x112 box, cell 10.
+	const MC = 10;
+	const MX = (c: number) => 10 + c * MC;
+	const MY = (r: number) => 11 + r * MC;
+	const marks = xiangqiMarkSegments(MC, MX, MY);
+	const hlines = Array.from({ length: 10 }, (_, r) => r);
+	const vlines = Array.from({ length: 9 }, (_, f) => f);
+	const previewPieces = [
+		['w', 'k'],
+		['w', 'c'],
+		['b', 'n'],
+		['b', 'r']
+	] as const;
 </script>
 
 <svelte:head><title>Settings · Kid Chess</title></svelte:head>
@@ -84,6 +104,102 @@
 							<div class="theme-meta">
 								<span>{style.name}</span>
 								{#if app.pieceStyle === style.id}
+									<Icon name="check" size={15} strokeWidth={2.8} />
+								{/if}
+							</div>
+							<span class="theme-tag">{style.tagline}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+
+			<section class="card span-2" data-testid="xiangqi-piece-style-section">
+				<h2>
+					<Icon name="chess" size={17} />
+					<span>Xiangqi Piece Style</span>
+				</h2>
+				<div class="piece-style-grid">
+					{#each XIANGQI_PIECE_STYLES as style (style.id)}
+						<button
+							type="button"
+							class="theme-card piece-style-card"
+							aria-pressed={app.xiangqiPieceStyle === style.id}
+							data-testid="xiangqi-piece-style-{style.id}"
+							onclick={() => app.setXiangqiPieceStyle(style.id)}
+						>
+							<span class="piece-preview xq-preview" aria-hidden="true">
+								{#each previewPieces as [side, role] (side + role)}
+									<span class="piece-cell">
+										<img src={xiangqiPieceDataUrl(style.id, side, role)} alt="" />
+									</span>
+								{/each}
+							</span>
+							<div class="theme-meta">
+								<span>{style.name}</span>
+								{#if app.xiangqiPieceStyle === style.id}
+									<Icon name="check" size={15} strokeWidth={2.8} />
+								{/if}
+							</div>
+							<span class="theme-tag">{style.tagline}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+
+			<section class="card span-2" data-testid="xiangqi-board-style-section">
+				<h2>
+					<Icon name="chess" size={17} />
+					<span>Xiangqi Board Style</span>
+				</h2>
+				<div class="piece-style-grid board-style-grid">
+					{#each XIANGQI_BOARD_STYLES as style (style.id)}
+						<button
+							type="button"
+							class="theme-card piece-style-card"
+							aria-pressed={app.xiangqiBoardStyle === style.id}
+							data-testid="xiangqi-board-style-{style.id}"
+							onclick={() => app.setXiangqiBoardStyle(style.id)}
+						>
+							<span class="board-preview" aria-hidden="true">
+								<svg viewBox="0 0 100 112">
+									{#if style.id === 'double-frame'}
+										<rect
+											x={MX(0) - 2.6}
+											y={MY(0) - 2.6}
+											width={8 * MC + 5.2}
+											height={9 * MC + 5.2}
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.7"
+										/>
+									{/if}
+									<g stroke="currentColor" stroke-width="0.8" stroke-linecap="square">
+										{#each hlines as r (r)}
+											<line x1={MX(0)} y1={MY(r)} x2={MX(8)} y2={MY(r)} />
+										{/each}
+										{#each vlines as f (f)}
+											{#if f === 0 || f === 8}
+												<line x1={MX(f)} y1={MY(0)} x2={MX(f)} y2={MY(9)} />
+											{:else}
+												<line x1={MX(f)} y1={MY(0)} x2={MX(f)} y2={MY(4)} />
+												<line x1={MX(f)} y1={MY(5)} x2={MX(f)} y2={MY(9)} />
+											{/if}
+										{/each}
+										<line x1={MX(3)} y1={MY(0)} x2={MX(5)} y2={MY(2)} />
+										<line x1={MX(5)} y1={MY(0)} x2={MX(3)} y2={MY(2)} />
+										<line x1={MX(3)} y1={MY(7)} x2={MX(5)} y2={MY(9)} />
+										<line x1={MX(5)} y1={MY(7)} x2={MX(3)} y2={MY(9)} />
+									</g>
+									<g stroke="currentColor" stroke-width="0.8">
+										{#each marks as m, i (i)}
+											<line x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} />
+										{/each}
+									</g>
+								</svg>
+							</span>
+							<div class="theme-meta">
+								<span>{style.name}</span>
+								{#if app.xiangqiBoardStyle === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
@@ -194,5 +310,25 @@
 		display: block;
 		width: 88%;
 		height: 88%;
+	}
+	.xq-preview .piece-cell {
+		background: var(--xq-board, #f2dcb2);
+	}
+	.board-style-grid {
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	}
+	.board-preview {
+		display: flex;
+		justify-content: center;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--xq-board, #f2dcb2);
+		color: var(--xq-line, #3e2513);
+		padding: 4px 0;
+	}
+	.board-preview svg {
+		display: block;
+		height: 132px;
+		width: auto;
 	}
 </style>

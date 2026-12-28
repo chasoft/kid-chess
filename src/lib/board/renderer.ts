@@ -16,6 +16,16 @@ import {
 	readPieceStyle,
 	type PieceStyleId
 } from './pieces.js';
+import {
+	readXiangqiBoardStyle,
+	readXiangqiPieceStyle,
+	xiangqiMarkSegments,
+	xiangqiPieceSvg,
+	XIANGQI_PIECE_STYLE_IDS,
+	XIANGQI_ROLES,
+	type XiangqiBoardStyleId,
+	type XiangqiPieceStyleId
+} from './xiangqi-styles.js';
 
 export interface BoardState {
 	gameType: GameType;
@@ -90,23 +100,6 @@ const KAI_FONT =
 	'"KaiTi", "STKaiti", "Kaiti SC", "DFKai-SB", "Noto Serif TC", "Noto Serif SC", "Songti SC", Georgia, serif';
 const RED_FILES = ['九', '八', '七', '六', '五', '四', '三', '二', '一'];
 const BLACK_FILES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-const STAR_POINTS: readonly [number, number][] = [
-	[1, 2],
-	[7, 2],
-	[1, 7],
-	[7, 7],
-	[0, 3],
-	[2, 3],
-	[4, 3],
-	[6, 3],
-	[8, 3],
-	[0, 6],
-	[2, 6],
-	[4, 6],
-	[6, 6],
-	[8, 6]
-];
-
 export const XIANGQI_GLYPH: Record<Side, Record<string, string>> = {
 	w: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
 	b: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒' }
@@ -147,21 +140,33 @@ function preloadPieceImages(): Promise<void> {
 		for (const key of PIECE_KEYS) {
 			const svg = PIECE_SET_SVG[style][key];
 			if (!svg) continue;
-			jobs.push(
-				new Promise<void>((resolve) => {
-					const img = new Image();
-					img.onload = () => {
-						pieceImages.set(`${style}:${key}`, img);
-						resolve();
-					};
-					img.onerror = () => resolve();
-					img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-				})
-			);
+			jobs.push(loadPieceImage(`${style}:${key}`, svg));
+		}
+	}
+	for (const style of XIANGQI_PIECE_STYLE_IDS) {
+		for (const side of ['w', 'b'] as const) {
+			for (const role of XIANGQI_ROLES) {
+				const key = `xq:${style}:${side}:${role}:${XQ_INK.red}|${XQ_INK.black}|${XQ_INK.rim}`;
+				jobs.push(loadPieceImage(key, xiangqiPieceSvg(style, side, role, XQ_INK)));
+			}
 		}
 	}
 	pieceImagesPromise = Promise.all(jobs).then(() => {});
 	return pieceImagesPromise;
+}
+
+const XQ_INK = { red: '#b51d1d', black: '#18232c', rim: '#7d5027' };
+
+function loadPieceImage(key: string, svg: string): Promise<void> {
+	return new Promise<void>((resolve) => {
+		const img = new Image();
+		img.onload = () => {
+			pieceImages.set(key, img);
+			resolve();
+		};
+		img.onerror = () => resolve();
+		img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+	});
 }
 
 function isLightColor(color: string): boolean {
@@ -181,6 +186,8 @@ export class BoardRenderer {
 	private state: BoardState | null = null;
 	private theme = readTheme();
 	private pieceStyle: PieceStyleId = readPieceStyle();
+	private xqPieceStyle: XiangqiPieceStyleId = readXiangqiPieceStyle();
+	private xqBoardStyle: XiangqiBoardStyleId = readXiangqiBoardStyle();
 
 	private boardLayer = new Container();
 	private markLayer = new Container();
@@ -219,6 +226,8 @@ export class BoardRenderer {
 		this.themeObs = new MutationObserver(() => {
 			this.theme = readTheme();
 			this.pieceStyle = readPieceStyle();
+			this.xqPieceStyle = readXiangqiPieceStyle();
+			this.xqBoardStyle = readXiangqiBoardStyle();
 			this.redrawAll();
 		});
 	}
@@ -262,7 +271,12 @@ export class BoardRenderer {
 		this.resizeObs.observe(this.host);
 		this.themeObs.observe(document.documentElement, {
 			attributes: true,
-			attributeFilter: ['data-theme', 'data-piece-style']
+			attributeFilter: [
+				'data-theme',
+				'data-piece-style',
+				'data-xiangqi-piece-style',
+				'data-xiangqi-board-style'
+			]
 		});
 		this.app.ticker.add((t) => this.tick(t.deltaMS));
 		this.layout();
@@ -411,6 +425,8 @@ export class BoardRenderer {
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
 		c.dataset.pieceStyle = this.pieceStyle;
+		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
+		c.dataset.xiangqiBoardStyle = this.xqBoardStyle;
 		this.drawBoard();
 		this.drawMarks();
 		this.rebuildPieces();
@@ -428,7 +444,8 @@ export class BoardRenderer {
 			this.theme.xqBoard,
 			this.theme.xqBoard2,
 			this.theme.xqLine,
-			this.theme.pageBg
+			this.theme.pageBg,
+			this.xqBoardStyle
 		].join('|');
 
 		if (this.xqBoardTex && this.xqBoardTexKey === key) return this.xqBoardTex;
@@ -513,12 +530,15 @@ export class BoardRenderer {
 		ctx.fillRect(X(0), Y(4), 8 * cell, cell);
 		ctx.globalAlpha = 1;
 
-		// 6. Crisp double outer border around 9x10 grid
+		// 6. Classic Frame: crisp thick outer border around the 9x10 grid (double rectangle).
+		// Clean Minimal: no outer border, the grid edge is the single thin rectangle.
 		const gap = Math.max(3.8, cell * 0.09);
-		ctx.strokeStyle = xqLine;
-		ctx.globalAlpha = 0.9;
-		ctx.lineWidth = lw * 1.9;
-		ctx.strokeRect(X(0) - gap, Y(0) - gap, 8 * cell + gap * 2, 9 * cell + gap * 2);
+		if (this.xqBoardStyle === 'double-frame') {
+			ctx.strokeStyle = xqLine;
+			ctx.globalAlpha = 0.9;
+			ctx.lineWidth = lw * 1.9;
+			ctx.strokeRect(X(0) - gap, Y(0) - gap, 8 * cell + gap * 2, 9 * cell + gap * 2);
+		}
 
 		// 7. Main 9x10 grid lines
 		ctx.beginPath();
@@ -553,31 +573,14 @@ export class BoardRenderer {
 		ctx.lineCap = 'square';
 		ctx.stroke();
 
-		// 9. All 14 standard star-point L-shaped crosshairs (clipped on left/right edges)
-		const d = Math.max(3, cell * 0.085);
-		const arm = Math.max(5.5, cell * 0.145);
+		// 9. All 14 standard starting-position markers (L-shaped corner ticks), both board styles
 		ctx.beginPath();
-		for (const [f, r] of STAR_POINTS) {
-			const cx = X(f);
-			const cy = Y(r);
-			if (f > 0) {
-				ctx.moveTo(cx - d - arm, cy - d);
-				ctx.lineTo(cx - d, cy - d);
-				ctx.lineTo(cx - d, cy - d - arm);
-				ctx.moveTo(cx - d - arm, cy + d);
-				ctx.lineTo(cx - d, cy + d);
-				ctx.lineTo(cx - d, cy + d + arm);
-			}
-			if (f < 8) {
-				ctx.moveTo(cx + d + arm, cy - d);
-				ctx.lineTo(cx + d, cy - d);
-				ctx.lineTo(cx + d, cy - d - arm);
-				ctx.moveTo(cx + d + arm, cy + d);
-				ctx.lineTo(cx + d, cy + d);
-				ctx.lineTo(cx + d, cy + d + arm);
-			}
+		for (const m of xiangqiMarkSegments(cell, X, Y)) {
+			ctx.moveTo(m.x1, m.y1);
+			ctx.lineTo(m.x2, m.y2);
 		}
-		ctx.lineWidth = lw * 1.05;
+		ctx.lineWidth = lw;
+		ctx.lineCap = 'butt';
 		ctx.globalAlpha = 0.86;
 		ctx.stroke();
 
@@ -1002,7 +1005,8 @@ export class BoardRenderer {
 		const dpr = Math.min(window.devicePixelRatio || 1, 3);
 		const logicalSize = this.cell * 1.18;
 		const px = Math.max(64, Math.round((logicalSize * dpr) / 8) * 8);
-		const cacheKey = `xq:${side}:${role}@${px}:${this.theme.id}`;
+		const style = this.xqPieceStyle;
+		const cacheKey = `xq:${style}:${side}:${role}@${px}:${this.theme.id}:${this.theme.xqRed}|${this.theme.xqBlack}|${this.theme.xqRim}`;
 		const cached = this.textureCache.get(cacheKey);
 		if (cached) return cached;
 
@@ -1011,6 +1015,16 @@ export class BoardRenderer {
 		canvas.height = px;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return null;
+
+		if (style !== 'classic-wood') {
+			const imgKey = `xq:${style}:${side}:${role.toLowerCase()}:${XQ_INK.red}|${XQ_INK.black}|${XQ_INK.rim}`;
+			const img = pieceImages.get(imgKey);
+			if (!img) return null;
+			ctx.drawImage(img, 0, 0, px, px);
+			const svgTex = Texture.from(canvas);
+			this.textureCache.set(cacheKey, svgTex);
+			return svgTex;
+		}
 
 		const cx = px / 2;
 		const cy = px * 0.475;

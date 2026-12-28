@@ -34,6 +34,22 @@ step lint npm run lint
 step unit npm test
 step build npm run build
 
+
+if [ "$FAILED" -eq 0 ]; then
+	MAX_FILE="$(find build -type f -printf '%s %p\n' | sort -n | tail -n 1)"
+	MAX_BYTES="${MAX_FILE%% *}"
+	LIMIT=$((25 * 1024 * 1024))
+	if [ -n "$MAX_BYTES" ] && [ "$MAX_BYTES" -lt "$LIMIT" ]; then
+		RESULTS+=("PASS build files < 25 MiB (largest: $MAX_FILE)")
+	else
+		RESULTS+=("FAIL build file >= 25 MiB (largest: $MAX_FILE)")
+		FAILED=1
+	fi
+	for f in wrangler.jsonc _headers build/_headers; do
+		if [ -f "$f" ]; then RESULTS+=("PASS present $f"); else RESULTS+=("FAIL missing $f"); FAILED=1; fi
+	done
+fi
+
 UNIT_COUNT="$(grep -Eo 'Tests +[0-9]+ passed' "$LOG_DIR/unit.log" | grep -Eo '[0-9]+' | head -1)"
 
 if [ "$FAILED" -eq 0 ]; then
@@ -75,11 +91,11 @@ if [ "$FAILED" -eq 0 ]; then
 
 	play_move e2 e4
 	play_move e7 e5
-		expect "chess moves update history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. e4 e5'"
+		expect "chess moves update history" "/^1\\. e4 .*e5/.test(document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim())"
 	expect "chess turn returns to White" "document.querySelector('[data-testid=turn]').textContent.includes(\"White's turn\")"
 	ab click "[data-testid=undo]" >/dev/null 2>&1
 	sleep 0.4
-		expect "undo removes last chess move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. e4'"
+		expect "undo removes last chess move" "(() => { const t=document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim(); return /^1\\. e4/.test(t) && !t.includes('e5'); })()"
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	sleep 0.4
 		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start! 👆'"
@@ -107,6 +123,31 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1024 1366 >/dev/null 2>&1
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
 	sleep 0.5
+
+
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	sleep 0.5
+	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
+	sleep 0.5
+	play_move e2 e4
+	for _ in $(seq 1 40); do
+		H="$(ab eval "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim()" 2>&1 | tail -n 1)"
+		echo "$H" | grep -Eq '1\. e4 [A-Za-z]' && break
+		sleep 0.5
+	done
+	expect "vs bot replies to e2e4" "/^1\\. e4 \\S+/.test(document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim())"
+	expect "eval bar shows a score" "(() => { const b=document.querySelector('[data-testid=eval-bar]'); const t=document.querySelector('[data-testid=eval-score]'); return !!b && !!t && t.textContent.trim().length > 0; })()"
+	ab click "[data-testid=hint]" >/dev/null 2>&1
+	for _ in $(seq 1 30); do
+		HINT="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.hint || ''" 2>&1 | tail -n 1 | tr -d '"')"
+		[ -n "$HINT" ] && break
+		sleep 0.4
+	done
+	expect "hint draws an arrow" "(document.querySelector('[data-testid=board-canvas]').dataset.hint || '').length >= 4"
+	expect "no outer page scrollbar in vs bot (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.4
 
 	ab click "a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=new-profile]" >/dev/null 2>&1

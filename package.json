@@ -8,8 +8,8 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"dev": "vite dev",
-		"build": "vite build && node -e \"import('node:fs').then(fs => fs.copyFileSync('_headers', 'build/_headers'))\"",
+		"dev": "node scripts/fetch-engines.mjs && vite dev",
+		"build": "node scripts/fetch-engines.mjs && vite build && node -e \"import('node:fs').then(fs => fs.copyFileSync('_headers', 'build/_headers'))\"",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -17,7 +17,8 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run"
+		"test": "npm run test:unit -- --run",
+		"engines:fetch": "node scripts/fetch-engines.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -46,6 +47,8 @@
 		"@pikafish-js/rules": "^1.0.0",
 		"chessops": "^0.15.2",
 		"dexie": "^4.4.7",
-		"pixi.js": "^8.24.0"
+		"pikafish-js": "^1.0.0",
+		"pixi.js": "^8.24.0",
+		"stockfish": "^19.0.2"
 	}
 }

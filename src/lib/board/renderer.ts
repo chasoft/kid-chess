@@ -15,6 +15,8 @@ export interface BoardState {
 	flipped: boolean;
 	/** Optional arrow overlay, e.g. an engine hint (PR 3). */
 	hintArrow?: { from: string; to: string } | null;
+	/** Friendly pieces in danger, drawn with an amber warning ring. */
+	threats?: string[];
 	/** Changes whenever a new move lands, so the renderer can animate it. */
 	ply: number;
 	over: boolean;
@@ -288,6 +290,11 @@ export class BoardRenderer {
 
 	private redrawAll(): void {
 		if (!this.state || !this.app.renderer) return;
+		const c = this.app.canvas;
+		c.dataset.hint = this.state.hintArrow
+			? this.state.hintArrow.from + this.state.hintArrow.to
+			: '';
+		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		this.drawBoard();
 		this.drawMarks();
 		this.rebuildPieces();
@@ -414,6 +421,11 @@ export class BoardRenderer {
 			} else {
 				g.circle(p.x, p.y, c * 0.16).fill({ color: this.theme.accent, alpha: 0.75 });
 			}
+		}
+		for (const sq of s.threats ?? []) {
+			const p = this.center(sq);
+			if (!p) continue;
+			g.circle(p.x, p.y, c * 0.46).stroke({ width: c * 0.09, color: '#ff8a00', alpha: 0.95 });
 		}
 		if (s.hintArrow) this.arrow(g, s.hintArrow.from, s.hintArrow.to);
 	}

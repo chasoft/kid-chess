@@ -7,6 +7,16 @@
 	import { db } from '#lib/db.js';
 	import { createGame } from '#lib/game/index.js';
 	import type { GameAdapter, PlayedMove, Side } from '#lib/game/types.js';
+	import { gameAccuracy, judgeMove, type Judgement } from '#lib/engine/coach.js';
+	import { LEVELS, getLevel } from '#lib/engine/levels.js';
+	import { hangingPieces } from '#lib/engine/threats.js';
+	import {
+		evalShare,
+		formatScore,
+		toFirstPov,
+		type EngineController,
+		type Score
+	} from '#lib/engine/types.js';
 	import { playSound, unlockAudio } from '#lib/sound.js';
 	import type { GameType } from '#lib/types.js';
 
@@ -20,8 +30,44 @@
 	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
 	let savedId: string | null = null;
 
-	/** PR 3 hook: engine hint arrow drawn on the board. */
 	let hintArrow = $state<{ from: string; to: string } | null>(null);
+
+	type Mode = 'bot' | 'hotseat';
+	let mode = $state<Mode>('hotseat');
+	let kidSide = $state<Side>('w');
+	let level = $state(2);
+	let thinking = $state(false);
+	let engineNote = $state('');
+	let loadPct = $state<number | null>(null);
+	let evalScore = $state<Score | null>(null);
+	let showThreats = $state(false);
+	let hintTip = $state('');
+	let judgements = $state<(Judgement | null)[]>([]);
+	let epoch = 0;
+
+	const engines: Partial<Record<GameType, Promise<EngineController>>> = {};
+
+	function engineFor(type: GameType): Promise<EngineController> {
+		engines[type] ??= (async () => {
+			if (type === 'xiangqi') {
+				loadPct = 0;
+				const { PikafishController } = await import('#lib/engine/pikafish.js');
+				const e = new PikafishController((f) => (loadPct = Math.round(f * 100)));
+				await e.init();
+				loadPct = null;
+				return e;
+			}
+			const { StockfishEngine } = await import('#lib/engine/stockfish.js');
+			const e = new StockfishEngine();
+			await e.init();
+			return e;
+		})().catch((err) => {
+			delete engines[type];
+			loadPct = null;
+			throw err;
+		});
+		return engines[type];
+	}
 
 	const soundOn = $derived(app.active?.soundEnabled ?? true);
 
@@ -34,11 +80,7 @@
 	$effect(() => {
 		if (game.gameType !== gameType) {
 			game = createGame(gameType);
-			selected = null;
-			pendingPromotion = null;
-			savedId = null;
-			hintArrow = null;
-			version++;
+			resetRound();
 		}
 	});
 
@@ -109,6 +151,7 @@
 			checkedKing: game.checkedKing(),
 			flipped,
 			hintArrow,
+			threats: showThreats ? hangingPieces(game.gameType, game.fen(), threatSide) : [],
 			ply: game.history().length,
 			over: status.over && status.reason === 'checkmate'
 		};
@@ -126,14 +169,175 @@
 	}
 
 	function commit(uci: string) {
+		const beforeFen = game.fen();
+		const mover = game.turn();
 		const played = game.play(uci);
 		if (!played) return;
 		selected = null;
 		pendingPromotion = null;
 		hintArrow = null;
+		hintTip = '';
 		version++;
 		announce(played);
+		const kidMove = mode === 'bot' && mover === kidSide;
+		if (mode === 'hotseat' || kidMove) void reviewMove(beforeFen, played, mover);
+		else void refreshEval();
 		void saveIfOver();
+		void maybeBotMove();
+	}
+
+	const threatSide = $derived.by((): Side => {
+		void version;
+		return mode === 'bot' ? kidSide : turn;
+	});
+
+	const botTurn = $derived(mode === 'bot' && !status.over && turn !== kidSide);
+
+	function resetRound() {
+		epoch++;
+		selected = null;
+		pendingPromotion = null;
+		savedId = null;
+		hintArrow = null;
+		hintTip = '';
+		judgements = [];
+		evalScore = null;
+		thinking = false;
+		engineNote = '';
+		version++;
+		void refreshEval();
+		void maybeBotMove();
+	}
+
+	function terminalScore(mover: Side): Score | null {
+		const st = game.status();
+		if (!st.over) return null;
+		if (st.winner === 'draw' || st.winner === null) return { type: 'cp', value: 0 };
+		return { type: 'mate', value: st.winner === mover ? 1 : -1 };
+	}
+
+	async function refreshEval() {
+		const mine = epoch;
+		const fen = game.fen();
+		const side = game.turn();
+		const done = terminalScore(side);
+		if (done) {
+			evalScore = toFirstPov(done, side);
+			return;
+		}
+		if (mode !== 'bot' && game.history().length === 0) {
+			evalScore = { type: 'cp', value: 0 };
+			return;
+		}
+		try {
+			const engine = await engineFor(game.gameType);
+			const a = await engine.analyze(fen, 10);
+			if (mine !== epoch || game.fen() !== fen) return;
+			if (a.score) evalScore = toFirstPov(a.score, side);
+		} catch {
+			if (mine === epoch) engineNote = 'Engine could not start';
+		}
+	}
+
+	async function reviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
+		const mine = epoch;
+		const ply = game.history().length - 1;
+		const afterFen = game.fen();
+		try {
+			const engine = await engineFor(game.gameType);
+			const before = await engine.analyze(beforeFen, 10);
+			const terminal = terminalScore(mover);
+			let afterMover: Score | null = terminal;
+			if (!terminal) {
+				const after = await engine.analyze(afterFen, 10);
+				afterMover = after.score ? { type: after.score.type, value: -after.score.value } : null;
+				if (mine === epoch && game.fen() === afterFen && after.score) {
+					evalScore = toFirstPov(after.score, game.turn());
+				}
+			} else if (mine === epoch) {
+				evalScore = toFirstPov(terminal, mover);
+			}
+			if (mine !== epoch) return;
+			const best = before.bestMove;
+			const playedBest = !!best && best.slice(0, 4) === played.uci.slice(0, 4);
+			const j = judgeMove(before.score, afterMover, {
+				playedBest,
+				sacrifice: played.check || !!played.captured
+			});
+			const next = [...judgements];
+			next[ply] = j;
+			judgements = next;
+		} catch {
+			if (mine === epoch) engineNote = 'Engine could not start';
+		}
+	}
+
+	async function maybeBotMove() {
+		if (mode !== 'bot' || game.status().over || game.turn() === kidSide) return;
+		const mine = epoch;
+		const fen = game.fen();
+		thinking = true;
+		engineNote = '';
+		try {
+			const engine = await engineFor(game.gameType);
+			const preset = getLevel(level);
+			await engine.setDifficulty(level);
+			let uci = await engine.bestMove(fen, preset.movetimeMs);
+			if (mine !== epoch || game.fen() !== fen) return;
+			const legal = game.legalMoves();
+			if (preset.slipChance > 0 && legal.length > 1 && Math.random() < preset.slipChance) {
+				const others = legal.filter((m) => m.uci !== uci);
+				uci = others[Math.floor(Math.random() * others.length)]?.uci ?? uci;
+			}
+			if (!uci || !legal.some((m) => m.uci === uci)) {
+				uci =
+					legal.find((m) => m.uci.slice(0, 4) === uci?.slice(0, 4))?.uci ?? legal[0]?.uci ?? null;
+			}
+			if (!uci) return;
+			const played = game.play(uci);
+			if (!played) return;
+			version++;
+			announce(played);
+			void refreshEval();
+			void saveIfOver();
+		} catch {
+			if (mine === epoch) engineNote = 'Engine could not start';
+		} finally {
+			if (mine === epoch) thinking = false;
+		}
+	}
+
+	async function showHint() {
+		if (status.over || botTurn) return;
+		const mine = epoch;
+		const fen = game.fen();
+		hintTip = 'Looking for a good move…';
+		try {
+			const engine = await engineFor(game.gameType);
+			const a = await engine.analyze(fen, 12);
+			if (mine !== epoch || game.fen() !== fen || !a.bestMove) return;
+			hintArrow = { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
+			hintTip = 'Try the glowing arrow! 💡';
+		} catch {
+			hintTip = 'Engine could not start';
+		}
+	}
+
+	function setMode(next: Mode) {
+		if (mode === next) return;
+		mode = next;
+		newGame();
+	}
+
+	function setKidSide(side: Side) {
+		if (kidSide === side) return;
+		kidSide = side;
+		flipped = side === 'b';
+		newGame();
+	}
+
+	function setLevel(next: number) {
+		level = next;
 	}
 
 	function announce(played: PlayedMove) {
@@ -146,7 +350,7 @@
 	}
 
 	function onTap(square: string) {
-		if (status.over || pendingPromotion) return;
+		if (status.over || pendingPromotion || botTurn || thinking) return;
 		if (selected && selected !== square) {
 			const legal = game.legalMovesFrom(selected).some((m) => m.to === square);
 			if (legal) {
@@ -164,7 +368,7 @@
 	}
 
 	function onDrop(from: string, to: string) {
-		if (status.over || pendingPromotion) return;
+		if (status.over || pendingPromotion || botTurn || thinking) return;
 		const piece = game.pieceAt(from);
 		if (!piece || piece.side !== game.turn()) return;
 		selected = from;
@@ -182,9 +386,24 @@
 			pendingPromotion = null;
 			return;
 		}
-		if (!game.undo()) return;
+		epoch++;
+		thinking = false;
+		if (mode === 'bot') {
+			let undone = false;
+			while (game.history().length && (game.status().over || game.turn() !== kidSide || !undone)) {
+				if (!game.undo()) break;
+				undone = true;
+				if (game.turn() === kidSide && !game.status().over) break;
+			}
+			if (!undone) return;
+		} else if (!game.undo()) return;
 		selected = null;
+		hintArrow = null;
+		hintTip = '';
+		judgements = judgements.slice(0, game.history().length);
 		version++;
+		void refreshEval();
+		void maybeBotMove();
 		if (savedId && !game.status().over) {
 			await db.games.delete(savedId);
 			savedId = null;
@@ -193,11 +412,7 @@
 
 	function newGame() {
 		game = createGame(game.gameType);
-		selected = null;
-		pendingPromotion = null;
-		savedId = null;
-		hintArrow = null;
-		version++;
+		resetRound();
 	}
 
 	async function choose(next: GameType) {
@@ -209,9 +424,13 @@
 		const s = game.status();
 		const profile = app.active;
 		if (!s.over || !profile || savedId) return;
-		// Hot-seat result from the first player's view (White / Red).
+		// vs Bot: result from the kid's side. 2 Players: from the first player (White / Red).
+		const view: Side = mode === 'bot' ? kidSide : 'w';
 		const result =
-			s.winner === 'draw' || s.winner === null ? 'draw' : s.winner === 'w' ? 'win' : 'loss';
+			s.winner === 'draw' || s.winner === null ? 'draw' : s.winner === view ? 'win' : 'loss';
+		const kidAcc = judgements.filter(
+			(j, i) => j && (mode !== 'bot' || history[i]?.side === kidSide)
+		) as Judgement[];
 		const id = crypto.randomUUID();
 		const stamp = new Date().toISOString();
 		await db.games.add({
@@ -223,7 +442,7 @@
 				.history()
 				.map((m) => m.uci)
 				.join(' '),
-			accuracy: null,
+			accuracy: gameAccuracy(kidAcc.map((j) => j.accuracy)),
 			createdAt: stamp,
 			updatedAt: stamp
 		});
@@ -249,6 +468,14 @@
 		{ role: 'n', name: 'Knight', icon: '♘' }
 	];
 
+	const latestBadge = $derived.by(() => {
+		for (let i = judgements.length - 1; i >= 0; i--) {
+			const j = judgements[i];
+			if (j && (mode !== 'bot' || history[i]?.side === kidSide)) return j.badge + ' · ' + j.tip;
+		}
+		return 'Play a move to get a coach badge!';
+	});
+
 	const pairs = $derived.by(() => {
 		const rows: { n: number; w?: PlayedMove; b?: PlayedMove }[] = [];
 		history.forEach((m, i) => {
@@ -261,6 +488,13 @@
 		return rows;
 	});
 
+	function badgeFor(m: PlayedMove | undefined) {
+		if (!m) return '';
+		const i = history.indexOf(m);
+		const j = i >= 0 ? judgements[i] : null;
+		return j ? j.badge.split(' ')[0] : '';
+	}
+
 	let historyEl = $state<HTMLOListElement | null>(null);
 	$effect(() => {
 		void history.length;
@@ -272,10 +506,113 @@
 
 <div class="play">
 	<div class="stage" data-testid="board-stage">
+		<div
+			class="evalbar"
+			data-testid="eval-bar"
+			data-score={formatScore(evalScore)}
+			role="img"
+			aria-label="Engine evaluation"
+		>
+			<div
+				class={['eval-first', { red: game.gameType === 'xiangqi' }]}
+				style:height={evalShare(evalScore) * 100 + '%'}
+			></div>
+			<span class="eval-num" data-testid="eval-score">{formatScore(evalScore)}</span>
+		</div>
 		<Board board={boardState} ontap={onTap} ondrop={onDrop} />
 	</div>
 
 	<aside class="panel">
+		<div class="opponent" class:bot={mode === 'bot'} data-testid="opponent-block">
+			<div class="segmented mini" role="group" aria-label="Opponent">
+				<button
+					type="button"
+					aria-pressed={mode === 'bot'}
+					data-testid="mode-bot"
+					onclick={() => setMode('bot')}
+				>
+					🤖 vs Bot
+				</button>
+				<button
+					type="button"
+					aria-pressed={mode === 'hotseat'}
+					data-testid="mode-hotseat"
+					onclick={() => setMode('hotseat')}
+				>
+					👥 2 Players
+				</button>
+			</div>
+			{#if mode === 'bot'}
+				<div class="segmented mini" role="group" aria-label="Your side">
+					<button
+						type="button"
+						aria-pressed={kidSide === 'w'}
+						data-testid="side-w"
+						onclick={() => setKidSide('w')}
+					>
+						{sideName('w')}
+					</button>
+					<button
+						type="button"
+						aria-pressed={kidSide === 'b'}
+						data-testid="side-b"
+						onclick={() => setKidSide('b')}
+					>
+						Black
+					</button>
+				</div>
+				<div class="ladder" role="group" aria-label="Beat Dad level" data-testid="ladder">
+					{#each LEVELS as l (l.level)}
+						<button
+							type="button"
+							class="lvl"
+							aria-pressed={level === l.level}
+							aria-label={l.name}
+							title={l.name}
+							data-testid={'level-' + l.level}
+							onclick={() => setLevel(l.level)}
+						>
+							<span aria-hidden="true">{l.icon}</span>
+						</button>
+					{/each}
+				</div>
+				<p class="level-name" data-testid="level-name">
+					{getLevel(level).icon}
+					{getLevel(level).name}
+					{#if thinking}· thinking…{/if}
+					{#if loadPct !== null}· loading engine {loadPct}%{/if}
+					{#if engineNote}· {engineNote}{/if}
+				</p>
+			{/if}
+		</div>
+
+		<div class="coach" data-testid="coach">
+			<button
+				type="button"
+				class="btn"
+				data-testid="hint"
+				onclick={showHint}
+				disabled={status.over || botTurn}
+			>
+				💡 Hint
+			</button>
+			<button
+				type="button"
+				class="btn"
+				data-testid="threats"
+				aria-pressed={showThreats}
+				onclick={() => (showThreats = !showThreats)}
+			>
+				🛡️ Threats
+			</button>
+			<span class="badge" data-testid="move-badge">
+				{latestBadge}
+			</span>
+		</div>
+		{#if hintTip}
+			<p class="hint-tip" data-testid="hint-tip">{hintTip}</p>
+		{/if}
+
 		<div class="segmented modes" role="group" aria-label="Choose a game">
 			<button
 				type="button"
@@ -358,8 +695,8 @@
 				{#each pairs as row (row.n)}
 					<li>
 						<span class="num">{row.n}.</span>
-						<span>{row.w?.label ?? ''}</span>
-						<span>{row.b?.label ?? ''}</span>
+						<span>{row.w?.label ?? ''} {badgeFor(row.w)}</span>
+						<span>{row.b?.label ?? ''} {badgeFor(row.b)}</span>
 					</li>
 				{/each}
 			</ol>
@@ -403,12 +740,109 @@
 		grid-template-rows: minmax(0, 1fr) auto;
 		gap: 8px;
 	}
+
+	.stage {
+		gap: 6px;
+	}
+	.evalbar {
+		position: relative;
+		flex: none;
+		width: 18px;
+		align-self: stretch;
+		max-height: 100%;
+		margin: 4px 0;
+		border-radius: 10px;
+		background: #2b2b2b;
+		border: 2px solid var(--border);
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+	}
+	.eval-first {
+		width: 100%;
+		background: #f7f3e8;
+		transition: height 0.45s ease;
+	}
+	.eval-first.red {
+		background: #e53935;
+	}
+	.eval-num {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		transform: translate(-50%, -50%) rotate(-90deg);
+		font-size: 0.68rem;
+		font-weight: 800;
+		color: #111;
+		background: rgb(255 255 255 / 0.82);
+		border-radius: 6px;
+		padding: 0 3px;
+		white-space: nowrap;
+	}
+	.opponent,
+	.coach {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+	.mini {
+		display: grid;
+		grid-auto-flow: column;
+		flex: 1;
+	}
+	.mini button {
+		min-height: 44px;
+		padding: 4px 6px;
+		font-size: 0.85rem;
+	}
+	.ladder {
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		gap: 4px;
+		width: 100%;
+	}
+	.lvl {
+		min-height: 44px;
+		border-radius: 12px;
+		border: 2px solid var(--border);
+		background: var(--surface-2);
+		font-size: 1.25rem;
+		cursor: pointer;
+	}
+	.lvl[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent);
+	}
+	.level-name,
+	.hint-tip {
+		margin: 0;
+		font-weight: 700;
+		font-size: 0.85rem;
+		width: 100%;
+	}
+	.coach .btn {
+		min-height: 44px;
+		padding: 4px 8px;
+	}
+	.coach .btn[aria-pressed='true'] {
+		border-color: #ff8a00;
+	}
+	.badge {
+		flex: 1;
+		font-weight: 700;
+		font-size: 0.82rem;
+		min-width: 0;
+	}
 	.stage {
 		min-width: 0;
 		min-height: 0;
 		display: flex;
-		align-items: center;
+		flex-direction: row;
+		align-items: stretch;
 		justify-content: center;
+		gap: 6px;
 	}
 	.panel {
 		min-height: 0;
@@ -607,6 +1041,36 @@
 			flex: 1;
 			height: auto;
 			min-height: 60px;
+		}
+	}
+
+	/* Portrait phones: tighter blocks so the board stays big and every control stays visible. */
+	@media (max-width: 600px) and (orientation: portrait) {
+		.panel {
+			gap: 4px 6px;
+		}
+		.opponent.bot {
+			display: grid;
+			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+			gap: 4px 6px;
+		}
+		.opponent.bot .ladder {
+			grid-column: 1 / -1;
+		}
+		.opponent.bot .level-name {
+			display: none;
+		}
+		.captured,
+		.legend {
+			display: none;
+		}
+		.history {
+			height: 40px;
+		}
+		.mini button,
+		.modes button {
+			min-height: 44px;
+			font-size: 0.85rem;
 		}
 	}
 </style>

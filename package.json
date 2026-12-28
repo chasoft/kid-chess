@@ -43,6 +43,9 @@
 		"vitest": "^5.1.0"
 	},
 	"dependencies": {
-		"dexie": "^4.4.7"
+		"@pikafish-js/rules": "^1.0.0",
+		"chessops": "^0.15.2",
+		"dexie": "^4.4.7",
+		"pixi.js": "^8.24.0"
 	}
 }

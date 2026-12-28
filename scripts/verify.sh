@@ -52,13 +52,61 @@ if [ "$FAILED" -eq 0 ]; then
 	}
 	pin() { for d in "$@"; do ab click "[data-testid=pin-$d]" >/dev/null; sleep 0.15; done; sleep 0.4; }
 
+	tap_square() { # tap_square <square> — real mouse click at the square/intersection centre
+		local js xy
+		js="(() => { const SQ = '$1'; const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect(); const d=c.dataset; const cell=+d.cell, pad=+d.pad, files=+d.files, ranks=+d.ranks, flip=d.flipped==='true'; const xq=d.game==='xiangqi'; const f='abcdefghi'.indexOf(SQ[0]); const n=+SQ.slice(1); const rank=xq?n:n-1; const sf=flip?files-1-f:f; const sr=flip?rank:ranks-1-rank; const x=xq?pad+sf*cell:(sf+0.5)*cell; const y=xq?pad+sr*cell:(sr+0.5)*cell; return Math.round(r.left+x)+','+Math.round(r.top+y); })()"
+		xy="$(ab eval "$js" 2>&1 | tail -n 1 | tr -d '"')"
+		ab mouse move "${xy%,*}" "${xy#*,}" >/dev/null 2>&1
+		ab mouse down >/dev/null 2>&1
+		ab mouse up >/dev/null 2>&1
+		sleep 0.4
+	}
+	play_move() { tap_square "$1"; tap_square "$2"; }
+
 	ab open "$BASE/" >/dev/null 2>&1
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 1
+	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	sleep 0.6
+	expect "pixi canvas mounts with size" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); return !!c && c.clientWidth > 200 && c.clientHeight > 200; })()"
+	expect "no outer page scrollbar (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	expect "board is large on desktop" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.75 * s.height && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
+
+	play_move e2 e4
+	play_move e7 e5
+		expect "chess moves update history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. e4 e5'"
+	expect "chess turn returns to White" "document.querySelector('[data-testid=turn]').textContent.includes(\"White's turn\")"
+	ab click "[data-testid=undo]" >/dev/null 2>&1
+	sleep 0.4
+		expect "undo removes last chess move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. e4'"
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start! 👆'"
+
+	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
+	sleep 0.8
+	expect "xiangqi 9x10 board shown" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.files === '9' && d.ranks === '10'; })()"
+	expect "no outer page scrollbar in xiangqi" "document.documentElement.scrollHeight <= window.innerHeight"
+	play_move h2 e2
+		expect "xiangqi move updates history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. 炮二平五'"
+	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').textContent.includes(\"Black's turn\")"
+	ab click "[data-testid=undo]" >/dev/null 2>&1
+	sleep 0.4
+		expect "undo removes xiangqi move" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === 'Tap a piece to start! 👆'"
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.3
+
+	ab set viewport 820 1180 >/dev/null 2>&1
+	sleep 0.8
+	expect "no outer page scrollbar (iPad portrait)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.8
+	expect "no outer page scrollbar (phone)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 	ab set viewport 1024 1366 >/dev/null 2>&1
-	ab wait "[data-testid=game-chess]" >/dev/null 2>&1
-	expect "play page renders" "!!document.querySelector('[data-testid=board-note]')"
-	expect "xiangqi switch works" "(document.querySelector('[data-testid=game-xiangqi]').click(), true)"
-	ab wait "[aria-label='Xiangqi starting position']" >/dev/null 2>&1
-	expect "xiangqi board shown" "!!document.querySelector('[aria-label=\"Xiangqi starting position\"]')"
+	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	sleep 0.5
 
 	ab click "a[href='/profiles']" >/dev/null 2>&1
 	ab wait "[data-testid=new-profile]" >/dev/null 2>&1

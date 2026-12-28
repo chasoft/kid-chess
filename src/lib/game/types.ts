@@ -1,0 +1,76 @@
+import type { GameType } from '#lib/types.js';
+
+/** `w` is White in chess and Red in xiangqi (UCCI uses w/b for both). */
+export type Side = 'w' | 'b';
+
+export interface PieceView {
+	square: string;
+	side: Side;
+	role: string;
+}
+
+export interface MoveOption {
+	uci: string;
+	from: string;
+	to: string;
+	capture: boolean;
+	promotion?: string;
+}
+
+export interface PlayedMove {
+	uci: string;
+	from: string;
+	to: string;
+	/** Friendly notation for the move list (SAN for chess, 中文 for xiangqi). */
+	label: string;
+	side: Side;
+	captured: PieceView | null;
+	castle: boolean;
+	check: boolean;
+}
+
+export type EndReason =
+	| 'checkmate'
+	| 'stalemate'
+	| 'repetition'
+	| 'fifty-move'
+	| 'insufficient'
+	| 'perpetual-check'
+	| 'sixty-move';
+
+export interface GameStatus {
+	over: boolean;
+	/** Winning side, `draw`, or null while the game runs. */
+	winner: Side | 'draw' | null;
+	reason: EndReason | null;
+	check: boolean;
+}
+
+export interface GameAdapter {
+	readonly gameType: GameType;
+	readonly files: number;
+	readonly ranks: number;
+	/** Xiangqi pieces sit on line intersections; chess pieces sit in squares. */
+	readonly intersections: boolean;
+	turn(): Side;
+	pieces(): PieceView[];
+	pieceAt(square: string): PieceView | null;
+	/** Board coordinates: file 0 is the left file, rank 0 is the bottom rank for the first player. */
+	coords(square: string): { file: number; rank: number } | null;
+	squareAt(file: number, rank: number): string;
+	legalMovesFrom(square: string): MoveOption[];
+	legalMoves(): MoveOption[];
+	/** True when moving from → to needs a promotion choice. */
+	needsPromotion(from: string, to: string): boolean;
+	/** Plays a legal UCI/UCCI move. Returns null when the move is illegal. */
+	play(uci: string): PlayedMove | null;
+	undo(): PlayedMove | null;
+	history(): PlayedMove[];
+	lastMove(): { from: string; to: string } | null;
+	fen(): string;
+	status(): GameStatus;
+	/** Square of the king/general of a side that is currently in check. */
+	checkedKing(): string | null;
+	/** Pieces each side has captured, as roles. */
+	captured(): Record<Side, string[]>;
+}

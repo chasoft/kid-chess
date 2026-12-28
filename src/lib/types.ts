@@ -1,5 +1,6 @@
 import type { EvalPoint, MoveCounts } from '#lib/analytics/analytics.js';
 import type { PieceStyleId } from '#lib/board/pieces.js';
+import type { XiangqiBoardStyleId, XiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
 
 export const THEME_IDS = [
 	'classic-wood',
@@ -20,6 +21,10 @@ export interface Profile {
 	theme: ThemeId;
 	/** Chess piece style; missing on older profiles means the Classic default. */
 	pieceStyle?: PieceStyleId;
+	/** Xiangqi piece style; missing means Classic Wood. */
+	xiangqiPieceStyle?: XiangqiPieceStyleId;
+	/** Xiangqi board style; missing means Classic Frame. */
+	xiangqiBoardStyle?: XiangqiBoardStyleId;
 	preferredGame: GameType;
 	soundEnabled: boolean;
 	pinHash?: string;

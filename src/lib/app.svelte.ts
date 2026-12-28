@@ -16,6 +16,16 @@ import {
 	readStoredPieceStyle,
 	type PieceStyleId
 } from '#lib/board/pieces.js';
+import {
+	applyXiangqiBoardStyle,
+	applyXiangqiPieceStyle,
+	normalizeXiangqiBoardStyle,
+	normalizeXiangqiPieceStyle,
+	readStoredXiangqiBoardStyle,
+	readStoredXiangqiPieceStyle,
+	type XiangqiBoardStyleId,
+	type XiangqiPieceStyleId
+} from '#lib/board/xiangqi-styles.js';
 import { applyTheme, readStoredTheme } from '#lib/themes.js';
 import type { GameType, Profile, ThemeId } from '#lib/types.js';
 
@@ -29,6 +39,8 @@ class AppState {
 	unlocked = $state<string[]>([]);
 	theme = $state<ThemeId>('sunny-meadow');
 	pieceStyle = $state<PieceStyleId>('cburnett');
+	xiangqiPieceStyle = $state<XiangqiPieceStyleId>('classic-wood');
+	xiangqiBoardStyle = $state<XiangqiBoardStyleId>('double-frame');
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
 	locked = $derived(!!this.active?.pinHash && !this.unlocked.includes(this.active.id));
@@ -38,6 +50,10 @@ class AppState {
 		this.theme = readStoredTheme(localStorage);
 		this.pieceStyle = readStoredPieceStyle(localStorage);
 		if (browser) applyPieceStyle(this.pieceStyle);
+		this.xiangqiPieceStyle = readStoredXiangqiPieceStyle(localStorage);
+		this.xiangqiBoardStyle = readStoredXiangqiBoardStyle(localStorage);
+		applyXiangqiPieceStyle(this.xiangqiPieceStyle);
+		applyXiangqiBoardStyle(this.xiangqiBoardStyle);
 		this.profiles = await listProfiles();
 		let saved: string | null = null;
 		try {
@@ -49,6 +65,8 @@ class AppState {
 		this.activeId = pick?.id ?? null;
 		if (pick) this.setTheme(pick.theme, false);
 		if (pick) this.setPieceStyle(pick.pieceStyle, false);
+		if (pick) this.setXiangqiPieceStyle(pick.xiangqiPieceStyle, false);
+		if (pick) this.setXiangqiBoardStyle(pick.xiangqiBoardStyle, false);
 		this.ready = true;
 	}
 
@@ -65,6 +83,24 @@ class AppState {
 		if (browser) applyPieceStyle(pieceStyle);
 		if (persistToProfile && this.active && this.active.pieceStyle !== pieceStyle) {
 			void updateProfile(this.active.id, { pieceStyle }).then(() => this.refresh());
+		}
+	}
+
+	setXiangqiPieceStyle(style: unknown, persistToProfile = true) {
+		const xiangqiPieceStyle = normalizeXiangqiPieceStyle(style);
+		this.xiangqiPieceStyle = xiangqiPieceStyle;
+		if (browser) applyXiangqiPieceStyle(xiangqiPieceStyle);
+		if (persistToProfile && this.active && this.active.xiangqiPieceStyle !== xiangqiPieceStyle) {
+			void updateProfile(this.active.id, { xiangqiPieceStyle }).then(() => this.refresh());
+		}
+	}
+
+	setXiangqiBoardStyle(style: unknown, persistToProfile = true) {
+		const xiangqiBoardStyle = normalizeXiangqiBoardStyle(style);
+		this.xiangqiBoardStyle = xiangqiBoardStyle;
+		if (browser) applyXiangqiBoardStyle(xiangqiBoardStyle);
+		if (persistToProfile && this.active && this.active.xiangqiBoardStyle !== xiangqiBoardStyle) {
+			void updateProfile(this.active.id, { xiangqiBoardStyle }).then(() => this.refresh());
 		}
 	}
 
@@ -87,13 +123,17 @@ class AppState {
 		}
 		this.setTheme(profile.theme, false);
 		this.setPieceStyle(profile.pieceStyle, false);
+		this.setXiangqiPieceStyle(profile.xiangqiPieceStyle, false);
+		this.setXiangqiBoardStyle(profile.xiangqiBoardStyle, false);
 	}
 
 	async create(input: ProfileInput) {
 		const profile = await createProfile({
 			...input,
 			theme: input.theme ?? this.theme,
-			pieceStyle: input.pieceStyle ?? this.pieceStyle
+			pieceStyle: input.pieceStyle ?? this.pieceStyle,
+			xiangqiPieceStyle: input.xiangqiPieceStyle ?? this.xiangqiPieceStyle,
+			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.xiangqiBoardStyle
 		});
 		await this.refresh();
 		this.switchTo(profile.id);

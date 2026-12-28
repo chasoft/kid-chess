@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { keepParams } from '#lib/url-config.svelte.js';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liveQuery } from 'dexie';
@@ -43,7 +45,7 @@
 	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
 
 	let pickedId = $state<string | null>(null);
-	const queryId = $derived(page.url.searchParams.get('game'));
+	const queryId = $derived(page.url.searchParams.get('replay'));
 	let replaying = $state(false);
 	$effect(() => {
 		if (queryId) {
@@ -95,7 +97,14 @@
 	}
 	function closeReplay() {
 		replaying = false;
-		if (queryId) history.replaceState(history.state, '', resolve('/progress'));
+		if (queryId) {
+			const q = page.url.searchParams
+				.toString()
+				.split('&')
+				.filter((part) => part && !part.startsWith('replay='))
+				.join('&');
+			void replaceState(resolve((q ? '/progress?' + q : '/progress') as '/progress'), {});
+		}
 	}
 </script>
 
@@ -123,7 +132,11 @@
 				<p class="muted">
 					{t('progress.needProfile')}
 				</p>
-				<a class="btn btn-primary" href={resolve('/profiles')}>{t('progress.goProfiles')}</a>
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a class="btn btn-primary" href={keepParams(resolve('/profiles'))}>
+					{t('progress.goProfiles')}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</section>
 		{:else}
 			<section class="card kpi" data-testid="progress-stats">
@@ -267,10 +280,12 @@
 				{#if listed.length === 0}
 					<div class="empty-list" data-testid="progress-empty">
 						<p class="muted">{t('progress.noGames')}</p>
-						<a class="btn btn-primary" href={resolve('/')}>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a class="btn btn-primary" href={keepParams(resolve('/'))}>
 							<Icon name="play" size={14} />
 							<span>{t('progress.playGame')}</span>
 						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
 				{:else}
 					<ul class="game-list">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { config, keepParams, setConfig } from '#lib/url-config.svelte.js';
 	import { onMount } from 'svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -57,25 +58,24 @@
 	} from '#lib/engine/types.js';
 	import { playSound, unlockAudio } from '#lib/sound.js';
 
-	let localGame = $state<GameType>('chess');
-	const gameType = $derived(app.active?.preferredGame ?? localGame);
+	const gameType = $derived(config.game);
 
 	let game = $state.raw<GameAdapter>(createGame('chess'));
 	let version = $state(0);
 	let selected = $state<string | null>(null);
-	let flipped = $state(false);
+	const flipped = $derived(config.flip);
 	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
 	let savedId: string | null = null;
 	let boardSize = $state<{ width: number; height: number }>({ width: 0, height: 0 });
 
 	let hintArrow = $state<{ from: string; to: string } | null>(null);
 	let thinkingArrow = $state<{ from: string; to: string } | null>(null);
-	let showThinkingArrow = $state(true);
+	const showThinkingArrow = $derived(config.think);
 
 	type Mode = 'bot' | 'hotseat';
-	let mode = $state<Mode>('bot');
-	let kidSide = $state<Side>('w');
-	let level = $state(2);
+	const mode = $derived<Mode>(config.play === 'local' ? 'hotseat' : 'bot');
+	const kidSide = $derived<Side>(config.side);
+	const level = $derived(config.level);
 	let opponentModalOpen = $state(false);
 	let beatenLevels = $state<number[]>([]);
 
@@ -83,7 +83,7 @@
 	let engineNote = $state(false);
 	let loadPct = $state<number | null>(null);
 	let evalScore = $state<Score | null>(null);
-	let showThreats = $state(false);
+	const showThreats = $derived(config.threats);
 	type HintTip =
 		{ kind: 'thinking' } | { kind: 'failed' } | { kind: 'best'; move: string; rest: string } | null;
 	let hintTip = $state<HintTip>(null);
@@ -137,7 +137,7 @@
 		return engines[type];
 	}
 
-	const soundOn = $derived(app.active?.soundEnabled ?? true);
+	const soundOn = $derived(config.sound);
 	const currentBot = $derived(getLevel(level));
 
 	$effect(() => {
@@ -301,7 +301,7 @@
 			stacked: i > 0 && roles[i - 1] === role,
 			label: capturedLabel(victimSide, role),
 			pieceKey: capturedChessPieceKey(victimSide, role),
-			url: capturedChessPieceUrl(app.pieceStyle, victimSide, role),
+			url: capturedChessPieceUrl(config.pieces, victimSide, role),
 			glyph: capturedXiangqiGlyph(victimSide, role)
 		}));
 	}
@@ -739,22 +739,23 @@
 
 	function setMode(next: Mode) {
 		if (mode === next) return;
-		mode = next;
+		void setConfig({ play: next === 'bot' ? 'bot' : 'local' });
 		newGame();
 	}
 
 	function setKidSide(side: Side) {
 		if (kidSide === side) return;
-		kidSide = side;
-		flipped = side === 'b';
+		void setConfig({ side, flip: side === 'b' });
 		newGame();
 	}
 
 	function applyOpponentChoice(cfg: { mode: Mode; level: number; side: Side }) {
-		mode = cfg.mode;
-		level = cfg.level;
-		kidSide = cfg.side;
-		flipped = cfg.mode === 'bot' ? cfg.side === 'b' : false;
+		void setConfig({
+			play: cfg.mode === 'bot' ? 'bot' : 'local',
+			level: cfg.level,
+			side: cfg.side,
+			flip: cfg.mode === 'bot' ? cfg.side === 'b' : false
+		});
 		opponentModalOpen = false;
 		newGame();
 	}
@@ -852,7 +853,7 @@
 	}
 
 	async function choose(next: GameType) {
-		localGame = next;
+		await setConfig({ game: next });
 		await app.setPreferredGame(next);
 	}
 
@@ -1169,14 +1170,16 @@
 								{sideName(bottomSide)}
 							</span>
 							{#if !app.active}
+								<!-- eslint-disable svelte/no-navigation-without-resolve -->
 								<a
 									class="quick-profile-link"
 									data-testid="sign-in"
-									href={resolve('/profiles')}
+									href={keepParams(resolve('/profiles'))}
 									onclick={(e) => e.stopPropagation()}
 								>
 									{t('play.signIn')}
 								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							{/if}
 							<div class="strip-caps" data-testid="captured-bottom">
 								{#each bottomCaptured as item, i (i)}
@@ -1336,7 +1339,7 @@
 						class="btn coach-btn"
 						data-testid="threats"
 						aria-pressed={showThreats}
-						onclick={() => (showThreats = !showThreats)}
+						onclick={() => void setConfig({ threats: !showThreats })}
 					>
 						<Icon name="shield" size={15} />
 						<span>{t('play.threats')}</span>
@@ -1348,8 +1351,8 @@
 						aria-pressed={showThinkingArrow}
 						title={t('play.thinkTitle')}
 						onclick={() => {
-							showThinkingArrow = !showThinkingArrow;
-							if (!showThinkingArrow) thinkingArrow = null;
+							void setConfig({ think: !showThinkingArrow });
+							if (showThinkingArrow) thinkingArrow = null;
 						}}
 					>
 						<Icon name="eye" size={14} />
@@ -1575,7 +1578,12 @@
 					<Icon name="undo" size={15} />
 					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
 				</button>
-				<button type="button" class="btn" data-testid="flip" onclick={() => (flipped = !flipped)}>
+				<button
+					type="button"
+					class="btn"
+					data-testid="flip"
+					onclick={() => void setConfig({ flip: !flipped })}
+				>
 					<Icon name="flip" size={15} />
 					<span>{t('play.flip')}</span>
 				</button>

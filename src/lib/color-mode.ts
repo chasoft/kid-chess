@@ -15,6 +15,13 @@ export function isColorMode(value: unknown): value is ColorMode {
 	return typeof value === 'string' && (COLOR_MODES as readonly string[]).includes(value);
 }
 
+let current: ColorMode = DEFAULT_COLOR_MODE;
+
+/** The colour mode most recently applied. */
+export function currentColorMode(): ColorMode {
+	return current;
+}
+
 export function normalizeColorMode(value: unknown): ColorMode {
 	return isColorMode(value) ? value : DEFAULT_COLOR_MODE;
 }
@@ -48,6 +55,7 @@ export function applyColorMode(
 	storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage
 ): ColorMode {
 	const next = normalizeColorMode(mode);
+	current = next;
 	const resolved = resolveColorMode(next, systemPrefersDark());
 	if (root) {
 		root.setAttribute('data-color-mode', next);

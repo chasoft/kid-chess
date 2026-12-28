@@ -1,0 +1,83 @@
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { app } from '#lib/app.svelte.js';
+import {
+	clearConfig,
+	resolveConfig,
+	withParams,
+	writeConfig,
+	type Config
+} from '#lib/url-config.js';
+
+/** Resolved app config. The URL is the source of truth; stored/profile settings are the fallback. */
+export const config: Config = {
+	get game() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).game;
+	},
+	get play() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).play;
+	},
+	get level() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).level;
+	},
+	get side() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).side;
+	},
+	get flip() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).flip;
+	},
+	get threats() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).threats;
+	},
+	get think() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).think;
+	},
+	get sound() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).sound;
+	},
+	get theme() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).theme;
+	},
+	get pieces() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).pieces;
+	},
+	get xqpieces() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).xqpieces;
+	},
+	get xqboard() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).xqboard;
+	},
+	get lang() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).lang;
+	},
+	get mode() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).mode;
+	}
+};
+
+/** Update config in the URL without adding history entries. */
+export function setConfig(patch: Partial<Config>): Promise<void> {
+	const params = writeConfig(page.url.searchParams, patch, app.fallbackConfig);
+	// Replace the current history entry; query-only change keeps focus and scroll.
+	return goto(resolve(withParams(page.url.pathname, params) as '/'), {
+		replaceState: true,
+		reset: false
+	});
+}
+
+/** Drop config params so the active profile's saved settings become the fallback again. */
+export function resetConfigParams(): Promise<void> {
+	const params = clearConfig(page.url.searchParams);
+	if (params.toString() === page.url.searchParams.toString()) return Promise.resolve();
+	// Replace the current history entry; query-only change keeps focus and scroll.
+	return goto(resolve(withParams(page.url.pathname, params) as '/'), {
+		replaceState: true,
+		reset: false
+	});
+}
+
+/** In-app link that carries the current query string along. */
+export function keepParams(href: string): string {
+	return withParams(href, page.url.searchParams);
+}

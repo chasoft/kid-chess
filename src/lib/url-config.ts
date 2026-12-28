@@ -1,0 +1,132 @@
+import { isPieceStyleId, type PieceStyleId } from '#lib/board/pieces.js';
+import {
+	isXiangqiBoardStyleId,
+	isXiangqiPieceStyleId,
+	type XiangqiBoardStyleId,
+	type XiangqiPieceStyleId
+} from '#lib/board/xiangqi-styles.js';
+import { isColorMode, type ColorMode } from '#lib/color-mode.js';
+import { isLocale, type Locale } from '#lib/i18n/types.js';
+import { isGameType, isThemeId, type GameType, type ThemeId } from '#lib/types.js';
+
+export type PlayMode = 'bot' | 'local';
+export type PlaySide = 'w' | 'b';
+
+/** Every configurable value, resolved (URL param if valid, otherwise the stored/profile fallback). */
+export interface Config {
+	game: GameType;
+	play: PlayMode;
+	level: number;
+	side: PlaySide;
+	flip: boolean;
+	threats: boolean;
+	think: boolean;
+	sound: boolean;
+	theme: ThemeId;
+	pieces: PieceStyleId;
+	xqpieces: XiangqiPieceStyleId;
+	xqboard: XiangqiBoardStyleId;
+	lang: Locale;
+	mode: ColorMode;
+}
+
+export type ConfigKey = keyof Config;
+
+export const CONFIG_KEYS: readonly ConfigKey[] = [
+	'game',
+	'play',
+	'level',
+	'side',
+	'flip',
+	'threats',
+	'think',
+	'sound',
+	'theme',
+	'pieces',
+	'xqpieces',
+	'xqboard',
+	'lang',
+	'mode'
+];
+
+type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
+
+const bool = (raw: string): boolean | undefined =>
+	raw === '1' ? true : raw === '0' ? false : undefined;
+
+/** Anything with get/toString, including SvelteKit's ReadonlyURLSearchParams. */
+export type Params = Pick<URLSearchParams, 'get' | 'toString'>;
+const pick =
+	<T extends string>(ok: (v: unknown) => v is T) =>
+	(raw: string): T | undefined =>
+		ok(raw) ? raw : undefined;
+
+const PARSERS: { [K in ConfigKey]: Parser<K> } = {
+	game: pick(isGameType),
+	play: pick((v): v is PlayMode => v === 'bot' || v === 'local'),
+	level: (raw) => (/^[1-6]$/.test(raw) ? Number(raw) : undefined),
+	side: pick((v): v is PlaySide => v === 'w' || v === 'b'),
+	flip: bool,
+	threats: bool,
+	think: bool,
+	sound: bool,
+	theme: pick(isThemeId),
+	pieces: pick(isPieceStyleId),
+	xqpieces: pick(isXiangqiPieceStyleId),
+	xqboard: pick(isXiangqiBoardStyleId),
+	lang: pick(isLocale),
+	mode: pick(isColorMode)
+};
+
+export function serializeValue(value: Config[ConfigKey]): string {
+	if (typeof value === 'boolean') return value ? '1' : '0';
+	return String(value);
+}
+
+/** Valid URL value for a key, or undefined when missing/invalid. */
+export function readParam<K extends ConfigKey>(params: Params, key: K): Config[K] | undefined {
+	const raw = params.get(key);
+	if (raw === null) return undefined;
+	return (PARSERS[key] as (raw: string) => Config[K] | undefined)(raw);
+}
+
+/** Resolve the full config: a valid URL param wins, otherwise the fallback. */
+export function resolveConfig(params: Params, fallback: Config): Config {
+	const out = { ...fallback };
+	for (const key of CONFIG_KEYS) {
+		const v = readParam(params, key);
+		if (v !== undefined) (out as Record<ConfigKey, unknown>)[key] = v;
+	}
+	return out;
+}
+
+/**
+ * Return new params with the patch applied. A value equal to its fallback is removed
+ * so URLs stay short; unrelated params are kept.
+ */
+export function writeConfig(
+	params: Params,
+	patch: Partial<Config>,
+	fallback: Config
+): URLSearchParams {
+	const next = new URLSearchParams(params.toString());
+	for (const key of CONFIG_KEYS) {
+		const v = patch[key];
+		if (v === undefined) continue;
+		if (v === fallback[key]) next.delete(key);
+		else next.set(key, serializeValue(v));
+	}
+	return next;
+}
+
+/** Drop every config param (used when switching profiles so the profile's settings apply). */
+export function clearConfig(params: Params): URLSearchParams {
+	const next = new URLSearchParams(params.toString());
+	for (const key of CONFIG_KEYS) next.delete(key);
+	return next;
+}
+
+export function withParams(pathname: string, params: Params): string {
+	const q = params.toString();
+	return q ? pathname + '?' + q : pathname;
+}

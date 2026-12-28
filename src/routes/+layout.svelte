@@ -9,7 +9,12 @@
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
-	import { t } from '#lib/i18n/index.svelte.js';
+	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
+	import { config, keepParams } from '#lib/url-config.svelte.js';
+	import { applyTheme } from '#lib/themes.js';
+	import { applyColorMode } from '#lib/color-mode.js';
+	import { applyPieceStyle } from '#lib/board/pieces.js';
+	import { applyXiangqiBoardStyle, applyXiangqiPieceStyle } from '#lib/board/xiangqi-styles.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -26,6 +31,17 @@
 	];
 
 	let pinError = $state('');
+
+	// Apply the URL-resolved appearance config whenever it (or the stored fallback) changes.
+	$effect(() => {
+		if (!app.ready) return;
+		applyTheme(config.theme);
+		applyPieceStyle(config.pieces);
+		applyXiangqiPieceStyle(config.xqpieces);
+		applyXiangqiBoardStyle(config.xqboard);
+		applyLocale(config.lang);
+		applyColorMode(config.mode);
+	});
 
 	onMount(() => {
 		pwa.init();
@@ -74,24 +90,34 @@
 
 	<!-- Desktop / iPad Landscape Left Navigation Rail -->
 	<aside class="rail" aria-label={t('nav.main')}>
-		<a class="rail-brand" href={resolve('/')} aria-label={t('nav.home')} title="Kid Chess">
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a
+			class="rail-brand"
+			href={keepParams(resolve('/'))}
+			aria-label={t('nav.home')}
+			title="Kid Chess"
+		>
 			<Icon name="crown" size={22} strokeWidth={2.2} />
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		<nav class="rail-nav">
 			{#each tabs as tab (tab.href)}
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					class="rail-item"
-					href={resolve(tab.href)}
+					href={keepParams(resolve(tab.href))}
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
 					<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
 					<span>{t(tab.label)}</span>
 				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</nav>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
 			class="rail-profile"
-			href={resolve('/profiles')}
+			href={keepParams(resolve('/profiles'))}
 			data-testid="active-profile-rail"
 			title={app.active ? app.active.name : t('nav.createProfile')}
 		>
@@ -103,16 +129,19 @@
 				<span class="rail-profile-name">{t('nav.player')}</span>
 			{/if}
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</aside>
 
 	<!-- Mobile / Portrait Compact Topbar -->
 	<header class="topbar">
-		<a class="brand" href={resolve('/')} aria-label={t('nav.home')}>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a class="brand" href={keepParams(resolve('/'))} aria-label={t('nav.home')}>
 			<span class="brand-mark">
 				<Icon name="crown" size={17} strokeWidth={2.3} />
 			</span>
 			<span>Kid Chess</span>
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if playHeader.active && page.url.pathname === '/'}
 			<div class="topbar-play">
 				<button
@@ -133,7 +162,8 @@
 				</button>
 			</div>
 		{/if}
-		<a class="profile-chip" href={resolve('/profiles')} data-testid="active-profile">
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a class="profile-chip" href={keepParams(resolve('/profiles'))} data-testid="active-profile">
 			{#if app.active}
 				<span aria-hidden="true">{app.active.avatar}</span>
 				<span class="profile-chip-label">{app.active.name}</span>
@@ -143,6 +173,7 @@
 				<span class="profile-chip-label">{t('nav.newPlayer')}</span>
 			{/if}
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</header>
 
 	{#if app.ready && app.locked && app.active}
@@ -164,14 +195,16 @@
 	<!-- Mobile / Portrait Bottom Tabbar -->
 	<nav class="tabbar" aria-label={t('nav.main')}>
 		{#each tabs as tab (tab.href)}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				class="tab"
-				href={resolve(tab.href)}
+				href={keepParams(resolve(tab.href))}
 				aria-current={isCurrent(tab.href) ? 'page' : undefined}
 			>
 				<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
 				<span>{t(tab.label)}</span>
 			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/each}
 	</nav>
 </div>

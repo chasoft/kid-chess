@@ -10,31 +10,19 @@ import {
 	type ProfileInput
 } from '#lib/db.js';
 import { createPin, verifyPin } from '#lib/pin.js';
+import { normalizePieceStyle, readStoredPieceStyle } from '#lib/board/pieces.js';
 import {
-	applyPieceStyle,
-	normalizePieceStyle,
-	readStoredPieceStyle,
-	type PieceStyleId
-} from '#lib/board/pieces.js';
-import {
-	applyXiangqiBoardStyle,
-	applyXiangqiPieceStyle,
 	normalizeXiangqiBoardStyle,
 	normalizeXiangqiPieceStyle,
 	readStoredXiangqiBoardStyle,
-	readStoredXiangqiPieceStyle,
-	type XiangqiBoardStyleId,
-	type XiangqiPieceStyleId
+	readStoredXiangqiPieceStyle
 } from '#lib/board/xiangqi-styles.js';
-import { applyTheme, readStoredTheme } from '#lib/themes.js';
-import { applyLocale, readStoredLocale, type Locale } from '#lib/i18n/index.svelte.js';
-import {
-	applyColorMode,
-	readStoredColorMode,
-	watchSystemColorMode,
-	type ColorMode
-} from '#lib/color-mode.js';
-import type { GameType, Profile, ThemeId } from '#lib/types.js';
+import { readStoredTheme } from '#lib/themes.js';
+import { readStoredLocale } from '#lib/i18n/index.svelte.js';
+import { readStoredColorMode, watchSystemColorMode, currentColorMode } from '#lib/color-mode.js';
+import type { GameType, Profile } from '#lib/types.js';
+import type { Config } from '#lib/url-config.js';
+import { normalizeTheme } from '#lib/themes.js';
 
 const ACTIVE_KEY = 'kid-chess-active-profile';
 
@@ -44,28 +32,13 @@ class AppState {
 	activeId = $state<string | null>(null);
 	/** Profiles unlocked with their PIN during this session. */
 	unlocked = $state<string[]>([]);
-	theme = $state<ThemeId>('sunny-meadow');
-	pieceStyle = $state<PieceStyleId>('cburnett');
-	xiangqiPieceStyle = $state<XiangqiPieceStyleId>('classic-wood');
-	xiangqiBoardStyle = $state<XiangqiBoardStyleId>('double-frame');
-	locale = $state<Locale>('vi');
-	colorMode = $state<ColorMode>('system');
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
 	locked = $derived(!!this.active?.pinHash && !this.unlocked.includes(this.active.id));
 
 	async load() {
 		if (!browser) return;
-		this.theme = readStoredTheme(localStorage);
-		this.pieceStyle = readStoredPieceStyle(localStorage);
-		if (browser) applyPieceStyle(this.pieceStyle);
-		this.xiangqiPieceStyle = readStoredXiangqiPieceStyle(localStorage);
-		this.xiangqiBoardStyle = readStoredXiangqiBoardStyle(localStorage);
-		applyXiangqiPieceStyle(this.xiangqiPieceStyle);
-		applyXiangqiBoardStyle(this.xiangqiBoardStyle);
-		this.locale = applyLocale(readStoredLocale(localStorage));
-		this.colorMode = applyColorMode(readStoredColorMode(localStorage));
-		watchSystemColorMode(() => this.colorMode);
+		watchSystemColorMode(() => currentColorMode());
 		this.profiles = await listProfiles();
 		let saved: string | null = null;
 		try {
@@ -75,12 +48,6 @@ class AppState {
 		}
 		const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
 		this.activeId = pick?.id ?? null;
-		if (pick) this.setTheme(pick.theme, false);
-		if (pick) this.setPieceStyle(pick.pieceStyle, false);
-		if (pick) this.setXiangqiPieceStyle(pick.xiangqiPieceStyle, false);
-		if (pick) this.setXiangqiBoardStyle(pick.xiangqiBoardStyle, false);
-		if (pick?.locale) this.setLocale(pick.locale, false);
-		if (pick?.colorMode) this.setColorMode(pick.colorMode, false);
 		this.ready = true;
 	}
 
@@ -91,53 +58,30 @@ class AppState {
 		}
 	}
 
-	setPieceStyle(style: unknown, persistToProfile = true) {
-		const pieceStyle = normalizePieceStyle(style);
-		this.pieceStyle = pieceStyle;
-		if (browser) applyPieceStyle(pieceStyle);
-		if (persistToProfile && this.active && this.active.pieceStyle !== pieceStyle) {
-			void updateProfile(this.active.id, { pieceStyle }).then(() => this.refresh());
-		}
-	}
-
-	setXiangqiPieceStyle(style: unknown, persistToProfile = true) {
-		const xiangqiPieceStyle = normalizeXiangqiPieceStyle(style);
-		this.xiangqiPieceStyle = xiangqiPieceStyle;
-		if (browser) applyXiangqiPieceStyle(xiangqiPieceStyle);
-		if (persistToProfile && this.active && this.active.xiangqiPieceStyle !== xiangqiPieceStyle) {
-			void updateProfile(this.active.id, { xiangqiPieceStyle }).then(() => this.refresh());
-		}
-	}
-
-	setXiangqiBoardStyle(style: unknown, persistToProfile = true) {
-		const xiangqiBoardStyle = normalizeXiangqiBoardStyle(style);
-		this.xiangqiBoardStyle = xiangqiBoardStyle;
-		if (browser) applyXiangqiBoardStyle(xiangqiBoardStyle);
-		if (persistToProfile && this.active && this.active.xiangqiBoardStyle !== xiangqiBoardStyle) {
-			void updateProfile(this.active.id, { xiangqiBoardStyle }).then(() => this.refresh());
-		}
-	}
-
-	setLocale(locale: unknown, persistToProfile = true) {
-		this.locale = applyLocale(locale);
-		if (persistToProfile && this.active && this.active.locale !== this.locale) {
-			void updateProfile(this.active.id, { locale: this.locale }).then(() => this.refresh());
-		}
-	}
-
-	setColorMode(mode: unknown, persistToProfile = true) {
-		this.colorMode = applyColorMode(mode);
-		if (persistToProfile && this.active && this.active.colorMode !== this.colorMode) {
-			void updateProfile(this.active.id, { colorMode: this.colorMode }).then(() => this.refresh());
-		}
-	}
-
-	setTheme(theme: ThemeId, persistToProfile = true) {
-		this.theme = theme;
-		if (browser) applyTheme(theme);
-		if (persistToProfile && this.active && this.active.theme !== theme) {
-			void updateProfile(this.active.id, { theme }).then(() => this.refresh());
-		}
+	/** Stored/profile settings, used when the URL has no (valid) param for a key. */
+	get fallbackConfig(): Config {
+		const p = this.active;
+		const store = browser ? localStorage : undefined;
+		return {
+			game: p?.preferredGame ?? 'chess',
+			play: 'bot',
+			level: 2,
+			side: 'w',
+			flip: false,
+			threats: false,
+			think: true,
+			sound: p?.soundEnabled ?? true,
+			theme: p ? normalizeTheme(p.theme) : readStoredTheme(store),
+			pieces: normalizePieceStyle(p ? p.pieceStyle : readStoredPieceStyle(store)),
+			xqpieces: normalizeXiangqiPieceStyle(
+				p ? p.xiangqiPieceStyle : readStoredXiangqiPieceStyle(store)
+			),
+			xqboard: normalizeXiangqiBoardStyle(
+				p ? p.xiangqiBoardStyle : readStoredXiangqiBoardStyle(store)
+			),
+			lang: p?.locale ?? readStoredLocale(store),
+			mode: p?.colorMode ?? readStoredColorMode(store)
+		};
 	}
 
 	switchTo(id: string) {
@@ -149,23 +93,17 @@ class AppState {
 		} catch {
 			// ignore
 		}
-		this.setTheme(profile.theme, false);
-		this.setPieceStyle(profile.pieceStyle, false);
-		this.setXiangqiPieceStyle(profile.xiangqiPieceStyle, false);
-		this.setXiangqiBoardStyle(profile.xiangqiBoardStyle, false);
-		if (profile.locale) this.setLocale(profile.locale, false);
-		if (profile.colorMode) this.setColorMode(profile.colorMode, false);
 	}
 
 	async create(input: ProfileInput) {
 		const profile = await createProfile({
 			...input,
-			theme: input.theme ?? this.theme,
-			pieceStyle: input.pieceStyle ?? this.pieceStyle,
-			xiangqiPieceStyle: input.xiangqiPieceStyle ?? this.xiangqiPieceStyle,
-			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.xiangqiBoardStyle,
-			locale: input.locale ?? this.locale,
-			colorMode: input.colorMode ?? this.colorMode
+			theme: input.theme ?? this.fallbackConfig.theme,
+			pieceStyle: input.pieceStyle ?? this.fallbackConfig.pieces,
+			xiangqiPieceStyle: input.xiangqiPieceStyle ?? this.fallbackConfig.xqpieces,
+			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.fallbackConfig.xqboard,
+			locale: input.locale ?? this.fallbackConfig.lang,
+			colorMode: input.colorMode ?? this.fallbackConfig.mode
 		});
 		await this.refresh();
 		this.switchTo(profile.id);

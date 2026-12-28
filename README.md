@@ -33,7 +33,7 @@ npm run build   # static build in build/
 
 ## Deploy
 
-The app is fully static (`build/`). Any static host works. `static/_headers` sets the cross-origin isolation headers needed for multi-threaded WebAssembly engines on Cloudflare Pages.
+The app is fully static (`build/`). Any static host works. `_headers` (copied into `build/_headers` on build) sets the cross-origin isolation headers needed for multi-threaded WebAssembly engines, and `wrangler.jsonc` configures static-asset deployment on Cloudflare Workers.
 
 ## License
 

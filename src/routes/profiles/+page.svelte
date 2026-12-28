@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resetConfigParams } from '#lib/url-config.svelte.js';
 	import { app } from '#lib/app.svelte.js';
 	import {
 		BackupError,
@@ -107,12 +108,14 @@
 			return;
 		}
 		app.switchTo(p.id);
+		void resetConfigParams();
 	}
 
 	async function confirmSwitch(pin: string) {
 		if (!pendingSwitch) return;
 		if (await app.unlock(pendingSwitch.id, pin)) {
 			app.switchTo(pendingSwitch.id);
+			void resetConfigParams();
 			pendingSwitch = null;
 		} else {
 			switchError = 'lock.wrongPin';

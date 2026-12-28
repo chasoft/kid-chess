@@ -86,7 +86,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "default language is Vietnamese (html lang=vi)" "document.documentElement.lang === 'vi' && localStorage.getItem('kid-chess-locale') !== 'en'"
 	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=sign-in]'); return rail === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Đăng nhập') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
 	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
-	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "settings shows Language and Appearance pickers" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]') && ['light','dark','system'].every(m => !!document.querySelector('[data-testid=color-mode-section] [data-testid=color-mode-'+m+'] svg'))"
@@ -112,7 +112,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "dark mode persists across reload" "document.documentElement.dataset.colorMode === 'dark' && document.documentElement.dataset.resolvedMode === 'dark' && localStorage.getItem('kid-chess-color-mode') === 'dark' && document.querySelector('[data-testid=color-mode-dark]').getAttribute('aria-pressed') === 'true'"
 	ab click "[data-testid=color-mode-light]" >/dev/null 2>&1
 	sleep 0.3
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
@@ -126,7 +126,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=level-name]')?.dataset.level === '2'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
-	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.matches('[data-testid=sign-in]') && a.getAttribute('href') === '/profiles')"
+	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.matches('[data-testid=sign-in]') && (a.getAttribute('href') || '').split('?')[0] === '/profiles')"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.3
@@ -142,7 +142,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=player-bar] a.quick-profile-link" >/dev/null 2>&1
 	sleep 0.7
 	expect "Sign in opens profiles instead of OpponentModal" "location.pathname === '/profiles' && !document.querySelector('[data-testid=opponent-modal]')"
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.6
 
@@ -242,7 +242,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	sleep 0.4
 
-	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
+	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
 	ab wait "[data-testid=new-profile]" >/dev/null 2>&1
 	ab click "[data-testid=new-profile]" >/dev/null 2>&1
 	ab fill "[data-testid=profile-name]" "Alex" >/dev/null 2>&1
@@ -250,7 +250,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=profile-Alex]" >/dev/null 2>&1
 	expect "profile created and active" "document.querySelector('[data-testid=active-profile]').textContent.includes('Alex')"
 
-	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab wait "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	ab click "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	expect "theme switches" "document.documentElement.dataset.theme === 'ocean-splash'"
@@ -267,12 +267,12 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=piece-style-totoy]" >/dev/null 2>&1
 	sleep 0.4
 	expect "piece style persists across reload" "document.documentElement.dataset.pieceStyle === 'totoy' && localStorage.getItem('kid-chess-piece-style') === 'totoy' && document.querySelector('[data-testid=piece-style-totoy]').getAttribute('aria-pressed') === 'true'"
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	expect "play board renders with the selected piece style" "document.querySelector('[data-testid=board-canvas]').dataset.pieceStyle === 'totoy'"
 	expect "no outer page scrollbar on play with alternate pieces" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab wait "[data-testid=piece-style-cburnett]" >/dev/null 2>&1
 
 	expect "settings renders 4 xiangqi piece style cards with previews" "document.querySelectorAll('[data-testid=xiangqi-piece-style-section] [data-testid^=xiangqi-piece-style-]').length === 4 && document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img').length === 16 && [...document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img')].every(i => i.complete && i.naturalWidth > 0)"
@@ -290,7 +290,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=xiangqi-board-style-minimal]" >/dev/null 2>&1
 	sleep 0.4
 	expect "xiangqi styles persist across reload" "document.documentElement.dataset.xiangqiPieceStyle === 'lacquer' && localStorage.getItem('kid-chess-xiangqi-piece-style') === 'lacquer' && document.querySelector('[data-testid=xiangqi-piece-style-lacquer]').getAttribute('aria-pressed') === 'true' && document.documentElement.dataset.xiangqiBoardStyle === 'minimal' && localStorage.getItem('kid-chess-xiangqi-board-style') === 'minimal' && document.querySelector('[data-testid=xiangqi-board-style-minimal]').getAttribute('aria-pressed') === 'true'"
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	sleep 1
@@ -301,7 +301,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "flipped xiangqi board keeps the selected styles" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.flipped === 'true' && d.xiangqiPieceStyle === 'lacquer' && d.xiangqiBoardStyle === 'minimal'; })()"
 	ab click "[data-testid=flip]" >/dev/null 2>&1
 	sleep 0.4
-	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-piece-style-classic-wood]" >/dev/null 2>&1
 	ab eval "document.querySelector('[data-testid=xiangqi-piece-style-classic-wood]').scrollIntoView({block:'center'})" >/dev/null 2>&1
 	sleep 0.2
@@ -311,7 +311,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=xiangqi-board-style-double-frame]" >/dev/null 2>&1
 	sleep 0.3
 
-	ab click ".rail a[href='/profiles']" >/dev/null 2>&1
+	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
 	ab click "[data-testid=set-pin]" >/dev/null 2>&1
 	ab wait "[data-testid=pin-1]" >/dev/null 2>&1
@@ -329,7 +329,7 @@ if [ "$FAILED" -eq 0 ]; then
 	pin 1 2 3 4
 	expect "correct PIN unlocks" "!document.querySelector('.lock-screen')"
 
-	ab click ".rail a[href='/progress']" >/dev/null 2>&1
+	ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
 	ab wait "[data-testid=progress-stats]" >/dev/null 2>&1
 	expect "progress page renders" "!!document.querySelector('[data-testid=progress-stats]')"
 
@@ -345,7 +345,7 @@ if [ "$FAILED" -eq 0 ]; then
 
 	# Play Fool's mate (2 Players) so the game ends and is saved with analytics.
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
@@ -384,7 +384,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.4
 	ab click "[data-testid=replay-close]" >/dev/null 2>&1; sleep 0.4
 
-	ab click ".rail a[href='/progress']" >/dev/null 2>&1
+	ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
 	ab wait "[data-testid=saved-game]" >/dev/null 2>&1
 	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && !!r.querySelector('.res-badge') && r.dataset.mode === 'local'; })()"
 	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1')"
@@ -416,7 +416,7 @@ if [ "$FAILED" -eq 0 ]; then
 	# Mobile top bar controls and 3-row dialogs
 	visible() { echo "(() => { const e=document.querySelector('$1'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; })()"; }
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
@@ -478,10 +478,10 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.4
 	expect "phone OpponentModal closes from player row" "!document.querySelector('[data-testid=opponent-modal]')"
 
-	ab click ".tabbar a[href='/settings']" >/dev/null 2>&1
+	ab click ".tabbar a[href='/settings'], .tabbar a[href^='/settings?']" >/dev/null 2>&1
 	sleep 0.6
 	expect "other routes hide play top bar controls" "!document.querySelector('[data-testid=mobile-game-toggle]')"
-	ab click ".tabbar a[href='/']" >/dev/null 2>&1
+	ab click ".tabbar a[href='/'], .tabbar a[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 
 	ab set viewport 1280 800 >/dev/null 2>&1
@@ -597,7 +597,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "xiangqi vs bot replies cleanly (2+ plies played)" "document.querySelectorAll('.move-row .move-btn').length >= 2"
 
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click ".rail a[href='/settings']" >/dev/null 2>&1
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab wait "[data-testid=locale-vi]" >/dev/null 2>&1
 	sleep 0.4
 	ab click "[data-testid=locale-vi]" >/dev/null 2>&1
@@ -613,6 +613,52 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=color-mode-system]" >/dev/null 2>&1
 	sleep 0.3
 	expect "system appearance follows prefers-color-scheme" "(() => { const dark = matchMedia('(prefers-color-scheme: dark)').matches; return document.documentElement.dataset.colorMode === 'system' && document.documentElement.dataset.resolvedMode === (dark ? 'dark' : 'light'); })()"
+
+
+	ab open "$BASE/?game=xiangqi&mode=dark&lang=en" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.8
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	expect "param URL restores xiangqi, dark mode and English" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.lang === 'en' && location.search.includes('game=xiangqi')"
+	ab reload >/dev/null 2>&1
+	sleep 1
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	expect "reload keeps the param URL config" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.lang === 'en' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
+
+	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
+	sleep 0.4
+	expect "nav to Settings keeps config params" "location.pathname === '/settings' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
+	ab click "[data-testid=theme-sunny-meadow]" >/dev/null 2>&1
+	sleep 0.4
+	expect "changing theme writes theme into the URL" "location.search.includes('theme=sunny-meadow') && document.documentElement.dataset.theme === 'sunny-meadow'"
+	ab click "[data-testid=piece-style-merida]" >/dev/null 2>&1
+	sleep 0.3
+	expect "changing piece style writes pieces into the URL" "location.search.includes('pieces=merida') && document.documentElement.dataset.pieceStyle === 'merida'"
+
+	ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
+	sleep 0.5
+	expect "nav to Progress keeps config params" "location.pathname === '/progress' && location.search.includes('theme=sunny-meadow') && location.search.includes('lang=en')"
+	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
+	sleep 0.5
+	expect "nav to Profiles keeps config params" "location.pathname === '/profiles' && location.search.includes('mode=dark') && location.search.includes('pieces=merida')"
+
+	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.5
+	expect "nav back to Play keeps config params" "location.pathname === '/' && location.search.includes('game=xiangqi') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
+	ab click "[data-testid=flip]" >/dev/null 2>&1
+	sleep 0.4
+	expect "flip writes flip into the URL" "location.search.includes('flip=1') && document.querySelector('[data-testid=board-canvas]').dataset.flipped === 'true'"
+	ab click "[data-testid=threats]" >/dev/null 2>&1
+	sleep 0.3
+	expect "threats toggle writes threats into the URL" "location.search.includes('threats=1')"
+	ab open "$BASE/?game=nope&level=99&lang=zz&mode=purple" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.6
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	expect "invalid params fall back instead of breaking the app" "!!document.querySelector('[data-testid=board-canvas]') && ['chess','xiangqi'].includes(document.querySelector('[data-testid=board-canvas]').dataset.game) && ['en','vi'].includes(document.documentElement.lang)"
 
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { app } from '#lib/app.svelte.js';
 	import { PIECE_STYLES, pieceSvg } from '#lib/board/pieces.js';
 	import {
@@ -14,7 +15,17 @@
 	import { COLOR_MODES } from '#lib/color-mode.js';
 	import type { IconName } from '#lib/components/Icon.svelte';
 
-	const sound = $derived(app.active?.soundEnabled ?? true);
+	const sound = $derived(config.sound);
+
+	/** Write config to the URL, and remember it on the active profile as the fallback. */
+	function choose(
+		patch: Parameters<typeof setConfig>[0],
+		persist: (id: string) => Promise<unknown>
+	) {
+		void setConfig(patch);
+		const id = app.active?.id;
+		if (id) void persist(id);
+	}
 	const MODE_ICONS: Record<(typeof COLOR_MODES)[number], IconName> = {
 		light: 'sun',
 		dark: 'moon',
@@ -58,13 +69,13 @@
 						<button
 							type="button"
 							class="choice-btn"
-							aria-pressed={app.locale === loc.id}
+							aria-pressed={config.lang === loc.id}
 							data-testid="locale-{loc.id}"
 							lang={loc.id}
-							onclick={() => app.setLocale(loc.id)}
+							onclick={() => choose({ lang: loc.id }, (id) => app.update(id, { locale: loc.id }))}
 						>
 							<span>{loc.label}</span>
-							{#if app.locale === loc.id}<Icon name="check" size={15} strokeWidth={2.8} />{/if}
+							{#if config.lang === loc.id}<Icon name="check" size={15} strokeWidth={2.8} />{/if}
 						</button>
 					{/each}
 				</div>
@@ -72,7 +83,7 @@
 
 			<section class="card" data-testid="color-mode-section">
 				<h2>
-					<Icon name={app.colorMode === 'dark' ? 'moon' : 'sun'} size={17} />
+					<Icon name={config.mode === 'dark' ? 'moon' : 'sun'} size={17} />
 					<span>{t('settings.appearance')}</span>
 				</h2>
 				<div class="choice-row" role="group" aria-label={t('settings.appearance')}>
@@ -80,9 +91,9 @@
 						<button
 							type="button"
 							class="choice-btn"
-							aria-pressed={app.colorMode === mode}
+							aria-pressed={config.mode === mode}
 							data-testid="color-mode-{mode}"
-							onclick={() => app.setColorMode(mode)}
+							onclick={() => choose({ mode }, (id) => app.update(id, { colorMode: mode }))}
 						>
 							<Icon name={MODE_ICONS[mode]} size={16} />
 							<span>{t(`settings.${mode}`)}</span>
@@ -105,9 +116,10 @@
 						<button
 							type="button"
 							class="theme-card"
-							aria-pressed={app.theme === theme.id}
+							aria-pressed={config.theme === theme.id}
 							data-testid="theme-{theme.id}"
-							onclick={() => app.setTheme(theme.id)}
+							onclick={() =>
+								choose({ theme: theme.id }, (id) => app.update(id, { theme: theme.id }))}
 						>
 							<span class="swatches" aria-hidden="true">
 								{#each theme.swatches as color (color)}
@@ -116,7 +128,7 @@
 							</span>
 							<div class="theme-meta">
 								<span>{tDynamic('theme.' + theme.id + '.name')}</span>
-								{#if app.theme === theme.id}
+								{#if config.theme === theme.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
@@ -136,9 +148,10 @@
 						<button
 							type="button"
 							class="theme-card piece-style-card"
-							aria-pressed={app.pieceStyle === style.id}
+							aria-pressed={config.pieces === style.id}
 							data-testid="piece-style-{style.id}"
-							onclick={() => app.setPieceStyle(style.id)}
+							onclick={() =>
+								choose({ pieces: style.id }, (id) => app.update(id, { pieceStyle: style.id }))}
 						>
 							<span class="piece-preview" aria-hidden="true">
 								{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
@@ -153,7 +166,7 @@
 							</span>
 							<div class="theme-meta">
 								<span>{tDynamic('pieces.' + style.id + '.name')}</span>
-								{#if app.pieceStyle === style.id}
+								{#if config.pieces === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
@@ -173,9 +186,12 @@
 						<button
 							type="button"
 							class="theme-card piece-style-card"
-							aria-pressed={app.xiangqiPieceStyle === style.id}
+							aria-pressed={config.xqpieces === style.id}
 							data-testid="xiangqi-piece-style-{style.id}"
-							onclick={() => app.setXiangqiPieceStyle(style.id)}
+							onclick={() =>
+								choose({ xqpieces: style.id }, (id) =>
+									app.update(id, { xiangqiPieceStyle: style.id })
+								)}
 						>
 							<span class="piece-preview xq-preview" aria-hidden="true">
 								{#each previewPieces as [side, role] (side + role)}
@@ -186,7 +202,7 @@
 							</span>
 							<div class="theme-meta">
 								<span>{tDynamic('xqPieces.' + style.id + '.name')}</span>
-								{#if app.xiangqiPieceStyle === style.id}
+								{#if config.xqpieces === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
@@ -206,12 +222,15 @@
 						<button
 							type="button"
 							class="theme-card piece-style-card"
-							aria-pressed={app.xiangqiBoardStyle === style.id}
+							aria-pressed={config.xqboard === style.id}
 							data-testid="xiangqi-board-style-{style.id}"
-							onclick={() => app.setXiangqiBoardStyle(style.id)}
+							onclick={() =>
+								choose({ xqboard: style.id }, (id) =>
+									app.update(id, { xiangqiBoardStyle: style.id })
+								)}
 						>
 							<span class="board-preview" aria-hidden="true">
-								<svg viewBox="0 0 100 112">
+								<svg viewBox="0 0 38 40">
 									{#if style.id === 'double-frame'}
 										<rect
 											x={MX(0) - 2.6}
@@ -249,7 +268,7 @@
 							</span>
 							<div class="theme-meta">
 								<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
-								{#if app.xiangqiBoardStyle === style.id}
+								{#if config.xqboard === style.id}
 									<Icon name="check" size={15} strokeWidth={2.8} />
 								{/if}
 							</div>
@@ -273,7 +292,7 @@
 						class={['btn', { 'btn-primary': sound }]}
 						aria-pressed={sound}
 						data-testid="sound-toggle"
-						onclick={() => app.setSound(!sound)}
+						onclick={() => choose({ sound: !sound }, () => app.setSound(!sound))}
 					>
 						<Icon name={sound ? 'volume' : 'volume-x'} size={16} />
 						<span>{sound ? t('settings.soundOn') : t('settings.soundOff')}</span>

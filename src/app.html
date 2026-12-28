@@ -28,7 +28,8 @@
 		<script>
 			// Apply the saved theme before first paint to avoid a flash.
 			try {
-				var t = localStorage.getItem('kid-chess-theme');
+				var q = new URLSearchParams(location.search);
+				var t = q.get('theme') || localStorage.getItem('kid-chess-theme');
 				var themes = [
 					'classic-wood',
 					'sunny-meadow',
@@ -36,20 +37,29 @@
 					'space-explorer',
 					'dark-neon'
 				];
+				if (themes.indexOf(t) === -1) t = localStorage.getItem('kid-chess-theme');
 				if (themes.indexOf(t) !== -1) document.documentElement.setAttribute('data-theme', t);
-				var ps = localStorage.getItem('kid-chess-piece-style');
+				var ps = q.get('pieces') || localStorage.getItem('kid-chess-piece-style');
 				var styles = ['cburnett', 'merida', 'chessnut', 'totoy', 'fantasy'];
+				if (styles.indexOf(ps) === -1) ps = localStorage.getItem('kid-chess-piece-style');
 				if (styles.indexOf(ps) !== -1)
 					document.documentElement.setAttribute('data-piece-style', ps);
-				var xp = localStorage.getItem('kid-chess-xiangqi-piece-style');
+				var xp = q.get('xqpieces') || localStorage.getItem('kid-chess-xiangqi-piece-style');
+				if (['classic-wood', 'lacquer', 'porcelain', 'kid-friendly'].indexOf(xp) === -1)
+					xp = localStorage.getItem('kid-chess-xiangqi-piece-style');
 				if (['classic-wood', 'lacquer', 'porcelain', 'kid-friendly'].indexOf(xp) !== -1)
 					document.documentElement.setAttribute('data-xiangqi-piece-style', xp);
-				var xb = localStorage.getItem('kid-chess-xiangqi-board-style');
+				var xb = q.get('xqboard') || localStorage.getItem('kid-chess-xiangqi-board-style');
+				if (['double-frame', 'minimal'].indexOf(xb) === -1)
+					xb = localStorage.getItem('kid-chess-xiangqi-board-style');
 				if (['double-frame', 'minimal'].indexOf(xb) !== -1)
 					document.documentElement.setAttribute('data-xiangqi-board-style', xb);
-				var lang = localStorage.getItem('kid-chess-locale');
+				var lang = q.get('lang') || localStorage.getItem('kid-chess-locale');
+				if (lang !== 'en' && lang !== 'vi') lang = localStorage.getItem('kid-chess-locale');
 				document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'vi');
-				var cm = localStorage.getItem('kid-chess-color-mode');
+				var cm = q.get('mode') || localStorage.getItem('kid-chess-color-mode');
+				if (['light', 'dark', 'system'].indexOf(cm) === -1)
+					cm = localStorage.getItem('kid-chess-color-mode');
 				if (['light', 'dark', 'system'].indexOf(cm) === -1) cm = 'system';
 				var dark =
 					cm === 'dark' ||

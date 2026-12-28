@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+	clearConfig,
+	readParam,
+	resolveConfig,
+	serializeValue,
+	withParams,
+	writeConfig,
+	type Config
+} from './url-config.js';
+
+const fallback: Config = {
+	game: 'chess',
+	play: 'bot',
+	level: 2,
+	side: 'w',
+	flip: false,
+	threats: false,
+	think: true,
+	sound: true,
+	theme: 'classic-wood',
+	pieces: 'cburnett',
+	xqpieces: 'classic-wood',
+	xqboard: 'double-frame',
+	lang: 'vi',
+	mode: 'system'
+};
+
+describe('url config', () => {
+	it('serializes booleans as 1/0 and other values as strings', () => {
+		expect(serializeValue(true)).toBe('1');
+		expect(serializeValue(false)).toBe('0');
+		expect(serializeValue(3)).toBe('3');
+		expect(serializeValue('xiangqi')).toBe('xiangqi');
+	});
+
+	it('reads valid params and ignores missing or invalid ones', () => {
+		const p = new URLSearchParams(
+			'game=xiangqi&play=local&level=6&side=b&flip=1&threats=0&think=no&sound=1&theme=nope&pieces=totoy&xqpieces=lacquer&xqboard=minimal&lang=en&mode=dark'
+		);
+		expect(readParam(p, 'game')).toBe('xiangqi');
+		expect(readParam(p, 'play')).toBe('local');
+		expect(readParam(p, 'level')).toBe(6);
+		expect(readParam(p, 'side')).toBe('b');
+		expect(readParam(p, 'flip')).toBe(true);
+		expect(readParam(p, 'threats')).toBe(false);
+		expect(readParam(p, 'think')).toBeUndefined();
+		expect(readParam(p, 'theme')).toBeUndefined();
+		expect(readParam(p, 'lang')).toBe('en');
+		expect(readParam(new URLSearchParams('level=9'), 'level')).toBeUndefined();
+		expect(readParam(new URLSearchParams(''), 'mode')).toBeUndefined();
+	});
+
+	it('lets a valid URL param win and falls back otherwise', () => {
+		const resolved = resolveConfig(
+			new URLSearchParams('game=xiangqi&lang=en&mode=dark&level=0&theme=bad'),
+			fallback
+		);
+		expect(resolved.game).toBe('xiangqi');
+		expect(resolved.lang).toBe('en');
+		expect(resolved.mode).toBe('dark');
+		expect(resolved.level).toBe(2);
+		expect(resolved.theme).toBe('classic-wood');
+		expect(resolveConfig(new URLSearchParams(''), fallback)).toEqual(fallback);
+	});
+
+	it('writes only values that differ from the fallback and keeps other params', () => {
+		const next = writeConfig(
+			new URLSearchParams('replay=abc&game=xiangqi'),
+			{ game: 'chess', lang: 'en', flip: true, level: 2 },
+			fallback
+		);
+		expect(next.get('game')).toBeNull();
+		expect(next.get('lang')).toBe('en');
+		expect(next.get('flip')).toBe('1');
+		expect(next.get('level')).toBeNull();
+		expect(next.get('replay')).toBe('abc');
+	});
+
+	it('clears config params but keeps unrelated ones', () => {
+		const next = clearConfig(new URLSearchParams('game=xiangqi&lang=en&replay=abc'));
+		expect(next.toString()).toBe('replay=abc');
+		expect(withParams('/settings', next)).toBe('/settings?replay=abc');
+		expect(withParams('/', new URLSearchParams())).toBe('/');
+	});
+});

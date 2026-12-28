@@ -84,4 +84,9 @@
 			0 2px 6px rgba(15, 23, 42, 0.1),
 			0 0 0 1px var(--board-frame, rgba(15, 23, 42, 0.14));
 	}
+	/* Xiangqi infinite board: frameless surface that fades into the page */
+	.board-host.xiangqi :global(canvas) {
+		border-radius: 0;
+		box-shadow: none;
+	}
 </style>

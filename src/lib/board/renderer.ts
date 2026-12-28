@@ -50,6 +50,7 @@ interface Theme {
 	xqLine: string;
 	xqFrame: string;
 	xqRim: string;
+	pageBg: string;
 	xqRed: string;
 	xqBlack: string;
 	accent: string;
@@ -120,6 +121,7 @@ function readTheme(): Theme {
 		xqLine: v('--xq-line', '#3e2513'),
 		xqFrame: v('--xq-frame', '#8f5c2d'),
 		xqRim: v('--xq-rim', '#7d5027'),
+		pageBg: v('--bg', '#f5f2ec'),
 		xqRed: v('--xq-red', '#b51d1d'),
 		xqBlack: v('--xq-black', '#18232c'),
 		accent: v('--accent', '#8b5a2b'),
@@ -128,24 +130,6 @@ function readTheme(): Theme {
 }
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
-
-function roundedRectPath(
-	ctx: CanvasRenderingContext2D,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	r: number
-): void {
-	const cr = Math.min(r, w / 2, h / 2);
-	ctx.beginPath();
-	ctx.moveTo(x + cr, y);
-	ctx.arcTo(x + w, y, x + w, y + h, cr);
-	ctx.arcTo(x + w, y + h, x, y + h, cr);
-	ctx.arcTo(x, y + h, x, y, cr);
-	ctx.arcTo(x, y, x + w, y, cr);
-	ctx.closePath();
-}
 
 const pieceImages = new Map<string, HTMLImageElement>();
 let pieceImagesPromise: Promise<void> | null = null;
@@ -167,6 +151,16 @@ function preloadPieceImages(): Promise<void> {
 		)
 	).then(() => {});
 	return pieceImagesPromise;
+}
+
+function isLightColor(color: string): boolean {
+	const hex = color.trim().replace('#', '');
+	if (!/^[0-9a-f]{6}$/i.test(hex)) return true;
+	const n = parseInt(hex, 16);
+	const r = (n >> 16) & 255;
+	const g = (n >> 8) & 255;
+	const b = n & 255;
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
 }
 
 export class BoardRenderer {
@@ -420,7 +414,7 @@ export class BoardRenderer {
 			this.theme.xqBoard,
 			this.theme.xqBoard2,
 			this.theme.xqLine,
-			this.theme.xqFrame
+			this.theme.pageBg
 		].join('|');
 
 		if (this.xqBoardTex && this.xqBoardTexKey === key) return this.xqBoardTex;
@@ -437,87 +431,63 @@ export class BoardRenderer {
 		const h = this.height;
 		const cell = this.cell;
 		const pad = this.pad;
-		const cornerR = Math.max(8, cell * 0.18);
-		const { xqBoard, xqBoard2, xqGrain, xqLine, xqFrame } = this.theme;
+		const { xqBoard, xqBoard2, xqGrain, xqLine } = this.theme;
+		// Light pages: the open table is the page itself, so the surface stays clear.
+		// Dark pages: keep the light wooden surface so the dark grid lines stay readable.
+		const openTable = isLightColor(this.theme.pageBg);
 
-		// Clip to rounded board outer shape
+		// Frameless open-table surface: no clip, no outer frame; edges fade out below
 		ctx.save();
-		roundedRectPath(ctx, 0, 0, w, h, cornerR);
-		ctx.clip();
 
 		// 1. Satin warm wood base gradient (top-left lit)
-		const baseGrad = ctx.createLinearGradient(0, 0, w * 0.85, h);
-		baseGrad.addColorStop(0, xqBoard);
-		baseGrad.addColorStop(0.55, xqBoard);
-		baseGrad.addColorStop(1, xqBoard2);
-		ctx.fillStyle = baseGrad;
-		ctx.fillRect(0, 0, w, h);
+		if (!openTable) {
+			const baseGrad = ctx.createLinearGradient(0, 0, w * 0.85, h);
+			baseGrad.addColorStop(0, xqBoard);
+			baseGrad.addColorStop(0.55, xqBoard);
+			baseGrad.addColorStop(1, xqBoard2);
+			ctx.fillStyle = baseGrad;
+			ctx.fillRect(0, 0, w, h);
 
-		// 2. Subtle procedural horizontal wood-grain fibers
-		ctx.save();
-		const bands = Math.max(44, Math.round(h / 7));
-		for (let i = 0; i < bands; i++) {
-			const y0 = (i / bands) * h;
-			const seed = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
-			const frac = seed - Math.floor(seed);
-			const alpha = 0.025 + frac * 0.045;
-			const amp = 1.2 + frac * 2.8;
-			const freq = (0.008 + (i % 7) * 0.0018) * (400 / Math.max(w, 200));
-			const phase = frac * Math.PI * 2;
-			ctx.beginPath();
-			ctx.moveTo(0, y0);
-			const step = Math.max(12, w / 28);
-			for (let x = step; x <= w + step; x += step) {
-				const yy = y0 + Math.sin(x * freq + phase) * amp;
-				ctx.lineTo(x, yy);
+			// 2. Subtle procedural horizontal wood-grain fibers
+			ctx.save();
+			const bands = Math.max(44, Math.round(h / 7));
+			for (let i = 0; i < bands; i++) {
+				const y0 = (i / bands) * h;
+				const seed = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+				const frac = seed - Math.floor(seed);
+				const alpha = 0.025 + frac * 0.045;
+				const amp = 1.2 + frac * 2.8;
+				const freq = (0.008 + (i % 7) * 0.0018) * (400 / Math.max(w, 200));
+				const phase = frac * Math.PI * 2;
+				ctx.beginPath();
+				ctx.moveTo(0, y0);
+				const step = Math.max(12, w / 28);
+				for (let x = step; x <= w + step; x += step) {
+					const yy = y0 + Math.sin(x * freq + phase) * amp;
+					ctx.lineTo(x, yy);
+				}
+				ctx.strokeStyle = xqGrain;
+				ctx.globalAlpha = alpha;
+				ctx.lineWidth = 0.9 + frac * 1.9;
+				ctx.stroke();
 			}
-			ctx.strokeStyle = xqGrain;
-			ctx.globalAlpha = alpha;
-			ctx.lineWidth = 0.9 + frac * 1.9;
-			ctx.stroke();
+			ctx.restore();
+
+			// 3. Gentle warm radial vignette for tactile depth
+			const vig = ctx.createRadialGradient(
+				w * 0.45,
+				h * 0.42,
+				Math.min(w, h) * 0.22,
+				w * 0.5,
+				h * 0.5,
+				Math.max(w, h) * 0.72
+			);
+			vig.addColorStop(0, 'rgba(255, 252, 240, 0.14)');
+			vig.addColorStop(0.7, 'rgba(0, 0, 0, 0)');
+			vig.addColorStop(1, 'rgba(42, 22, 6, 0.14)');
+			ctx.fillStyle = vig;
+			ctx.fillRect(0, 0, w, h);
 		}
-		ctx.restore();
-
-		// 3. Gentle warm radial vignette for tactile depth
-		const vig = ctx.createRadialGradient(
-			w * 0.45,
-			h * 0.42,
-			Math.min(w, h) * 0.22,
-			w * 0.5,
-			h * 0.5,
-			Math.max(w, h) * 0.72
-		);
-		vig.addColorStop(0, 'rgba(255, 252, 240, 0.14)');
-		vig.addColorStop(0.7, 'rgba(0, 0, 0, 0)');
-		vig.addColorStop(1, 'rgba(42, 22, 6, 0.14)');
-		ctx.fillStyle = vig;
-		ctx.fillRect(0, 0, w, h);
-
-		// 4. Beveled wooden outer border frame
-		const frameW = Math.max(4, cell * 0.1);
-		roundedRectPath(ctx, frameW / 2, frameW / 2, w - frameW, h - frameW, Math.max(4, cornerR - 2));
-		ctx.strokeStyle = xqFrame;
-		ctx.globalAlpha = 0.72;
-		ctx.lineWidth = frameW;
-		ctx.stroke();
-		ctx.globalAlpha = 1;
-
-		// Inner top-left specular bevel & bottom-right shadow bevel
-		ctx.beginPath();
-		ctx.moveTo(frameW + 1, h - frameW - 1);
-		ctx.lineTo(frameW + 1, frameW + 1);
-		ctx.lineTo(w - frameW - 1, frameW + 1);
-		ctx.strokeStyle = 'rgba(255, 250, 236, 0.42)';
-		ctx.lineWidth = 1.25;
-		ctx.stroke();
-
-		ctx.beginPath();
-		ctx.moveTo(w - frameW - 1, frameW + 1);
-		ctx.lineTo(w - frameW - 1, h - frameW - 1);
-		ctx.lineTo(frameW + 1, h - frameW - 1);
-		ctx.strokeStyle = 'rgba(38, 20, 6, 0.22)';
-		ctx.lineWidth = 1.25;
-		ctx.stroke();
 
 		const X = (f: number) => pad + f * cell;
 		const Y = (r: number) => pad + r * cell;
@@ -627,8 +597,8 @@ export class BoardRenderer {
 			ctx.textBaseline = 'middle';
 			ctx.fillStyle = xqLine;
 			ctx.globalAlpha = 0.42;
-			const topY = Math.max(frameW + coordSize * 0.58, (Y(0) - gap) * 0.42);
-			const botY = Math.min(h - frameW - coordSize * 0.58, h - (Y(0) - gap) * 0.42);
+			const topY = Math.max(coordSize * 0.58, (Y(0) - gap) * 0.42);
+			const botY = Math.min(h - coordSize * 0.58, h - (Y(0) - gap) * 0.42);
 			for (let f = 0; f < 9; f++) {
 				const topLabel = flipped ? RED_FILES[8 - f] : BLACK_FILES[f];
 				const botLabel = flipped ? BLACK_FILES[8 - f] : RED_FILES[f];
@@ -636,6 +606,60 @@ export class BoardRenderer {
 				ctx.fillText(botLabel, X(f), botY);
 			}
 		}
+
+		// 12. Infinite board: grid lines continue past the outer border and fade out
+		const ext = Math.max(0, pad - gap - Math.max(2, cell * 0.06));
+		if (ext > 2) {
+			const fadeLine = (x1: number, y1: number, x2: number, y2: number) => {
+				const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+				grad.addColorStop(0, xqLine);
+				grad.addColorStop(1, 'transparent');
+				ctx.strokeStyle = grad;
+				ctx.beginPath();
+				ctx.moveTo(x1, y1);
+				ctx.lineTo(x2, y2);
+				ctx.stroke();
+			};
+			ctx.lineWidth = lw;
+			ctx.globalAlpha = 0.5;
+			ctx.lineCap = 'butt';
+			for (let f = 0; f < 9; f++) {
+				fadeLine(X(f), Y(0) - gap, X(f), Y(0) - gap - ext);
+				fadeLine(X(f), Y(9) + gap, X(f), Y(9) + gap + ext);
+			}
+			for (let r = 0; r < 10; r++) {
+				fadeLine(X(0) - gap, Y(r), X(0) - gap - ext, Y(r));
+				fadeLine(X(8) + gap, Y(r), X(8) + gap + ext, Y(r));
+			}
+			ctx.globalAlpha = 1;
+		}
+
+		// 13. Dissolve the wooden surface into the page background toward every edge
+		const fx = Math.max(4, pad * 0.62);
+		const fy = Math.max(4, pad * 0.62);
+		ctx.globalCompositeOperation = 'destination-out';
+		const edge = (
+			x0: number,
+			y0: number,
+			x1: number,
+			y1: number,
+			rx: number,
+			ry: number,
+			rw: number,
+			rh: number
+		) => {
+			const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+			grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+			grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.55)');
+			grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+			ctx.fillStyle = grad;
+			ctx.fillRect(rx, ry, rw, rh);
+		};
+		edge(0, 0, fx, 0, 0, 0, fx, h);
+		edge(w, 0, w - fx, 0, w - fx, 0, fx, h);
+		edge(0, 0, 0, fy, 0, 0, w, fy);
+		edge(0, h, 0, h - fy, 0, h - fy, w, fy);
+		ctx.globalCompositeOperation = 'source-over';
 
 		ctx.restore();
 

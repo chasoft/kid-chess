@@ -1,0 +1,551 @@
+<script lang="ts">
+	import Board from '#lib/board/Board.svelte';
+	import type { BoardState } from '#lib/board/renderer.js';
+	import { formatScore, toFirstPov, type Analysis, type EngineLine } from '#lib/engine/types.js';
+	import { createGame } from '#lib/game/index.js';
+	import type { PlayedMove } from '#lib/game/types.js';
+	import { formatPvFromMoves, type PvStep } from '#lib/game/variations.js';
+	import type { GameType } from '#lib/types.js';
+	import Icon from './Icon.svelte';
+
+	let {
+		open,
+		gameType,
+		baseMoves,
+		actualMove = null,
+		ply,
+		flipped = false,
+		cachedLines = null,
+		onanalyze,
+		onclose
+	}: {
+		open: boolean;
+		gameType: GameType;
+		/** Main-line moves strictly BEFORE the inspected move (length === ply - 1). */
+		baseMoves: readonly PlayedMove[];
+		/** The actual move played at this ply (if any). */
+		actualMove?: PlayedMove | null;
+		ply: number;
+		flipped?: boolean;
+		cachedLines?: EngineLine[] | null;
+		onanalyze: (fen: string) => Promise<Analysis>;
+		onclose: () => void;
+	} = $props();
+
+	let loading = $state(false);
+	let error = $state('');
+	let lines = $state<EngineLine[]>([]);
+	let selectedLine = $state(0);
+	/** 0 = base position before the move; 1..N = stepped along the selected variation PV. */
+	let step = $state(0);
+	let showActual = $state(false);
+
+	const baseGame = $derived.by(() => {
+		const g = createGame(gameType);
+		for (const m of baseMoves) g.play(m.uci);
+		return g;
+	});
+
+	const baseTurn = $derived(baseGame.turn());
+
+	const formattedLines = $derived.by(() =>
+		lines.map((line) => ({
+			...line,
+			firstPov: line.score ? toFirstPov(line.score, baseTurn) : null,
+			steps: formatPvFromMoves(gameType, baseMoves, line.pv, 6)
+		}))
+	);
+
+	const activeSteps = $derived<PvStep[]>(formattedLines[selectedLine]?.steps ?? []);
+
+	const previewGame = $derived.by(() => {
+		const g = createGame(gameType);
+		for (const m of baseMoves) g.play(m.uci);
+		if (showActual && actualMove) {
+			g.play(actualMove.uci);
+			return g;
+		}
+		for (let i = 0; i < Math.min(step, activeSteps.length); i++) {
+			g.play(activeSteps[i].uci);
+		}
+		return g;
+	});
+
+	const previewBoard = $derived.by((): BoardState => {
+		const g = previewGame;
+		const bestStep = formattedLines[0]?.steps[0];
+		const nextStep = !showActual && step < activeSteps.length ? activeSteps[step] : null;
+		const arrow =
+			step === 0 && !showActual && bestStep
+				? { from: bestStep.from, to: bestStep.to }
+				: nextStep
+					? { from: nextStep.from, to: nextStep.to }
+					: null;
+		return {
+			gameType: g.gameType,
+			files: g.files,
+			ranks: g.ranks,
+			intersections: g.intersections,
+			pieces: g.pieces(),
+			selected: null,
+			targets: [],
+			lastMove: g.lastMove(),
+			checkedKing: g.checkedKing(),
+			flipped,
+			hintArrow: arrow,
+			threats: [],
+			ply: g.history().length,
+			over: false
+		};
+	});
+
+	$effect(() => {
+		if (!open) return;
+		selectedLine = 0;
+		step = 0;
+		showActual = false;
+		error = '';
+		if (cachedLines && cachedLines.length > 0) {
+			lines = cachedLines;
+			loading = false;
+			return;
+		}
+		const fen = baseGame.fen();
+		let cancelled = false;
+		loading = true;
+		lines = [];
+		void onanalyze(fen)
+			.then((a) => {
+				if (cancelled) return;
+				lines = a.lines;
+				loading = false;
+			})
+			.catch(() => {
+				if (cancelled) return;
+				error = 'Could not analyze this position';
+				loading = false;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	function pickLineStep(lineIdx: number, moveStep: number) {
+		showActual = false;
+		selectedLine = lineIdx;
+		step = moveStep;
+	}
+
+	function prevStep() {
+		if (showActual) {
+			showActual = false;
+			step = 0;
+			return;
+		}
+		if (step > 0) step--;
+	}
+
+	function nextStep() {
+		if (showActual) {
+			showActual = false;
+			step = Math.min(1, activeSteps.length);
+			return;
+		}
+		if (step < activeSteps.length) step++;
+	}
+
+	function resetPos() {
+		showActual = false;
+		step = 0;
+	}
+
+	function onKey(e: KeyboardEvent) {
+		if (!open) return;
+		if (e.key === 'Escape') onclose();
+		else if (e.key === 'ArrowLeft') prevStep();
+		else if (e.key === 'ArrowRight') nextStep();
+	}
+
+	const moveLabel = $derived(
+		actualMove
+			? Math.ceil(ply / 2) + (actualMove.side === 'w' ? '. ' : '... ') + actualMove.label
+			: 'Move ' + ply
+	);
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+{#if open}
+	<div
+		class="modal-backdrop"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) onclose();
+		}}
+	>
+		<div
+			class="modal-panel vi-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Engine thinking and variations"
+			data-testid="variant-inspector"
+		>
+			<div class="vi-head">
+				<div class="vi-title">
+					<Icon name="branch" size={18} />
+					<div>
+						<h2>Engine Thinking · {moveLabel}</h2>
+						<p class="muted">Explore top candidate lines without changing your live game</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					class="btn vi-close"
+					aria-label="Close variations"
+					data-testid="variant-close"
+					onclick={onclose}
+				>
+					<Icon name="close" size={16} />
+				</button>
+			</div>
+
+			<div class="vi-body">
+				<div class="vi-board-col">
+					<div
+						class={['vi-board-box', { xq: gameType === 'xiangqi' }]}
+						data-testid="variant-board-wrap"
+					>
+						<Board board={previewBoard} ontap={() => {}} ondrop={() => {}} />
+					</div>
+					<div class="vi-controls">
+						<button
+							type="button"
+							class="btn"
+							data-testid="variant-reset"
+							onclick={resetPos}
+							disabled={step === 0 && !showActual}
+						>
+							<Icon name="refresh" size={14} />
+							<span>Reset</span>
+						</button>
+						<button
+							type="button"
+							class="btn"
+							data-testid="variant-prev"
+							onclick={prevStep}
+							disabled={step === 0 && !showActual}
+						>
+							<Icon name="arrow-left" size={14} />
+							<span>Prev</span>
+						</button>
+						<button
+							type="button"
+							class="btn"
+							data-testid="variant-next"
+							onclick={nextStep}
+							disabled={!showActual && step >= activeSteps.length}
+						>
+							<span>Next</span>
+							<Icon name="arrow-right" size={14} />
+						</button>
+					</div>
+				</div>
+
+				<div class="vi-lines-col">
+					{#if actualMove}
+						<button
+							type="button"
+							class={['vi-actual', { active: showActual }]}
+							data-testid="variant-actual-move"
+							onclick={() => (showActual = !showActual)}
+						>
+							<span class="vi-tag">Played</span>
+							<strong>{moveLabel}</strong>
+							<span class="muted">{showActual ? 'Showing on board' : 'Click to view'}</span>
+						</button>
+					{/if}
+
+					<div class="vi-section-label">Top Engine Variations</div>
+
+					{#if loading}
+						<div class="vi-loading" data-testid="variant-loading">
+							<span class="vi-spinner"></span>
+							<span>Calculating top variations…</span>
+						</div>
+					{:else if error}
+						<p class="vi-err">{error}</p>
+					{:else if formattedLines.length === 0}
+						<p class="muted">No variations available for this position.</p>
+					{:else}
+						<div class="vi-lines" data-testid="variant-lines">
+							{#each formattedLines as line, li (line.multipv)}
+								<div
+									class={['vi-line-card', { active: !showActual && selectedLine === li }]}
+									data-testid={'variant-line-' + li}
+								>
+									<button type="button" class="vi-line-head" onclick={() => pickLineStep(li, 1)}>
+										<span class="vi-rank">#{line.multipv}</span>
+										<span class="vi-eval">{formatScore(line.firstPov)}</span>
+										<span class="vi-best">{line.steps[0]?.label ?? line.move}</span>
+									</button>
+									<div class="vi-pv-chips">
+										{#each line.steps as s, si (si)}
+											<button
+												type="button"
+												class={[
+													'vi-chip',
+													{
+														active: !showActual && selectedLine === li && step === si + 1
+													}
+												]}
+												data-testid={'variant-chip-' + li + '-' + si}
+												onclick={() => pickLineStep(li, si + 1)}
+											>
+												{s.label}
+											</button>
+										{/each}
+									</div>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.vi-modal {
+		width: min(860px, 95vw);
+		max-height: 90dvh;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 18px;
+		overflow: hidden;
+	}
+	.vi-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		flex-shrink: 0;
+	}
+	.vi-title {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		color: var(--accent);
+	}
+	.vi-title h2 {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 800;
+		color: var(--text);
+	}
+	.vi-title p {
+		margin: 2px 0 0;
+		font-size: 12.5px;
+	}
+	.vi-close {
+		min-height: 32px;
+		width: 32px;
+		padding: 0;
+		flex-shrink: 0;
+	}
+	.vi-body {
+		display: grid;
+		grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+		gap: 16px;
+		min-height: 0;
+		flex: 1;
+		overflow: hidden;
+	}
+	.vi-board-col {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		min-height: 0;
+	}
+	.vi-board-box {
+		width: 100%;
+		aspect-ratio: 1 / 1;
+		max-height: 380px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.vi-board-box.xq {
+		aspect-ratio: 9.35 / 10.35;
+		max-height: 410px;
+	}
+	.vi-controls {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 8px;
+		width: 100%;
+	}
+	.vi-controls .btn {
+		min-height: 34px;
+		font-size: 12.5px;
+		gap: 5px;
+	}
+	.vi-lines-col {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-height: 0;
+		overflow-y: auto;
+		padding-right: 2px;
+	}
+	.vi-actual {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: 12px;
+		border: 1.5px solid var(--border);
+		background: var(--surface-2);
+		text-align: left;
+		font-size: 13px;
+	}
+	.vi-actual.active {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+	.vi-tag {
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		color: var(--muted);
+	}
+	.vi-actual .muted {
+		margin-left: auto;
+		font-size: 11.5px;
+	}
+	.vi-section-label {
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.vi-loading {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 16px;
+		border-radius: 12px;
+		background: var(--surface-2);
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--accent);
+	}
+	.vi-spinner {
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		border: 2px solid var(--accent-soft);
+		border-top-color: var(--accent);
+		animation: vi-spin 0.8s linear infinite;
+	}
+	@keyframes vi-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	.vi-err {
+		color: var(--danger);
+		font-size: 13px;
+		font-weight: 700;
+		margin: 0;
+	}
+	.vi-lines {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.vi-line-card {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 9px 11px;
+		border-radius: 12px;
+		border: 1.5px solid var(--border);
+		background: var(--surface-2);
+	}
+	.vi-line-card.active {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+	.vi-line-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border: none;
+		background: transparent;
+		padding: 0;
+		text-align: left;
+		cursor: pointer;
+	}
+	.vi-rank {
+		font-size: 11px;
+		font-weight: 800;
+		color: var(--muted);
+	}
+	.vi-eval {
+		font-size: 12px;
+		font-weight: 800;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		color: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.vi-best {
+		font-size: 14px;
+		font-weight: 800;
+		color: var(--text);
+	}
+	.vi-pv-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.vi-chip {
+		padding: 3px 8px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--text);
+		cursor: pointer;
+	}
+	.vi-chip:hover {
+		border-color: var(--accent);
+	}
+	.vi-chip.active {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: #ffffff;
+	}
+	@media (max-width: 720px) {
+		.vi-body {
+			grid-template-columns: 1fr;
+			overflow-y: auto;
+		}
+		.vi-board-box {
+			max-width: 280px;
+			margin: 0 auto;
+		}
+	}
+</style>

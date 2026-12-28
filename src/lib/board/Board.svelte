@@ -5,11 +5,13 @@
 	let {
 		board: view,
 		ontap,
-		ondrop
+		ondrop,
+		onresize
 	}: {
 		board: BoardState;
 		ontap: BoardCallbacks['onTap'];
 		ondrop: BoardCallbacks['onDrop'];
+		onresize?: BoardCallbacks['onResize'];
 	} = $props();
 
 	let host: HTMLDivElement;
@@ -24,7 +26,8 @@
 				if (cancelled) return;
 				const r = new BoardRenderer(host, {
 					onTap: (sq) => ontap(sq),
-					onDrop: (from, to) => ondrop(from, to)
+					onDrop: (from, to) => ondrop(from, to),
+					onResize: (size) => onresize?.(size)
 				});
 				await r.init();
 				if (cancelled) {

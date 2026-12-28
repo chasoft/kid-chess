@@ -87,7 +87,10 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.6
 	expect "pixi canvas mounts with size" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); return !!c && c.clientWidth > 200 && c.clientHeight > 200; })()"
 	expect "no outer page scrollbar (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	expect "board is large on desktop" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.75 * s.height && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
+	expect "left rail is flush at x=0" "(() => { const r=document.querySelector('.rail'); return !!r && Math.abs(r.getBoundingClientRect().left) <= 1; })()"
+	expect "chess board fills stage efficiently (1280x800)" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.88 * s.height && c.clientHeight >= 600 && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
+	expect "eval bar matches chess board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
+	expect "thinking arrow toggle defaults on" "document.querySelector('[data-testid=toggle-thinking-arrow]')?.getAttribute('aria-pressed') === 'true'"
 	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=opponent-bar]')?.textContent.includes('Clever Fox')"
 
 	ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
@@ -115,6 +118,8 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.8
 	expect "xiangqi 9x10 board shown" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.files === '9' && d.ranks === '10'; })()"
 	expect "no outer page scrollbar in xiangqi" "document.documentElement.scrollHeight <= window.innerHeight"
+	expect "xiangqi board fills stage efficiently (1280x800)" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.90 * s.height; })()"
+	expect "eval bar matches xiangqi board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	play_move h2 e2
 		expect "xiangqi move updates history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. 炮二平五'"
 	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').textContent.includes(\"Black's turn\")"
@@ -154,7 +159,26 @@ if [ "$FAILED" -eq 0 ]; then
 		[ -n "$HINT" ] && break
 		sleep 0.4
 	done
-	expect "hint draws an arrow" "(document.querySelector('[data-testid=board-canvas]').dataset.hint || '').length >= 4"
+	expect "hint draws an arrow with coach PV tip" "(document.querySelector('[data-testid=board-canvas]').dataset.hint || '').length >= 4 && (document.querySelector('[data-testid=hint-tip]')?.textContent || '').includes('Best:')"
+	ab click "[data-testid=move-ply-1]" >/dev/null 2>&1
+	sleep 0.4
+	expect "clicking past move enters history view" "!!document.querySelector('[data-testid=history-banner]')"
+	play_move c7 c5
+	sleep 0.4
+	expect "playing alternate move creates variation branch" "!!document.querySelector('[data-testid=variation-branch]') && document.querySelector('[data-testid=variation-branch]').textContent.includes('c5')"
+	ab click "[data-testid=back-to-live]" >/dev/null 2>&1
+	sleep 0.3
+	expect "back to live exits history view" "!document.querySelector('[data-testid=history-banner]')"
+	ab click "[data-testid=inspect-move-1]" >/dev/null 2>&1
+	ab wait "[data-testid=variant-inspector]" >/dev/null 2>&1
+	for _ in $(seq 1 30); do
+		[ "$(ab eval "document.querySelectorAll('[data-testid^=variant-line-]').length >= 1" 2>&1 | tail -n 1)" = "true" ] && break
+		sleep 0.4
+	done
+	expect "variant inspector shows separate board and engine lines" "!!document.querySelector('[data-testid=variant-board-wrap] [data-testid=board-canvas]') && document.querySelectorAll('[data-testid^=variant-line-]').length >= 1"
+	ab click "[data-testid=variant-close]" >/dev/null 2>&1
+	sleep 0.3
+	expect "variant inspector closes cleanly" "!document.querySelector('[data-testid=variant-inspector]')"
 	expect "no outer page scrollbar in vs bot (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	sleep 0.4

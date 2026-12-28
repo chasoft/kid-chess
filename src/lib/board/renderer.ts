@@ -24,6 +24,8 @@ export interface BoardState {
 	flipped: boolean;
 	/** Optional arrow overlay, e.g. an engine hint. */
 	hintArrow?: { from: string; to: string } | null;
+	/** Live engine thinking arrow while searching (cyan/indigo, distinct from hintArrow). */
+	thinkingArrow?: { from: string; to: string } | null;
 	/** Friendly pieces in danger, drawn with an amber warning ring. */
 	threats?: string[];
 	/** Changes whenever a new move lands, so the renderer can animate it. */
@@ -34,6 +36,7 @@ export interface BoardState {
 export interface BoardCallbacks {
 	onTap(square: string): void;
 	onDrop(from: string, to: string): void;
+	onResize?(size: { width: number; height: number }): void;
 }
 
 interface Theme {
@@ -336,6 +339,7 @@ export class BoardRenderer {
 		c.dataset.ranks = String(s.ranks);
 		c.dataset.flipped = String(s.flipped);
 		c.dataset.game = s.gameType;
+		this.cb.onResize?.({ width: Math.round(this.width), height: Math.round(this.height) });
 		this.redrawAll();
 	}
 
@@ -393,6 +397,9 @@ export class BoardRenderer {
 		const c = this.app.canvas;
 		c.dataset.hint = this.state.hintArrow
 			? this.state.hintArrow.from + this.state.hintArrow.to
+			: '';
+		c.dataset.thinking = this.state.thinkingArrow
+			? this.state.thinkingArrow.from + this.state.thinkingArrow.to
 			: '';
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
@@ -770,7 +777,7 @@ export class BoardRenderer {
 			}
 		}
 
-		if (s.selected) {
+		if (s.selected && s.pieces.some((p) => p.square === s.selected)) {
 			if (s.intersections) {
 				const c = this.center(s.selected);
 				if (c) {
@@ -835,6 +842,58 @@ export class BoardRenderer {
 				});
 			} else {
 				g.circle(c.x, c.y, this.cell * 0.145).fill({ color: '#0f172a', alpha: 0.22 });
+			}
+		}
+
+		if (s.thinkingArrow) {
+			const a = this.center(s.thinkingArrow.from);
+			const b = this.center(s.thinkingArrow.to);
+			if (a && b) {
+				const dx = b.x - a.x;
+				const dy = b.y - a.y;
+				const len = Math.hypot(dx, dy);
+				if (len > 4) {
+					const ux = dx / len;
+					const uy = dy / len;
+					const head = this.cell * 0.3;
+					const shaftW = Math.max(4, this.cell * 0.11);
+					const startX = a.x + ux * this.cell * 0.16;
+					const startY = a.y + uy * this.cell * 0.16;
+					const tipX = b.x - ux * this.cell * 0.08;
+					const tipY = b.y - uy * this.cell * 0.08;
+					const endX = tipX - ux * head * 0.72;
+					const endY = tipY - uy * head * 0.72;
+					g.moveTo(startX, startY)
+						.lineTo(endX, endY)
+						.stroke({
+							color: '#38bdf8',
+							width: shaftW * 1.9,
+							alpha: 0.24,
+							cap: 'round'
+						});
+					const segLen = Math.max(8, this.cell * 0.19);
+					const gapLen = Math.max(5, this.cell * 0.11);
+					const total = Math.hypot(endX - startX, endY - startY);
+					let d = 0;
+					while (d < total) {
+						const d2 = Math.min(total, d + segLen);
+						g.moveTo(startX + ux * d, startY + uy * d)
+							.lineTo(startX + ux * d2, startY + uy * d2)
+							.stroke({
+								color: '#0284c7',
+								width: shaftW,
+								alpha: 0.78,
+								cap: 'round'
+							});
+						d = d2 + gapLen;
+					}
+					const px = -uy * head * 0.54;
+					const py = ux * head * 0.54;
+					g.poly([tipX, tipY, endX + px, endY + py, endX - px, endY - py]).fill({
+						color: '#0284c7',
+						alpha: 0.84
+					});
+				}
 			}
 		}
 

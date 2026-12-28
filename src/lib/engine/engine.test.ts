@@ -7,6 +7,9 @@ import {
 	formatScore,
 	parseBestMove,
 	parseInfo,
+	coachHintOptions,
+	collectMultiPvLines,
+	multiPvOptions,
 	scoreToCp,
 	toFirstPov
 } from './types.js';
@@ -130,5 +133,31 @@ describe('hanging pieces', () => {
 				'w'
 			)
 		).toEqual([]);
+	});
+});
+
+describe('multi-pv and strong coach options', () => {
+	it('collects deepest MultiPV lines sorted by rank', () => {
+		const infos = [
+			parseInfo('info depth 6 multipv 1 score cp 35 pv e2e4 e7e5'),
+			parseInfo('info depth 6 multipv 2 score cp 20 pv d2d4 d7d5'),
+			parseInfo('info depth 10 multipv 1 score cp 42 pv e2e4 c7c5 g1f3'),
+			parseInfo('info depth 10 multipv 2 score cp 28 pv d2d4 g8f6'),
+			parseInfo('info depth 10 multipv 3 score cp 15 pv g1f3 d7d5')
+		].filter((x): x is NonNullable<typeof x> => x !== null);
+		const lines = collectMultiPvLines(infos);
+		expect(lines).toHaveLength(3);
+		expect(lines[0]).toMatchObject({ multipv: 1, move: 'e2e4', pv: ['e2e4', 'c7c5', 'g1f3'] });
+		expect(lines[1]).toMatchObject({ multipv: 2, move: 'd2d4' });
+		expect(lines[2]).toMatchObject({ multipv: 3, move: 'g1f3' });
+	});
+
+	it('uses stronger depth for coach hints than casual bot presets', () => {
+		const chessHint = coachHintOptions('chess');
+		const xqHint = coachHintOptions('xiangqi');
+		expect(chessHint.depth).toBeGreaterThan(getLevel(4).depth);
+		expect(xqHint.depth).toBeGreaterThan(getLevel(4).depth);
+		expect(multiPvOptions('chess').multiPV).toBe(3);
+		expect(multiPvOptions('xiangqi').multiPV).toBe(3);
 	});
 });

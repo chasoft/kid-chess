@@ -940,6 +940,8 @@
 							<strong class="strip-name" data-testid="level-name">
 								{mode === 'bot' ? currentBot.name : 'Player 2 (' + sideName(topSide) + ')'}
 							</strong>
+						</div>
+						<div class="strip-sub-row">
 							{#if mode === 'bot'}
 								<span class="elo-chip">~{currentBot.elo}</span>
 								<span class="mini-stars" aria-label={'Level ' + currentBot.level}>
@@ -947,6 +949,8 @@
 										<Icon name="star-filled" size={10} />
 									{/each}
 								</span>
+							{:else}
+								<span class="elo-chip">Pass & Play</span>
 							{/if}
 							{#if thinking}
 								<span class="thinking-pill">
@@ -958,14 +962,14 @@
 							{:else if engineNote}
 								<span class="thinking-pill warn">{engineNote}</span>
 							{/if}
-						</div>
-						<div class="strip-caps" data-testid="captured">
-							{#each captured[topSide] as role, i (i)}
-								<span class="cap-glyph">{icon(role, topSide === 'w' ? 'b' : 'w')}</span>
-							{/each}
-							{#if topMatLead > 0}
-								<span class="mat-plus">+{topMatLead}</span>
-							{/if}
+							<div class="strip-caps" data-testid="captured">
+								{#each captured[topSide] as role, i (i)}
+									<span class="cap-glyph">{icon(role, topSide === 'w' ? 'b' : 'w')}</span>
+								{/each}
+								{#if topMatLead > 0}
+									<span class="mat-plus">+{topMatLead}</span>
+								{/if}
+							</div>
 						</div>
 					</div>
 				</div>
@@ -1023,6 +1027,8 @@
 									You ({sideName(bottomSide)})
 								{/if}
 							</strong>
+						</div>
+						<div class="strip-sub-row">
 							<span
 								class={[
 									'side-tag',
@@ -1037,14 +1043,14 @@
 							{#if !app.active}
 								<a class="quick-profile-link" href={resolve('/profiles')}>Sign in</a>
 							{/if}
-						</div>
-						<div class="strip-caps">
-							{#each captured[bottomSide] as role, i (i)}
-								<span class="cap-glyph">{icon(role, bottomSide === 'w' ? 'b' : 'w')}</span>
-							{/each}
-							{#if bottomMatLead > 0}
-								<span class="mat-plus">+{bottomMatLead}</span>
-							{/if}
+							<div class="strip-caps">
+								{#each captured[bottomSide] as role, i (i)}
+									<span class="cap-glyph">{icon(role, bottomSide === 'w' ? 'b' : 'w')}</span>
+								{/each}
+								{#if bottomMatLead > 0}
+									<span class="mat-plus">+{bottomMatLead}</span>
+								{/if}
+							</div>
 						</div>
 					</div>
 				</div>
@@ -1603,8 +1609,19 @@
 	.strip-meta {
 		display: flex;
 		flex-direction: column;
-		gap: 1px;
+		justify-content: center;
+		gap: 2px;
 		min-width: 0;
+		flex: 1;
+	}
+
+	.strip-sub-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		min-height: 16px;
+		flex-wrap: nowrap;
 	}
 
 	.strip-name-row {
@@ -1680,7 +1697,7 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		min-height: 16px;
+		min-height: 0;
 		font-size: 13px;
 		line-height: 1;
 		color: var(--muted);
@@ -1734,6 +1751,8 @@
 		font-weight: 700;
 		color: var(--accent);
 		text-decoration: none;
+		white-space: nowrap;
+		flex-shrink: 0;
 	}
 
 	.quick-profile-link:hover {

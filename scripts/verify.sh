@@ -135,6 +135,12 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 390 844 >/dev/null 2>&1
 	sleep 0.8
 	expect "no outer page scrollbar (phone)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
+	sleep 0.2
+	expect "phone strips have a second metadata row" "(() => { const o=document.querySelector('[data-testid=opponent-bar] .strip-sub-row'); const p=document.querySelector('[data-testid=player-bar] .strip-sub-row'); return !!o && !!p; })()"
+	expect "phone strip names sit alone on row 1" "(() => { const rows=[...document.querySelectorAll('.player-strip .strip-name-row')]; return rows.length === 2 && rows.every(r => r.children.length === 1 && r.firstElementChild.classList.contains('strip-name')); })()"
+	expect "phone metadata sits below the name" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const n=bar.querySelector('.strip-name').getBoundingClientRect(); const sub=bar.querySelector('.strip-sub-row').getBoundingClientRect(); return sub.top >= n.bottom - 1 && sub.height > 0; }); })()"
+	expect "phone strips have no horizontal overflow" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const sub=bar.querySelector('.strip-sub-row'); return bar.scrollWidth <= bar.clientWidth + 1 && sub.scrollWidth <= sub.clientWidth + 1; }); })()"
+	expect "phone Sign in fits inside player bar" "(() => { const bar=document.querySelector('[data-testid=player-bar]').getBoundingClientRect(); const a=[...document.querySelectorAll('[data-testid=player-bar] .strip-sub-row a')].find(x => x.textContent.trim() === 'Sign in'); if (!a) return false; const r=a.getBoundingClientRect(); return r.width > 30 && r.left >= bar.left - 1 && r.right <= bar.right - 1 && a.scrollWidth <= a.clientWidth + 1; })()"
 	ab set viewport 1024 1366 >/dev/null 2>&1
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
 	sleep 0.5

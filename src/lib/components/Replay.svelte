@@ -2,6 +2,7 @@
 	import Board from '#lib/board/Board.svelte';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -20,7 +21,7 @@
 		title,
 		flipped = false,
 		onclose,
-		closeLabel = '✕ Close'
+		closeLabel = 'Close'
 	}: {
 		gameType: GameType;
 		moves: string;
@@ -82,20 +83,24 @@
 		<div class="head">
 			<strong class="title" data-testid="replay-title">{title}</strong>
 			<button type="button" class="btn" data-testid="replay-close" onclick={onclose}>
-				{closeLabel}
+				<Icon name="close" size={14} />
+				<span>{closeLabel}</span>
 			</button>
 		</div>
 
 		<div class="summary-line">
 			<span class="acc" data-testid="replay-accuracy">
-				🎯 {accuracy === null ? '–' : accuracy + '%'}
+				<Icon name="target" size={14} />
+				{accuracy === null ? '–' : accuracy + '%'}
 			</span>
-			{#each MOVE_QUALITIES as q (q)}
-				<span class="pill" title={QUALITY_INFO[q].label} style:--c={QUALITY_INFO[q].color}>
-					{QUALITY_INFO[q].icon}
-					{moveCounts[q]}
-				</span>
-			{/each}
+			<div class="q-pills">
+				{#each MOVE_QUALITIES as q (q)}
+					<span class="q-pill" title={QUALITY_INFO[q].label} style:--c={QUALITY_INFO[q].color}>
+						<span class="q-pill-dot"></span>
+						<span>{moveCounts[q]}</span>
+					</span>
+				{/each}
+			</div>
 		</div>
 
 		<div class="graph-box">
@@ -108,7 +113,7 @@
 			{:else}
 				{Math.ceil(at / 2)}. {frame.side === 'b' ? '… ' : ''}{frame.label}
 				{#if point?.quality}
-					· {QUALITY_INFO[point.quality].icon} {QUALITY_INFO[point.quality].label}
+					· {QUALITY_INFO[point.quality].label}
 				{/if}
 			{/if}
 			<span class="muted">({at}/{lastPly})</span>
@@ -123,7 +128,7 @@
 				onclick={() => go(0)}
 				disabled={at === 0}
 			>
-				⏮
+				<Icon name="skip-back" size={15} />
 			</button>
 			<button
 				type="button"
@@ -133,7 +138,7 @@
 				onclick={() => go(at - 1)}
 				disabled={at === 0}
 			>
-				◀
+				<Icon name="arrow-left" size={15} />
 			</button>
 			<button
 				type="button"
@@ -143,7 +148,7 @@
 				onclick={() => go(at + 1)}
 				disabled={at === lastPly}
 			>
-				▶
+				<Icon name="arrow-right" size={15} />
 			</button>
 			<button
 				type="button"
@@ -153,23 +158,24 @@
 				onclick={() => go(lastPly)}
 				disabled={at === lastPly}
 			>
-				⏭
+				<Icon name="skip-forward" size={15} />
 			</button>
 		</div>
 
 		<ol class="moves" data-testid="replay-moves">
 			{#each built.frames.slice(1) as f (f.ply)}
+				{@const ev = evals.find((e) => e.ply === f.ply)}
 				<li>
 					<button
 						type="button"
-						class:active={f.ply === at}
+						class={['mv', { current: at === f.ply }]}
 						data-testid={'replay-ply-' + f.ply}
 						onclick={() => go(f.ply)}
 					>
-						{#if f.side === 'w'}<span class="num">{Math.ceil(f.ply / 2)}.</span>{/if}
-						{f.label}
-						{#if evals.find((e) => e.ply === f.ply)?.quality}
-							{QUALITY_INFO[evals.find((e) => e.ply === f.ply)!.quality!].icon}
+						<span class="muted">{f.side === 'w' ? Math.ceil(f.ply / 2) + '.' : ''}</span>
+						<span>{f.label}</span>
+						{#if ev?.quality}
+							<span class="q-dot" style:background={QUALITY_INFO[ev.quality].color}></span>
 						{/if}
 					</button>
 				</li>
@@ -180,143 +186,154 @@
 
 <style>
 	.replay {
-		flex: 1;
-		min-height: 0;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) auto;
-		gap: 8px;
+		grid-template-columns: minmax(0, 1fr) 336px;
+		gap: 16px;
+		height: 100%;
+		padding: 14px 18px;
+		overflow: hidden;
 	}
 	.stage {
 		min-width: 0;
 		min-height: 0;
 		display: flex;
-		align-items: stretch;
+		align-items: center;
 		justify-content: center;
 	}
 	.panel {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px;
-		align-items: center;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-height: 0;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 18px;
+		padding: 14px;
+		box-shadow: var(--shadow);
+		overflow: hidden;
 	}
 	.head {
-		grid-column: 1 / -1;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
 	}
 	.title {
+		font-size: 14px;
+		font-weight: 800;
+		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.head .btn {
-		min-height: 40px;
-		padding: 4px 12px;
 	}
 	.summary-line {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
 		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		flex-wrap: wrap;
 	}
 	.acc {
-		font-weight: 900;
-	}
-	.pill {
-		font-size: 0.78rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		font-weight: 800;
-		padding: 1px 6px;
+		font-size: 13.5px;
+	}
+	.q-pills {
+		display: flex;
+		gap: 5px;
+		flex-wrap: wrap;
+	}
+	.q-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 7px;
 		border-radius: 999px;
-		border: 2px solid var(--c);
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		font-size: 11px;
+		font-weight: 800;
+	}
+	.q-pill-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--c);
 	}
 	.graph-box {
-		height: 64px;
-		grid-column: 1 / -1;
+		height: 76px;
+		flex-shrink: 0;
 	}
 	.now {
 		margin: 0;
-		font-weight: 800;
-		font-size: 0.9rem;
+		font-size: 13px;
+		font-weight: 700;
+		padding: 7px 10px;
+		border-radius: 10px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
 	}
 	.controls {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 4px;
-	}
-	.controls .btn {
-		min-height: 44px;
-		padding: 4px;
-		font-size: 1.1rem;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 6px;
 	}
 	.moves {
-		grid-column: 1 / -1;
 		list-style: none;
 		margin: 0;
 		padding: 4px;
-		height: 44px;
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px 4px;
 		align-content: flex-start;
-		overflow-y: auto;
-		background: var(--surface-2);
+		gap: 4px;
 		border-radius: 12px;
+		background: var(--bg);
+		border: 1px solid var(--border);
 	}
-	.moves button {
-		border: 0;
-		background: transparent;
-		color: var(--text);
-		font: inherit;
-		font-weight: 700;
-		padding: 2px 6px;
+	.mv {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 4px 8px;
 		border-radius: 8px;
-		cursor: pointer;
+		border: 1px solid transparent;
+		background: transparent;
+		font-size: 12.5px;
+		font-weight: 700;
 	}
-	.moves button.active {
-		background: var(--accent);
-		color: var(--accent-text);
+	.mv:hover {
+		background: var(--surface-2);
 	}
-	.num {
-		color: var(--muted);
+	.mv.current {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
 	}
-
-	@media (orientation: landscape) and (min-width: 768px) {
+	.q-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+	}
+	@media (max-width: 899px) {
 		.replay {
-			grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 360px);
-			grid-template-rows: minmax(0, 1fr);
-			gap: 12px;
+			grid-template-columns: 1fr;
+			grid-template-rows: minmax(0, 1fr) auto;
+			padding: 8px 10px;
+			gap: 8px;
 		}
 		.panel {
-			display: flex;
-			flex-direction: column;
-			align-items: stretch;
-			gap: 10px;
-			padding: 12px;
-			background: var(--surface);
-			border: 2px solid var(--border);
-			border-radius: 22px;
-			overflow: hidden;
-		}
-		.graph-box {
-			height: 120px;
-			flex: none;
+			padding: 10px;
+			gap: 8px;
 		}
 		.moves {
-			flex: 1;
-			height: auto;
-			min-height: 40px;
+			display: none;
 		}
-	}
-
-	@media (min-width: 601px) and (orientation: portrait) {
 		.graph-box {
-			height: 96px;
-		}
-		.moves {
-			height: 72px;
+			height: 54px;
 		}
 	}
 </style>

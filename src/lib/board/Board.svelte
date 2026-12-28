@@ -56,7 +56,7 @@
 	data-testid="board-host"
 >
 	{#if failed}
-		<p class="notice">😢 The board could not start. Please reload the page.</p>
+		<p class="notice">The board could not start. Please reload the page.</p>
 	{/if}
 </div>
 
@@ -68,11 +68,17 @@
 		justify-content: center;
 		width: 100%;
 		height: 100%;
-		margin: 0 auto;
+		min-width: 0;
+		min-height: 0;
 		touch-action: none;
 		user-select: none;
 		-webkit-user-select: none;
-		border-radius: 12px;
-		overflow: hidden;
+	}
+	.board-host :global(canvas) {
+		border-radius: 10px;
+		box-shadow:
+			0 10px 28px rgba(15, 23, 42, 0.18),
+			0 2px 6px rgba(15, 23, 42, 0.1),
+			0 0 0 1px var(--board-frame, rgba(15, 23, 42, 0.14));
 	}
 </style>

@@ -1,0 +1,176 @@
+import { db } from '#lib/db.js';
+import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
+
+export const BACKUP_FORMAT = 'kidchess';
+export const BACKUP_VERSION = 1;
+
+export interface Backup {
+	format: typeof BACKUP_FORMAT;
+	version: typeof BACKUP_VERSION;
+	exportedAt: string;
+	profiles: Profile[];
+	games: Game[];
+}
+
+export interface MergeSummary {
+	profilesAdded: number;
+	profilesUpdated: number;
+	profilesKept: number;
+	gamesAdded: number;
+	gamesUpdated: number;
+	gamesKept: number;
+	skipped: number;
+}
+
+export class BackupError extends Error {}
+
+export async function exportBackup(): Promise<Backup> {
+	const [profiles, games] = await Promise.all([db.profiles.toArray(), db.games.toArray()]);
+	return {
+		format: BACKUP_FORMAT,
+		version: BACKUP_VERSION,
+		exportedAt: new Date().toISOString(),
+		profiles,
+		games
+	};
+}
+
+export function backupFileName(date = new Date()): string {
+	return `kid-chess-${date.toISOString().slice(0, 10)}.kidchess.json`;
+}
+
+const isString = (v: unknown): v is string => typeof v === 'string';
+const isDate = (v: unknown): v is string => isString(v) && !Number.isNaN(Date.parse(v));
+
+function isProfile(v: unknown): v is Profile {
+	if (typeof v !== 'object' || v === null) return false;
+	const p = v as Record<string, unknown>;
+	const pinOk =
+		(p.pinHash === undefined && p.pinSalt === undefined) ||
+		(isString(p.pinHash) && isString(p.pinSalt));
+	return (
+		isString(p.id) &&
+		p.id.length > 0 &&
+		isString(p.name) &&
+		isString(p.avatar) &&
+		isThemeId(p.theme) &&
+		isGameType(p.preferredGame) &&
+		typeof p.soundEnabled === 'boolean' &&
+		pinOk &&
+		isDate(p.createdAt) &&
+		isDate(p.updatedAt)
+	);
+}
+
+function isGame(v: unknown): v is Game {
+	if (typeof v !== 'object' || v === null) return false;
+	const g = v as Record<string, unknown>;
+	return (
+		isString(g.id) &&
+		g.id.length > 0 &&
+		isString(g.profileId) &&
+		isGameType(g.gameType) &&
+		isString(g.result) &&
+		isString(g.moves) &&
+		(g.accuracy === null || typeof g.accuracy === 'number') &&
+		isDate(g.createdAt) &&
+		isDate(g.updatedAt)
+	);
+}
+
+/** Parse and validate a backup file. Throws BackupError with a kid-readable message. */
+export function parseBackup(text: string): { backup: Backup; skipped: number } {
+	let data: unknown;
+	try {
+		data = JSON.parse(text);
+	} catch {
+		throw new BackupError('This file is not a Kid Chess backup (invalid JSON).');
+	}
+	if (typeof data !== 'object' || data === null) {
+		throw new BackupError('This file is not a Kid Chess backup.');
+	}
+	const d = data as Record<string, unknown>;
+	if (d.format !== BACKUP_FORMAT) {
+		throw new BackupError('This file is not a Kid Chess backup.');
+	}
+	if (d.version !== BACKUP_VERSION) {
+		throw new BackupError(`Unsupported backup version: ${String(d.version)}.`);
+	}
+	if (!Array.isArray(d.profiles) || !Array.isArray(d.games)) {
+		throw new BackupError('This backup is missing profiles or games.');
+	}
+	const profiles = d.profiles.filter(isProfile);
+	const games = d.games.filter(isGame);
+	const skipped = d.profiles.length - profiles.length + (d.games.length - games.length);
+	if (skipped > 0 && profiles.length === 0 && games.length === 0) {
+		throw new BackupError('This backup has no valid profiles or games.');
+	}
+	return {
+		backup: {
+			format: BACKUP_FORMAT,
+			version: BACKUP_VERSION,
+			exportedAt: isString(d.exportedAt) ? d.exportedAt : '',
+			profiles,
+			games
+		},
+		skipped
+	};
+}
+
+function newer(a: string, b: string): boolean {
+	return Date.parse(a) > Date.parse(b);
+}
+
+/**
+ * Smart merge: records are matched by id; the copy with the newer updatedAt wins.
+ * Local records missing from the file are never deleted.
+ */
+export async function importBackup(text: string): Promise<MergeSummary> {
+	const { backup, skipped } = parseBackup(text);
+	const summary: MergeSummary = {
+		profilesAdded: 0,
+		profilesUpdated: 0,
+		profilesKept: 0,
+		gamesAdded: 0,
+		gamesUpdated: 0,
+		gamesKept: 0,
+		skipped
+	};
+
+	await db.transaction('rw', db.profiles, db.games, async () => {
+		for (const incoming of backup.profiles) {
+			const local = await db.profiles.get(incoming.id);
+			if (!local) {
+				await db.profiles.add(incoming);
+				summary.profilesAdded++;
+			} else if (newer(incoming.updatedAt, local.updatedAt)) {
+				await db.profiles.put(incoming);
+				summary.profilesUpdated++;
+			} else {
+				summary.profilesKept++;
+			}
+		}
+		for (const incoming of backup.games) {
+			const local = await db.games.get(incoming.id);
+			if (!local) {
+				await db.games.add(incoming);
+				summary.gamesAdded++;
+			} else if (newer(incoming.updatedAt, local.updatedAt)) {
+				await db.games.put(incoming);
+				summary.gamesUpdated++;
+			} else {
+				summary.gamesKept++;
+			}
+		}
+	});
+	return summary;
+}
+
+export function describeSummary(s: MergeSummary): string {
+	const parts = [
+		`Profiles: ${s.profilesAdded} added, ${s.profilesUpdated} updated, ${s.profilesKept} kept`,
+		`Games: ${s.gamesAdded} added, ${s.gamesUpdated} updated, ${s.gamesKept} kept`
+	];
+	if (s.skipped) parts.push(`${s.skipped} invalid item${s.skipped === 1 ? '' : 's'} skipped`);
+	return parts.join(' · ');
+}

@@ -1,0 +1,17 @@
+{
+	"name": "Kid Chess — Practice chess to beat your dad",
+	"short_name": "Kid Chess",
+	"description": "Practice chess and xiangqi, learn from engines, and track your progress.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#f4fbdc",
+	"theme_color": "#3d8b2f",
+	"icons": [
+		{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+		{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

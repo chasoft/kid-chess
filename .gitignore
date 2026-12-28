@@ -22,3 +22,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Engine binaries fetched by scripts/fetch-engines.mjs
+/static/engines/

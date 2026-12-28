@@ -12,7 +12,9 @@ const SHELL = resolve('/');
 const PRECACHE = [
 	SHELL,
 	...immutable.map((asset) => resolve(asset.path)),
-	...assets.map((asset) => resolve(asset.path))
+	...assets
+		.filter((asset) => !asset.path.startsWith('engines/'))
+		.map((asset) => resolve(asset.path))
 ];
 
 self.addEventListener('install', (event) => {

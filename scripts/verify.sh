@@ -301,6 +301,84 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "deep link /settings serves app" "(async () => await fetch('/settings').then(r => r.ok && r.text()).then(t => t.includes('Kid Chess')))()"
 	expect "isolation headers" "crossOriginIsolated === true"
 
+	# Mobile top bar controls and 3-row dialogs
+	visible() { echo "(() => { const e=document.querySelector('$1'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; })()"; }
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab click ".rail a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.8
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+	expect "desktop keeps game switch, mode switch and opponent card" "$(visible '[data-testid=game-chess]') && $(visible '[data-testid=mode-bot]') && $(visible '[data-testid=choose-opponent]')"
+	expect "desktop hides mobile top bar controls" "!document.querySelector('[data-testid=mobile-game-toggle]') || getComputedStyle(document.querySelector('.topbar')).display === 'none'"
+	ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	sleep 0.4
+	expect "desktop OpponentModal panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=opponent-modal]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
+	expect "desktop OpponentModal footer pinned inside panel" "(() => { const p=document.querySelector('[data-testid=opponent-modal]').getBoundingClientRect(); const f=document.querySelector('[data-testid=modal-start-game]').getBoundingClientRect(); return f.bottom <= p.bottom + 1 && f.top >= p.top; })()"
+	ab click "[data-testid=opponent-modal] .icon-close" >/dev/null 2>&1
+	sleep 0.3
+
+	ab set viewport 820 1180 >/dev/null 2>&1
+	sleep 0.8
+	expect "iPad portrait shows top bar toggle and opponent badge" "$(visible '[data-testid=mobile-game-toggle]') && $(visible '[data-testid=mobile-opponent-badge]')"
+	expect "iPad portrait hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=choose-opponent]')"
+	expect "no outer page scrollbar on iPad play" "$NOSCROLL"
+
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.8
+	expect "phone top bar shows game toggle and opponent badge" "$(visible '[data-testid=mobile-game-toggle]') && $(visible '[data-testid=mobile-opponent-badge]')"
+	expect "phone top bar controls sit inside the top bar on one row" "(() => { const t=document.querySelector('.topbar').getBoundingClientRect(); return ['mobile-game-toggle','mobile-opponent-badge','active-profile'].every(id => { const r=document.querySelector('[data-testid='+id+']').getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.right <= window.innerWidth; }) && document.querySelector('.topbar').scrollWidth <= document.querySelector('.topbar').clientWidth + 1; })()"
+	expect "phone hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=mode-bot]') && !$(visible '[data-testid=choose-opponent]')"
+	G0="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.game" 2>&1 | tail -n 1 | tr -d '\"')"
+	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+	sleep 0.9
+	expect "phone game toggle switches Chess and Xiangqi" "document.querySelector('[data-testid=board-canvas]').dataset.game !== '$G0'"
+	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+	sleep 0.9
+	expect "phone game toggle switches back" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
+	ab click "[data-testid=mobile-opponent-badge]" >/dev/null 2>&1
+	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
+	sleep 0.5
+	expect "phone opponent badge opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
+	expect "phone OpponentModal is full viewport" "(() => { const r=document.querySelector('[data-testid=opponent-modal]').getBoundingClientRect(); return r.width >= 388 && r.height >= 840 && r.left <= 1 && r.top <= 1; })()"
+	expect "phone OpponentModal panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=opponent-modal]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
+	expect "phone OpponentModal body is the scroll container" "(() => { const b=document.querySelector('[data-testid=opponent-modal-body]'); return !!b && getComputedStyle(b).overflowY === 'auto'; })()"
+	expect "phone OpponentModal header and footer pinned" "(() => { const m=document.querySelector('[data-testid=opponent-modal]'); const h=m.querySelector('.modal-head').getBoundingClientRect(); const f=m.querySelector('.modal-foot').getBoundingClientRect(); const b=m.querySelector('.modal-body').getBoundingClientRect(); return h.top >= 0 && f.bottom <= window.innerHeight + 1 && b.top >= h.bottom - 1 && b.bottom <= f.top + 1; })()"
+	expect "no outer page scrollbar with phone OpponentModal" "$NOSCROLL"
+	ab click "[data-testid=modal-start-game]" >/dev/null 2>&1
+	sleep 0.5
+	expect "phone OpponentModal closes after Start Game" "!document.querySelector('[data-testid=opponent-modal]')"
+
+	ab click ".tabbar a[href='/settings']" >/dev/null 2>&1
+	sleep 0.6
+	expect "other routes hide play top bar controls" "!document.querySelector('[data-testid=mobile-game-toggle]')"
+	ab click ".tabbar a[href='/']" >/dev/null 2>&1
+	ab wait "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.6
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.4
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.3
+	play_move e2 e4
+	play_move e7 e5
+	ab click "[data-testid=inspect-move-1]" >/dev/null 2>&1
+	ab wait "[data-testid=variant-inspector]" >/dev/null 2>&1
+	sleep 0.8
+	expect "desktop VariantInspector panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=variant-inspector]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
+	expect "desktop VariantInspector footer holds step controls" "(() => { const m=document.querySelector('[data-testid=variant-inspector]'); const f=m.querySelector('.modal-foot'); return !!f && !!f.querySelector('[data-testid=variant-next]') && f.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; })()"
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.8
+	expect "phone VariantInspector fills viewport" "(() => { const r=document.querySelector('[data-testid=variant-inspector]')?.getBoundingClientRect(); return !!r && r.width >= 388 && r.height >= 840; })()"
+	expect "phone VariantInspector panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=variant-inspector]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
+	expect "phone VariantInspector footer pinned at bottom" "(() => { const f=document.querySelector('[data-testid=variant-inspector] .modal-foot')?.getBoundingClientRect(); return !!f && f.bottom <= window.innerHeight + 1 && f.bottom >= window.innerHeight - 40; })()"
+	ab click "[data-testid=variant-close]" >/dev/null 2>&1
+	sleep 0.3
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.4
+
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"
 	if echo "$CONSOLE" | grep -Eiq '\[(error)\]|^error|uncaught' ; then

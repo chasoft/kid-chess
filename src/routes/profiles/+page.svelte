@@ -244,7 +244,7 @@
 										<span>{p.name}</span>
 										{#if p.id === app.activeId}
 											<span
-												style="font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-text)"
+												style="font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent); color: var(--accent-text)"
 											>
 												Active
 											</span>
@@ -348,12 +348,14 @@
 {#if pendingSwitch}
 	<div class="modal-backdrop" role="presentation">
 		<div class="modal-panel" style="max-width: 340px; padding: 20px">
-			<PinPad
-				title="Enter PIN for {pendingSwitch.name}"
-				error={switchError}
-				oncomplete={confirmSwitch}
-				oncancel={() => (pendingSwitch = null)}
-			/>
+			<div class="modal-body">
+				<PinPad
+					title="Enter PIN for {pendingSwitch.name}"
+					error={switchError}
+					oncomplete={confirmSwitch}
+					oncancel={() => (pendingSwitch = null)}
+				/>
+			</div>
 		</div>
 	</div>
 {/if}
@@ -361,14 +363,16 @@
 {#if pinTarget}
 	<div class="modal-backdrop" role="presentation">
 		<div class="modal-panel" style="max-width: 340px; padding: 20px">
-			<PinPad
-				title={pinStep === 'enter'
-					? `Choose a 4-digit PIN for ${pinTarget.name}`
-					: 'Enter the PIN again to confirm'}
-				error={pinError}
-				oncomplete={pinEntered}
-				oncancel={() => (pinTarget = null)}
-			/>
+			<div class="modal-body">
+				<PinPad
+					title={pinStep === 'enter'
+						? `Choose a 4-digit PIN for ${pinTarget.name}`
+						: 'Enter the PIN again to confirm'}
+					error={pinError}
+					oncomplete={pinEntered}
+					oncancel={() => (pinTarget = null)}
+				/>
+			</div>
 		</div>
 	</div>
 {/if}

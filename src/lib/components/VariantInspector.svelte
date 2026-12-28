@@ -177,7 +177,7 @@
 
 {#if open}
 	<div
-		class="modal-backdrop"
+		class="modal-backdrop vi-backdrop"
 		role="presentation"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) onclose();
@@ -190,7 +190,7 @@
 			aria-label="Engine thinking and variations"
 			data-testid="variant-inspector"
 		>
-			<div class="vi-head">
+			<div class="modal-head vi-head">
 				<div class="vi-title">
 					<Icon name="branch" size={18} />
 					<div>
@@ -209,45 +209,13 @@
 				</button>
 			</div>
 
-			<div class="vi-body">
+			<div class="modal-body vi-body" data-testid="variant-body">
 				<div class="vi-board-col">
 					<div
 						class={['vi-board-box', { xq: gameType === 'xiangqi' }]}
 						data-testid="variant-board-wrap"
 					>
 						<Board board={previewBoard} ontap={() => {}} ondrop={() => {}} />
-					</div>
-					<div class="vi-controls">
-						<button
-							type="button"
-							class="btn"
-							data-testid="variant-reset"
-							onclick={resetPos}
-							disabled={step === 0 && !showActual}
-						>
-							<Icon name="refresh" size={14} />
-							<span>Reset</span>
-						</button>
-						<button
-							type="button"
-							class="btn"
-							data-testid="variant-prev"
-							onclick={prevStep}
-							disabled={step === 0 && !showActual}
-						>
-							<Icon name="arrow-left" size={14} />
-							<span>Prev</span>
-						</button>
-						<button
-							type="button"
-							class="btn"
-							data-testid="variant-next"
-							onclick={nextStep}
-							disabled={!showActual && step >= activeSteps.length}
-						>
-							<span>Next</span>
-							<Icon name="arrow-right" size={14} />
-						</button>
 					</div>
 				</div>
 
@@ -311,6 +279,38 @@
 					{/if}
 				</div>
 			</div>
+			<div class="modal-foot vi-controls">
+				<button
+					type="button"
+					class="btn"
+					data-testid="variant-reset"
+					onclick={resetPos}
+					disabled={step === 0 && !showActual}
+				>
+					<Icon name="refresh" size={14} />
+					<span>Reset</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="variant-prev"
+					onclick={prevStep}
+					disabled={step === 0 && !showActual}
+				>
+					<Icon name="arrow-left" size={14} />
+					<span>Prev</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="variant-next"
+					onclick={nextStep}
+					disabled={!showActual && step >= activeSteps.length}
+				>
+					<span>Next</span>
+					<Icon name="arrow-right" size={14} />
+				</button>
+			</div>
 		</div>
 	</div>
 {/if}
@@ -319,11 +319,13 @@
 	.vi-modal {
 		width: min(860px, 95vw);
 		max-height: 90dvh;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-		padding: 18px;
-		overflow: hidden;
+	}
+	.vi-head {
+		padding: 16px 18px 12px;
+		border-bottom: 1px solid var(--border);
+	}
+	.vi-body {
+		padding: 14px 18px;
 	}
 	.vi-head {
 		display: flex;
@@ -383,9 +385,10 @@
 	}
 	.vi-controls {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
-		width: 100%;
+		padding: 12px 18px;
+		border-top: 1px solid var(--border);
 	}
 	.vi-controls .btn {
 		min-height: 34px;
@@ -405,7 +408,7 @@
 		align-items: center;
 		gap: 8px;
 		padding: 8px 12px;
-		border-radius: 12px;
+		border-radius: 8px;
 		border: 1.5px solid var(--border);
 		background: var(--surface-2);
 		text-align: left;
@@ -421,7 +424,7 @@
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		color: var(--muted);
@@ -442,7 +445,7 @@
 		align-items: center;
 		gap: 10px;
 		padding: 16px;
-		border-radius: 12px;
+		border-radius: 8px;
 		background: var(--surface-2);
 		font-size: 13px;
 		font-weight: 700;
@@ -477,7 +480,7 @@
 		flex-direction: column;
 		gap: 6px;
 		padding: 9px 11px;
-		border-radius: 12px;
+		border-radius: 8px;
 		border: 1.5px solid var(--border);
 		background: var(--surface-2);
 	}
@@ -504,7 +507,7 @@
 		font-size: 12px;
 		font-weight: 800;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		color: var(--text);
@@ -522,7 +525,7 @@
 	}
 	.vi-chip {
 		padding: 3px 8px;
-		border-radius: 8px;
+		border-radius: 4px;
 		border: 1px solid var(--border);
 		background: var(--surface);
 		font-size: 12px;
@@ -541,11 +544,33 @@
 	@media (max-width: 720px) {
 		.vi-body {
 			grid-template-columns: 1fr;
-			overflow-y: auto;
+			align-content: start;
 		}
 		.vi-board-box {
-			max-width: 280px;
+			max-width: 300px;
 			margin: 0 auto;
+		}
+		.vi-lines-col {
+			overflow: visible;
+		}
+	}
+	@media (max-width: 899px) {
+		:global(.modal-backdrop.vi-backdrop) {
+			padding: 0;
+		}
+		.vi-modal {
+			width: 100vw;
+			height: 100dvh;
+			max-width: 100vw;
+			max-height: 100dvh;
+			border-radius: 0;
+			border: 0;
+		}
+		.vi-head {
+			padding-top: calc(12px + env(safe-area-inset-top, 0px));
+		}
+		.vi-controls {
+			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 		}
 	}
 </style>

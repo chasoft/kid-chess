@@ -95,7 +95,7 @@
 		width: 100%;
 		height: 100%;
 		display: block;
-		border-radius: 12px;
+		border-radius: 6px;
 		background: #3a3a3a;
 		border: 2px solid var(--border);
 		touch-action: none;
@@ -147,7 +147,7 @@
 		font-size: 0.75rem;
 		font-weight: 800;
 		padding: 2px 8px;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: rgb(0 0 0 / 0.55);
 		color: #fff;
 		pointer-events: none;

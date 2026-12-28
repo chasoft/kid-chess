@@ -16,31 +16,31 @@ export const THEMES: ThemeInfo[] = [
 		id: 'classic-wood',
 		name: 'Classic Wood',
 		emoji: '🪵',
-		swatches: ['#f6efe4', '#f0d9b5', '#a9714b', '#8a4b1f']
+		swatches: ['#f6efe4', '#f4e4cc', '#c5986e', '#8a4b1f']
 	},
 	{
 		id: 'sunny-meadow',
 		name: 'Sunny Meadow',
 		emoji: '🌻',
-		swatches: ['#f4fbdc', '#fbf6c8', '#5f9e46', '#3d8b2f']
+		swatches: ['#f4fbdc', '#f3f7df', '#8db874', '#3d8b2f']
 	},
 	{
 		id: 'ocean-splash',
 		name: 'Ocean Splash',
 		emoji: '🌊',
-		swatches: ['#e6f7ff', '#d8f1ff', '#2a7f9e', '#0077b6']
+		swatches: ['#e6f7ff', '#e8f6fc', '#76b3cf', '#0077b6']
 	},
 	{
 		id: 'space-explorer',
 		name: 'Space Explorer',
 		emoji: '🪐',
-		swatches: ['#0e1230', '#c9d4ff', '#3d4a8a', '#ffd166']
+		swatches: ['#0e1230', '#dce3ff', '#7d8ec9', '#ffd166']
 	},
 	{
 		id: 'dark-neon',
 		name: 'Dark Neon',
 		emoji: '🌈',
-		swatches: ['#09090f', '#2a2a40', '#161624', '#39ff14']
+		swatches: ['#09090f', '#9ea8c4', '#525c7a', '#39ff14']
 	}
 ];
 

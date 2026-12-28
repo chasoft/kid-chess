@@ -26,6 +26,7 @@ import {
 	type XiangqiBoardStyleId,
 	type XiangqiPieceStyleId
 } from './xiangqi-styles.js';
+import { findCapturableSquares } from './capture-targets.js';
 
 export interface BoardState {
 	gameType: GameType;
@@ -193,6 +194,8 @@ export class BoardRenderer {
 	private markLayer = new Container();
 	private pieceLayer = new Container();
 	private fxLayer = new Container();
+	private captureLayer = new Container();
+	private captureG = new Graphics();
 	private boardG = new Graphics();
 	private markG = new Graphics();
 	private checkPulseG = new Graphics();
@@ -260,7 +263,14 @@ export class BoardRenderer {
 		this.boardLayer.addChild(this.boardG);
 		this.markLayer.addChild(this.markG, this.checkPulseG);
 		this.fxLayer.addChild(this.fxG);
-		this.app.stage.addChild(this.boardLayer, this.markLayer, this.pieceLayer, this.fxLayer);
+		this.captureLayer.addChild(this.captureG);
+		this.app.stage.addChild(
+			this.boardLayer,
+			this.markLayer,
+			this.pieceLayer,
+			this.captureLayer,
+			this.fxLayer
+		);
 		this.app.stage.eventMode = 'static';
 		this.app.stage.on('pointerdown', (e: FederatedPointerEvent) => this.down(e));
 		this.app.stage.on('pointermove', (e: FederatedPointerEvent) => this.move(e));
@@ -430,6 +440,7 @@ export class BoardRenderer {
 		this.drawBoard();
 		this.drawMarks();
 		this.rebuildPieces();
+		this.drawCaptures();
 	}
 
 	private getXiangqiBoardTexture(flipped: boolean): Texture | null {
@@ -834,27 +845,21 @@ export class BoardRenderer {
 			});
 		}
 
+		if (!s.intersections) {
+			for (const sq of findCapturableSquares(s.gameType, s.pieces, s.selected, s.targets)) {
+				highlight(sq, '#e11d48', 0.2);
+			}
+		}
+
 		for (const t of s.targets) {
 			const c = this.center(t.to);
 			if (!c) continue;
 			if (s.intersections) {
-				if (t.capture) {
-					g.circle(c.x, c.y, this.cell * 0.49).stroke({
-						color: '#dc2626',
-						width: Math.max(3, this.cell * 0.075),
-						alpha: 0.85
-					});
-				} else {
+				if (!t.capture) {
 					g.circle(c.x, c.y, this.cell * 0.19).fill({ color: '#fef3c7', alpha: 0.8 });
 					g.circle(c.x, c.y, this.cell * 0.14).fill({ color: '#15803d', alpha: 0.88 });
 				}
-			} else if (t.capture) {
-				g.circle(c.x, c.y, this.cell * 0.43).stroke({
-					color: '#0f172a',
-					width: Math.max(3, this.cell * 0.085),
-					alpha: 0.24
-				});
-			} else {
+			} else if (!t.capture) {
 				g.circle(c.x, c.y, this.cell * 0.145).fill({ color: '#0f172a', alpha: 0.22 });
 			}
 		}
@@ -942,6 +947,52 @@ export class BoardRenderer {
 						alpha: 0.92
 					});
 				}
+			}
+		}
+	}
+
+	/** Capturable enemy pieces, drawn above the pieces so the ring is never hidden. */
+	private drawCaptures(): void {
+		const s = this.state!;
+		const g = this.captureG;
+		g.clear();
+		const squares = findCapturableSquares(s.gameType, s.pieces, s.selected, s.targets);
+		const canvas = this.app.canvas;
+		canvas.dataset.captureTargets = squares.join(',');
+		canvas.dataset.captureCount = String(squares.length);
+
+		const red = '#e11d48';
+		for (const sq of squares) {
+			const c = this.center(sq);
+			if (!c) continue;
+			if (s.intersections) {
+				const r = this.cell * 0.5;
+				const w = Math.max(3, this.cell * 0.07);
+				g.circle(c.x, c.y, r + w * 0.9).stroke({ color: red, width: w * 1.8, alpha: 0.28 });
+				g.circle(c.x, c.y, r).stroke({ color: '#ffffff', width: w + 2.5, alpha: 0.95 });
+				g.circle(c.x, c.y, r).stroke({ color: red, width: w, alpha: 1 });
+			} else {
+				const half = this.cell * 0.46;
+				const arm = this.cell * 0.2;
+				const w = Math.max(3.5, this.cell * 0.075);
+				this.drawCornerBrackets(g, c.x, c.y, half, arm, '#ffffff', w + 3, 0.95);
+				this.drawCornerBrackets(g, c.x, c.y, half, arm, red, w, 1);
+			}
+		}
+
+		// En passant: the landing square is empty, so mark it with a capture ring too.
+		if (!s.intersections && squares.length) {
+			for (const t of s.targets) {
+				if (!t.capture || s.pieces.some((p) => p.square === t.to)) continue;
+				const c = this.center(t.to);
+				if (!c) continue;
+				const w = Math.max(3, this.cell * 0.06);
+				g.circle(c.x, c.y, this.cell * 0.2).stroke({
+					color: '#ffffff',
+					width: w + 2.5,
+					alpha: 0.95
+				});
+				g.circle(c.x, c.y, this.cell * 0.2).stroke({ color: red, width: w, alpha: 1 });
 			}
 		}
 	}

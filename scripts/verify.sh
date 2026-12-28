@@ -475,6 +475,37 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1280 800 >/dev/null 2>&1
 	sleep 0.4
 
+	# Capturable-piece highlight (chess + xiangqi)
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	sleep 0.5
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+	expect "no capture highlight before selecting a piece" "document.querySelector('[data-testid=board-canvas]').dataset.captureCount === '0'"
+	tap_square e2
+	expect "quiet chess moves show no capture highlight" "document.querySelector('[data-testid=board-canvas]').dataset.captureCount === '0'"
+	tap_square e2
+	play_move e2 e4
+	play_move d7 d5
+	tap_square e4
+	expect "chess: selecting e4 highlights the capturable d5 pawn" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.captureTargets === 'd5' && d.captureCount === '1'; })()"
+	tap_square e4
+	expect "chess: deselecting clears the capture highlight" "document.querySelector('[data-testid=board-canvas]').dataset.captureCount === '0'"
+
+	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
+	sleep 0.6
+	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+	sleep 0.3
+	ab click "[data-testid=new-game]" >/dev/null 2>&1
+	sleep 0.4
+	play_move h2 e2
+	play_move h9 g7
+	tap_square e2
+	expect "xiangqi: selecting the central cannon highlights the capturable e6 soldier" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.captureTargets === 'e6' && d.captureCount === '1'; })()"
+
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"
 	if echo "$CONSOLE" | grep -Eiq '\[(error)\]|^error|uncaught' ; then

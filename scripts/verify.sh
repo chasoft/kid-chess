@@ -104,6 +104,7 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.4
 	expect "settings shows Language and Appearance pickers" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]') && ['light','dark','system'].every(m => !!document.querySelector('[data-testid=color-mode-section] [data-testid=color-mode-'+m+'] svg'))"
 	expect "settings shows the version from /version.json" "fetch('/version.json').then(r => r.json()).then(b => /^\\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(b.version) && document.querySelector('[data-testid=app-version]').textContent.endsWith(' ' + b.version))"
+	expect "settings shows details for both engines" "['chess','xiangqi'].every(g => { const e=document.querySelector('[data-testid=engine-info-'+g+']'); return !!e && /\\d+\\.\\d+\\.\\d+ \\(/.test(e.textContent) && /\\d MB/.test(e.textContent) && ['threads','single'].includes(e.querySelector('[data-mode]').dataset.mode) && !!e.querySelector('[data-saved]'); })"
 	ab click "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"

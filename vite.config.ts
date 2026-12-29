@@ -13,6 +13,7 @@ const coiHeaders = {
 };
 
 export default defineConfig({
+	define: { __ENGINE_VERSIONS__: JSON.stringify(build.engines) },
 	server: {
 		headers: coiHeaders
 	},

@@ -19,7 +19,7 @@ interface Search {
 	reject: (e: Error) => void;
 }
 
-interface Build {
+export interface Build {
 	js: string;
 	wasm: string;
 	/** Uncompressed size, because a compressed response does not say. */
@@ -33,7 +33,7 @@ const THREADED: Build = { js: BASE + '.js', wasm: BASE + '.wasm', bytes: 1697617
 const STALL_MS = 30000;
 
 /** Builds to try, best first. */
-function builds(): Build[] {
+export function stockfishBuilds(): Build[] {
 	const threads =
 		globalThis.crossOriginIsolated === true &&
 		typeof SharedArrayBuffer !== 'undefined' &&
@@ -63,7 +63,7 @@ export class StockfishEngine implements EngineController {
 
 	private async start(): Promise<void> {
 		let lastError: unknown;
-		for (const build of builds()) {
+		for (const build of stockfishBuilds()) {
 			try {
 				await failWhenStalled(
 					async (alive) => {

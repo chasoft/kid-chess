@@ -297,9 +297,13 @@
 
 	/* Phone held sideways */
 	@media (max-height: 480px) {
+		.chooser {
+			padding: 8px 12px;
+		}
 		.eyebrow,
-		.lead {
-			display: none;
+		.lead,
+		h1 {
+			display: none; /* the top bar already says Kid Chess */
 		}
 		.choices {
 			grid-template-columns: 1fr 1fr;

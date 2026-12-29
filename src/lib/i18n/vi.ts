@@ -412,5 +412,15 @@ export const vi: Record<MessageKey, string> = {
 	'library.shelf.opening': 'Khai cuộc',
 	'library.shelf.middle': 'Trung cuộc',
 	'library.shelf.endgame': 'Tàn cuộc',
-	'library.shelf.selected': 'Ván chọn lọc'
+	'library.shelf.selected': 'Ván chọn lọc',
+	'library.header.Title': 'Tên ván',
+	'library.header.Event': 'Giải',
+	'library.header.Site': 'Nơi đấu',
+	'library.header.Date': 'Ngày',
+	'library.header.Round': 'Vòng',
+	'library.header.White': 'Trắng',
+	'library.header.Red': 'Đỏ',
+	'library.header.Black': 'Đen',
+	'library.header.Result': 'Kết quả',
+	'library.header.Opening': 'Khai cuộc'
 };

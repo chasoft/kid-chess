@@ -209,6 +209,22 @@
 
 	const noop = () => {};
 	const shelfName = (s: ShelfId) => t(('library.shelf.' + s) as MessageKey);
+
+	const HEADERS = [
+		'Title',
+		'Event',
+		'Site',
+		'Date',
+		'Round',
+		'White',
+		'Red',
+		'Black',
+		'Result',
+		'Opening'
+	] as const;
+	/** Known headers with a real value; PGN writes unknown ones as ? or ????.??.??. */
+	const shownHeaders = (headers: Record<string, string>) =>
+		HEADERS.map((k) => [k, headers[k] ?? ''] as const).filter(([, v]) => /[^?.*\s-]/.test(v));
 </script>
 
 <svelte:head><title>{t('library.title')} · Kid Chess</title></svelte:head>
@@ -249,9 +265,9 @@
 					</div>
 				{:else if libGame}
 					<dl class="headers" data-testid="library-headers">
-						{#each Object.entries(libGame.headers).filter( ([k]) => ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Red', 'Result', 'Title', 'Opening'].includes(k) ) as [k, v] (k)}
+						{#each shownHeaders(libGame.headers) as [k, v] (k)}
 							<div>
-								<dt>{k}</dt>
+								<dt>{t(`library.header.${k}`)}</dt>
 								<dd>{v}</dd>
 							</div>
 						{/each}
@@ -535,8 +551,8 @@
 		text-decoration: none;
 	}
 	.seg.active {
-		background: var(--accent-soft);
-		color: var(--accent);
+		background: var(--accent);
+		color: var(--accent-text);
 	}
 	.shelves {
 		flex: 1;
@@ -571,7 +587,7 @@
 		justify-content: center;
 		border-radius: 6px;
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--text);
 	}
 	.shelf-name {
 		font-size: 17px;
@@ -639,7 +655,7 @@
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--text);
 	}
 	.empty,
 	.state {
@@ -833,15 +849,15 @@
 		color: var(--text);
 	}
 	.move-btn.active {
-		background: var(--accent-soft);
+		background: var(--accent);
 		border-color: var(--accent);
-		color: var(--accent);
+		color: var(--accent-text);
 	}
 	.c-dot {
 		width: 5px;
 		height: 5px;
 		border-radius: 50%;
-		background: var(--accent);
+		background: currentColor;
 	}
 	.var-row {
 		display: flex;
@@ -864,8 +880,8 @@
 	}
 	.var-chip.active {
 		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--accent);
+		background: var(--accent);
+		color: var(--accent-text);
 	}
 	.comment {
 		flex: 0 0 30%;

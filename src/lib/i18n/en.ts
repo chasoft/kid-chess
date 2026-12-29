@@ -410,7 +410,17 @@ export const en = {
 	'library.shelf.opening': 'Opening',
 	'library.shelf.middle': 'Middle game',
 	'library.shelf.endgame': 'Endgame',
-	'library.shelf.selected': 'Selected games'
+	'library.shelf.selected': 'Selected games',
+	'library.header.Title': 'Title',
+	'library.header.Event': 'Event',
+	'library.header.Site': 'Place',
+	'library.header.Date': 'Date',
+	'library.header.Round': 'Round',
+	'library.header.White': 'White',
+	'library.header.Red': 'Red',
+	'library.header.Black': 'Black',
+	'library.header.Result': 'Result',
+	'library.header.Opening': 'Opening'
 } as const;
 
 export type MessageKey = keyof typeof en;

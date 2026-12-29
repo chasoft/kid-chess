@@ -117,7 +117,7 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 1
 	expect "profile without a PIN loads normally and removes the boot loader" "!document.getElementById('boot-loader') && !!document.querySelector('.shell') && !document.querySelector('.lock-screen')"
 	expect "default language is Vietnamese (html lang=vi)" "document.documentElement.lang === 'vi' && localStorage.getItem('kid-chess-locale') !== 'en'"
-	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=choose-profile]'); return rail === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Chọn hồ sơ') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
+	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=choose-profile]'); return rail === 'Chơi|Thư viện|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Chọn hồ sơ') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
 	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
@@ -130,7 +130,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab click "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
-	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"
+	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Library|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"
 	ab reload >/dev/null 2>&1
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.6
@@ -800,7 +800,7 @@ PY
 	sleep 0.4
 	ab click "[data-testid=locale-vi]" >/dev/null 2>&1
 	sleep 0.4
-	expect "switching back to Vietnamese updates UI text immediately" "document.documentElement.lang === 'vi' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && localStorage.getItem('kid-chess-locale') === 'vi'"
+	expect "switching back to Vietnamese updates UI text immediately" "document.documentElement.lang === 'vi' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Chơi|Thư viện|Tiến bộ|Hồ sơ|Cài đặt' && localStorage.getItem('kid-chess-locale') === 'vi'"
 	ab reload >/dev/null 2>&1
 	sleep 1
 	# A reload re-locks a PIN-protected profile; unlock before checking Settings.
@@ -964,7 +964,7 @@ PY
 	axe_serious() {
 		node scripts/a11y-audit.mjs "$AXE_WS" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s);console.log(v.filter(x=>x.impact==='serious'||x.impact==='critical').length)})"
 	}
-	for spec in "chess|/?game=chess&play=local&lang=vi" "xiangqi|/?game=xiangqi&play=local&lang=vi" "progress|/progress?lang=vi" "profiles|/profiles?lang=vi" "settings|/settings?lang=vi" "chooser|/?choose=1&lang=vi"; do
+	for spec in "chess|/?game=chess&play=local&lang=vi" "xiangqi|/?game=xiangqi&play=local&lang=vi" "library|/library?game=chess&lang=vi" "progress|/progress?lang=vi" "profiles|/profiles?lang=vi" "settings|/settings?lang=vi" "chooser|/?choose=1&lang=vi"; do
 		name="${spec%%|*}"; path="${spec#*|}"
 		ab open "$BASE$path" >/dev/null 2>&1
 		sleep 0.5

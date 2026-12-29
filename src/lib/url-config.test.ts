@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clearConfig,
+	setGameParam,
+	dropGameParam,
 	readParam,
 	resolveConfig,
 	serializeValue,
@@ -82,5 +84,15 @@ describe('url config', () => {
 		expect(next.toString()).toBe('replay=abc');
 		expect(withParams('/settings', next)).toBe('/settings?replay=abc');
 		expect(withParams('/', new URLSearchParams())).toBe('/');
+	});
+
+	it('always writes the game param and can drop only that param', () => {
+		const kept = setGameParam(new URLSearchParams('lang=en&mode=dark'), 'chess');
+		expect(kept.get('game')).toBe('chess');
+		expect(kept.get('lang')).toBe('en');
+		const dropped = dropGameParam(new URLSearchParams('game=xiangqi&lang=en'));
+		expect(dropped.get('game')).toBeNull();
+		expect(dropped.get('choose')).toBe('1');
+		expect(dropped.get('lang')).toBe('en');
 	});
 });

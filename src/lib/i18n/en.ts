@@ -20,6 +20,12 @@ export const en = {
 	'game.tapForXiangqi': 'Chess · tap for Xiangqi',
 	'game.tapForChess': 'Xiangqi · tap for Chess',
 	'game.choose': 'Choose a game',
+	'chooser.eyebrow': 'Practice to beat your dad',
+	'chooser.chessTag': 'Knights, castling, and checkmate',
+	'chooser.xiangqiTag': 'Cannons, the river, and the palace',
+	'chooser.remember': 'Remember my choice',
+	'settings.chooser': 'Show game chooser on start',
+	'settings.chooserReset': 'Show the chooser next time',
 
 	'side.white': 'White',
 	'side.black': 'Black',

@@ -79,7 +79,7 @@ if [ "$FAILED" -eq 0 ]; then
 	}
 	play_move() { tap_square "$1"; tap_square "$2"; }
 
-	ab open "$BASE/" >/dev/null 2>&1
+	ab open "$BASE/?game=chess" >/dev/null 2>&1
 	ab set viewport 1280 800 >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 1
@@ -112,7 +112,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "dark mode persists across reload" "document.documentElement.dataset.colorMode === 'dark' && document.documentElement.dataset.resolvedMode === 'dark' && localStorage.getItem('kid-chess-color-mode') === 'dark' && document.querySelector('[data-testid=color-mode-dark]').getAttribute('aria-pressed') === 'true'"
 	ab click "[data-testid=color-mode-light]" >/dev/null 2>&1
 	sleep 0.3
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
@@ -142,7 +142,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=player-bar] a.quick-profile-link" >/dev/null 2>&1
 	sleep 0.7
 	expect "Sign in opens profiles instead of OpponentModal" "location.pathname === '/profiles' && !document.querySelector('[data-testid=opponent-modal]')"
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.6
 
@@ -267,7 +267,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=piece-style-totoy]" >/dev/null 2>&1
 	sleep 0.4
 	expect "piece style persists across reload" "document.documentElement.dataset.pieceStyle === 'totoy' && localStorage.getItem('kid-chess-piece-style') === 'totoy' && document.querySelector('[data-testid=piece-style-totoy]').getAttribute('aria-pressed') === 'true'"
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	expect "play board renders with the selected piece style" "document.querySelector('[data-testid=board-canvas]').dataset.pieceStyle === 'totoy'"
@@ -290,7 +290,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=xiangqi-board-style-minimal]" >/dev/null 2>&1
 	sleep 0.4
 	expect "xiangqi styles persist across reload" "document.documentElement.dataset.xiangqiPieceStyle === 'lacquer' && localStorage.getItem('kid-chess-xiangqi-piece-style') === 'lacquer' && document.querySelector('[data-testid=xiangqi-piece-style-lacquer]').getAttribute('aria-pressed') === 'true' && document.documentElement.dataset.xiangqiBoardStyle === 'minimal' && localStorage.getItem('kid-chess-xiangqi-board-style') === 'minimal' && document.querySelector('[data-testid=xiangqi-board-style-minimal]').getAttribute('aria-pressed') === 'true'"
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	sleep 1
@@ -345,7 +345,7 @@ if [ "$FAILED" -eq 0 ]; then
 
 	# Play Fool's mate (2 Players) so the game ends and is saved with analytics.
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
@@ -416,7 +416,7 @@ if [ "$FAILED" -eq 0 ]; then
 	# Mobile top bar controls and 3-row dialogs
 	visible() { echo "(() => { const e=document.querySelector('$1'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; })()"; }
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
@@ -644,7 +644,7 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.5
 	expect "nav to Profiles keeps config params" "location.pathname === '/profiles' && location.search.includes('mode=dark') && location.search.includes('pieces=merida')"
 
-	ab click ".rail a[href='/'], .rail a[href^='/?']" >/dev/null 2>&1
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.5
 	expect "nav back to Play keeps config params" "location.pathname === '/' && location.search.includes('game=xiangqi') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
@@ -659,6 +659,97 @@ if [ "$FAILED" -eq 0 ]; then
 	sleep 0.6
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
 	expect "invalid params fall back instead of breaking the app" "!!document.querySelector('[data-testid=board-canvas]') && ['chess','xiangqi'].includes(document.querySelector('[data-testid=board-canvas]').dataset.game) && ['en','vi'].includes(document.documentElement.lang)"
+
+
+	ab open "$BASE/" >/dev/null 2>&1
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.6
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.6
+	expect "fresh / shows the game chooser" "!!document.querySelector('[data-testid=game-chooser]') && !document.querySelector('[data-testid=board-canvas]') && document.querySelector('[data-testid=choose-chess]').textContent.includes('Cờ Vua') && document.querySelector('[data-testid=choose-xiangqi]').textContent.includes('Cờ Tướng')"
+	expect "chooser has no page scrollbar at 1280x800" "document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1"
+	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.5
+	expect "chess button opens chess and sets game=chess" "location.search.includes('game=chess') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'chess' && !document.querySelector('[data-testid=game-chooser]')"
+	ab back >/dev/null 2>&1
+	sleep 0.4
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	sleep 0.6
+	expect "back from the board returns to the chooser" "!!document.querySelector('[data-testid=game-chooser]') && !location.search.includes('game=')"
+	ab click "[data-testid=choose-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
+	sleep 0.5
+	expect "xiangqi button opens xiangqi and sets game=xiangqi" "location.search.includes('game=xiangqi') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
+	ab click ".rail-brand" >/dev/null 2>&1
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.4
+	expect "rail logo returns to the chooser" "!!document.querySelector('[data-testid=game-chooser]') && !location.search.includes('game=')"
+	ab open "$BASE/?game=xiangqi" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.5
+	expect "a ?game= URL skips the chooser" "!document.querySelector('[data-testid=game-chooser]') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
+	ab set viewport 820 1180 >/dev/null 2>&1
+	ab open "$BASE/?choose=1" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.5
+	expect "chooser has no page scrollbar at 820x1180" "!!document.querySelector('[data-testid=game-chooser]') && document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1"
+	ab set viewport 390 844 >/dev/null 2>&1
+	ab open "$BASE/?choose=1" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.5
+	expect "chooser has no page scrollbar at 390x844" "!!document.querySelector('[data-testid=game-chooser]') && document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1"
+	ab click "[data-testid=choose-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.4
+	ab click ".brand" >/dev/null 2>&1
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.4
+	expect "mobile top bar logo returns to the chooser" "!!document.querySelector('[data-testid=game-chooser]') && !location.search.includes('game=')"
+	ab set viewport 1280 800 >/dev/null 2>&1
+
+
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab eval "localStorage.removeItem('kid-chess-default-game')" >/dev/null 2>&1
+	ab open "$BASE/?choose=1" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=remember-choice]" >/dev/null 2>&1
+	sleep 0.4
+	expect "remember my choice is checked by default" "document.querySelector('[data-testid=remember-choice]').checked === true"
+	ab click "[data-testid=choose-xiangqi]" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.4
+	expect "picking xiangqi with remember saves the choice" "localStorage.getItem('kid-chess-default-game') === 'xiangqi'"
+	ab open "$BASE/" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.6
+	expect "reload of / skips the chooser and opens the saved game" "!document.querySelector('[data-testid=game-chooser]') && location.search.includes('game=xiangqi') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
+	ab click ".rail-brand" >/dev/null 2>&1
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.4
+	expect "logo shows the chooser again and keeps the saved checkbox" "!!document.querySelector('[data-testid=game-chooser]') && location.search.includes('choose=1') && document.querySelector('[data-testid=remember-choice]').checked === true"
+	ab click "[data-testid=remember-choice]" >/dev/null 2>&1
+	sleep 0.2
+	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.4
+	expect "unchecking remember clears the saved choice" "localStorage.getItem('kid-chess-default-game') === 'off'"
+	ab open "$BASE/" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
+	sleep 0.5
+	expect "after clearing, / shows the chooser with remember unchecked" "!!document.querySelector('[data-testid=game-chooser]') && document.querySelector('[data-testid=remember-choice]').checked === false"
 
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"

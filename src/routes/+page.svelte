@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { config, keepParams, setConfig } from '#lib/url-config.svelte.js';
+	import { page } from '$app/state';
+	import { config, keepParams, setConfig, setGame } from '#lib/url-config.svelte.js';
+	import GameChooser from '#lib/components/GameChooser.svelte';
 	import { onMount } from 'svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -853,7 +855,7 @@
 	}
 
 	async function choose(next: GameType) {
-		await setConfig({ game: next });
+		await setGame(next);
 		await app.setPreferredGame(next);
 	}
 
@@ -997,7 +999,9 @@
 
 <svelte:head><title>{t('play.title')}</title></svelte:head>
 
-{#if reviewing && finished}
+{#if !page.url.searchParams.has('game')}
+	<GameChooser />
+{:else if reviewing && finished}
 	<Replay
 		gameType={finished.gameType}
 		moves={finished.moves}

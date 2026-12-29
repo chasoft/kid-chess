@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { config, setConfig } from '#lib/url-config.svelte.js';
+	import { clearDefaultGame, readSavedGame } from '#lib/default-game.js';
 	import { app } from '#lib/app.svelte.js';
 	import { PIECE_STYLES, pieceSvg } from '#lib/board/pieces.js';
 	import {
@@ -16,6 +17,7 @@
 	import type { IconName } from '#lib/components/Icon.svelte';
 
 	const sound = $derived(config.sound);
+	let chooserReset = $state(false);
 
 	/** Write config to the URL, and remember it on the active profile as the fallback. */
 	function choose(
@@ -261,6 +263,24 @@
 						{t('settings.soundNeedProfile')}
 					</p>
 				{/if}
+			</section>
+
+			<section class="card" data-testid="chooser-setting">
+				<h2>
+					<Icon name="chess" size={17} />
+					<span>{t('settings.chooser')}</span>
+				</h2>
+				<button
+					type="button"
+					class="btn"
+					data-testid="reset-chooser"
+					onclick={() => {
+						clearDefaultGame();
+						chooserReset = true;
+					}}
+				>
+					{chooserReset || !readSavedGame() ? t('settings.chooserReset') : t('settings.chooser')}
+				</button>
 			</section>
 
 			<section class="card" data-testid="install-card">

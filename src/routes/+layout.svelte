@@ -10,7 +10,7 @@
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
-	import { config, keepParams } from '#lib/url-config.svelte.js';
+	import { config, keepParams, chooserHref } from '#lib/url-config.svelte.js';
 	import { applyTheme } from '#lib/themes.js';
 	import { applyColorMode } from '#lib/color-mode.js';
 	import { applyPieceStyle } from '#lib/board/pieces.js';
@@ -91,12 +91,7 @@
 	<!-- Desktop / iPad Landscape Left Navigation Rail -->
 	<aside class="rail" aria-label={t('nav.main')}>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a
-			class="rail-brand"
-			href={keepParams(resolve('/'))}
-			aria-label={t('nav.home')}
-			title="Kid Chess"
-		>
+		<a class="rail-brand" href={chooserHref()} aria-label={t('nav.home')} title="Kid Chess">
 			<Icon name="crown" size={22} strokeWidth={2.2} />
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -135,14 +130,14 @@
 	<!-- Mobile / Portrait Compact Topbar -->
 	<header class="topbar">
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a class="brand" href={keepParams(resolve('/'))} aria-label={t('nav.home')}>
+		<a class="brand" href={chooserHref()} aria-label={t('nav.home')}>
 			<span class="brand-mark">
 				<Icon name="crown" size={17} strokeWidth={2.3} />
 			</span>
 			<span>Kid Chess</span>
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{#if playHeader.active && page.url.pathname === '/'}
+		{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
 			<div class="topbar-play">
 				<button
 					type="button"

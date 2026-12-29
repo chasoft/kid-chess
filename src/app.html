@@ -317,14 +317,38 @@
 					if (done || !document.getElementById('boot-loader')) return;
 					loader.classList.add('boot-failed');
 				}
+				// A missing chunk during a deploy: reload once to get the new files, then show the error.
+				function recover() {
+					var last = 0;
+					try {
+						last = Number(sessionStorage.getItem('kc-boot-reload') || 0);
+					} catch (e) {}
+					if (Date.now() - last > 60000) {
+						try {
+							sessionStorage.setItem('kc-boot-reload', String(Date.now()));
+						} catch (e) {}
+						location.reload();
+						return;
+					}
+					fail();
+				}
 				window.addEventListener(
 					'error',
 					function (e) {
 						var t = e.target;
-						if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) fail();
+						if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) recover();
 					},
 					true
 				);
+				window.addEventListener('vite:preloadError', function (e) {
+					e.preventDefault();
+					recover();
+				});
+				window.addEventListener('unhandledrejection', function (e) {
+					var m = String((e.reason && e.reason.message) || e.reason || '');
+					if (/dynamically imported module|Importing a module script failed|module script/i.test(m))
+						recover();
+				});
 				setTimeout(fail, 30000);
 				loader.querySelector('.boot-retry').addEventListener('click', function () {
 					location.reload();

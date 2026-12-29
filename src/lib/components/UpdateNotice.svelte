@@ -7,21 +7,10 @@
 	let { where }: { where: 'phone' | 'desktop' } = $props();
 	let open = $state(false);
 	let root: HTMLDivElement | undefined = $state();
-	let gameAtRisk = $state(false);
-
-	function movesPlayed(): boolean {
-		const history = document.querySelector('[data-testid=move-history]');
-		return (
-			!!history &&
-			!history.querySelector('[data-testid=empty-moves]') &&
-			/\d/.test(history.textContent ?? '')
-		);
-	}
 
 	function toggle() {
 		open = !open;
 		if (open) {
-			gameAtRisk = movesPlayed();
 			pwa.blocked = false;
 		}
 	}
@@ -86,9 +75,6 @@
 				{/if}
 				<p>{t('update.currentVersion', { version })}</p>
 				<p>{t('update.nextOpen')}</p>
-				{#if gameAtRisk}<p class="warn" data-testid="update-game-lost">
-						{t('update.gameLost')}
-					</p>{/if}
 				{#if pwa.blocked}<p class="warn" data-testid="update-blocked">
 						{t('update.closeTab')}
 					</p>{/if}

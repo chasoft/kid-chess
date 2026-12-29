@@ -64,7 +64,6 @@ export const en = {
 	'update.later': 'Later',
 	'update.now': 'Update now',
 	'update.applying': 'Updating…',
-	'update.gameLost': 'The current game will be lost',
 	'update.closeTab': 'Close the other tab to update now.',
 
 	'board.label': 'Chess board',
@@ -104,7 +103,8 @@ export const en = {
 	'engine.keep': 'Keep playing',
 	'play.engineFailed': 'Engine could not start',
 	'play.change': 'Change',
-	'play.signIn': 'Sign in',
+	'play.chooseProfile': 'Choose profile',
+	'play.confirmNew': 'Start a new game? The game in progress will be cleared.',
 	'play.evaluation': 'Engine evaluation',
 	'play.level': 'Level {level}',
 	'play.vsBot': 'vs Bot',

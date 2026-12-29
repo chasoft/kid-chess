@@ -1,4 +1,4 @@
-import { db } from '#lib/db.js';
+import { db, type OngoingGame } from '#lib/db.js';
 import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
 import { isPieceStyleId } from '#lib/board/pieces.js';
 import { isXiangqiBoardStyleId, isXiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
@@ -15,6 +15,8 @@ export interface Backup {
 	exportedAt: string;
 	profiles: Profile[];
 	games: Game[];
+	/** Games still being played. Optional so older backups still import. */
+	ongoing?: OngoingGame[];
 }
 
 export interface MergeSummary {
@@ -40,13 +42,18 @@ export class BackupError extends Error {
 }
 
 export async function exportBackup(): Promise<Backup> {
-	const [profiles, games] = await Promise.all([db.profiles.toArray(), db.games.toArray()]);
+	const [profiles, games, ongoing] = await Promise.all([
+		db.profiles.toArray(),
+		db.games.toArray(),
+		db.ongoing.toArray()
+	]);
 	return {
 		format: BACKUP_FORMAT,
 		version: BACKUP_VERSION,
 		exportedAt: new Date().toISOString(),
 		profiles,
-		games
+		games,
+		ongoing
 	};
 }
 
@@ -151,7 +158,14 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 	}
 	const profiles = d.profiles.filter(isProfile);
 	const games = d.games.filter(isGame);
-	const skipped = d.profiles.length - profiles.length + (d.games.length - games.length);
+	const rawOngoing = Array.isArray(d.ongoing) ? d.ongoing : [];
+	const ongoing = rawOngoing.filter(isOngoing);
+	const skipped =
+		d.profiles.length -
+		profiles.length +
+		(d.games.length - games.length) +
+		rawOngoing.length -
+		ongoing.length;
 	if (skipped > 0 && profiles.length === 0 && games.length === 0) {
 		throw new BackupError('This backup has no valid profiles or games.', 'empty');
 	}
@@ -161,10 +175,34 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 			version: BACKUP_VERSION,
 			exportedAt: isString(d.exportedAt) ? d.exportedAt : '',
 			profiles,
-			games
+			games,
+			ongoing
 		},
 		skipped
 	};
+}
+
+function isOngoing(v: unknown): v is OngoingGame {
+	if (typeof v !== 'object' || v === null) return false;
+	const o = v as Record<string, unknown>;
+	return (
+		isString(o.id) &&
+		o.id === `${String(o.profileId)}:${String(o.gameType)}` &&
+		isString(o.profileId) &&
+		isGameType(o.gameType) &&
+		isString(o.startFen) &&
+		Array.isArray(o.moves) &&
+		o.moves.every(isString) &&
+		Array.isArray(o.evals) &&
+		o.evals.every((e) => e === undefined || e === null || isEvalPoint(e)) &&
+		Array.isArray(o.judgements) &&
+		(o.mode === 'bot' || o.mode === 'local') &&
+		typeof o.level === 'number' &&
+		o.level >= 1 &&
+		o.level <= 6 &&
+		(o.side === 'w' || o.side === 'b') &&
+		isDate(o.updatedAt)
+	);
 }
 
 function newer(a: string, b: string): boolean {
@@ -187,7 +225,7 @@ export async function importBackup(text: string): Promise<MergeSummary> {
 		skipped
 	};
 
-	await db.transaction('rw', db.profiles, db.games, async () => {
+	await db.transaction('rw', db.profiles, db.games, db.ongoing, async () => {
 		for (const incoming of backup.profiles) {
 			const local = await db.profiles.get(incoming.id);
 			if (!local) {
@@ -211,6 +249,10 @@ export async function importBackup(text: string): Promise<MergeSummary> {
 			} else {
 				summary.gamesKept++;
 			}
+		}
+		for (const incoming of backup.ongoing ?? []) {
+			const local = await db.ongoing.get(incoming.id);
+			if (!local || newer(incoming.updatedAt, local.updatedAt)) await db.ongoing.put(incoming);
 		}
 	});
 	return summary;

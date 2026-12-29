@@ -226,6 +226,7 @@ export class BoardRenderer {
 	private resizeObs: ResizeObserver;
 	private themeObs: MutationObserver;
 	private destroyed = false;
+	private paused = false;
 
 	constructor(host: HTMLElement, cb: BoardCallbacks) {
 		this.host = host;
@@ -392,9 +393,22 @@ export class BoardRenderer {
 
 	// ---------- geometry ----------
 
+	/** Hidden board: no frames, and resizes to 0 are ignored. */
+	setPaused(paused: boolean): void {
+		if (paused === this.paused) return;
+		this.paused = paused;
+		if (!this.app.renderer || this.destroyed) return;
+		if (paused) this.app.ticker.stop();
+		else {
+			this.layout();
+			this.redrawAll();
+			this.syncTicker();
+		}
+	}
+
 	private layout(): void {
 		const s = this.state;
-		if (!s || !this.app.renderer) return;
+		if (!s || !this.app.renderer || this.paused) return;
 		const w = this.host.clientWidth;
 		const h = this.host.clientHeight;
 		if (w < 10 || h < 10) return;
@@ -1383,7 +1397,8 @@ export class BoardRenderer {
 	/** Start or stop the frame loop so an idle board draws no frames. */
 	private syncTicker(): void {
 		if (!this.app.renderer || this.destroyed) return;
-		if (this.animating()) this.app.ticker.start();
+		if (this.paused) this.app.ticker.stop();
+		else if (this.animating()) this.app.ticker.start();
 		else {
 			this.app.ticker.stop();
 			this.app.render();

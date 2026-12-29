@@ -3,11 +3,14 @@ import type { PieceStyleId } from '#lib/board/pieces.js';
 import type { XiangqiBoardStyleId, XiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
 import type { ColorMode } from '#lib/color-mode.js';
 import type { Locale } from '#lib/i18n/types.js';
-import type { Game, GameType, Profile, ThemeId } from '#lib/types.js';
+import type { Game, GameMode, GameType, Profile, ThemeId } from '#lib/types.js';
+import type { EvalPoint } from '#lib/analytics/analytics.js';
+import type { Judgement } from '#lib/engine/coach.js';
 
 export class KidChessDB extends Dexie {
 	profiles!: EntityTable<Profile, 'id'>;
 	games!: EntityTable<Game, 'id'>;
+	ongoing!: EntityTable<OngoingGame, 'id'>;
 
 	constructor(name = 'kid-chess') {
 		super(name);
@@ -15,7 +18,25 @@ export class KidChessDB extends Dexie {
 			profiles: 'id, name, updatedAt',
 			games: 'id, profileId, gameType, updatedAt'
 		});
+		this.version(2).stores({
+			ongoing: 'id, profileId'
+		});
 	}
+}
+
+/** A game still being played: one per profile and game type, id = profileId:gameType. */
+export interface OngoingGame {
+	id: string;
+	profileId: string;
+	gameType: GameType;
+	startFen: string;
+	moves: string[];
+	evals: (EvalPoint | undefined)[];
+	judgements: (Judgement | null)[];
+	mode: GameMode;
+	level: number;
+	side: 'w' | 'b';
+	updatedAt: string;
 }
 
 export const db = new KidChessDB();
@@ -74,8 +95,9 @@ export async function updateProfile(
 }
 
 export async function deleteProfile(id: string): Promise<void> {
-	await db.transaction('rw', db.profiles, db.games, async () => {
+	await db.transaction('rw', db.profiles, db.games, db.ongoing, async () => {
 		await db.games.where('profileId').equals(id).delete();
+		await db.ongoing.where('profileId').equals(id).delete();
 		await db.profiles.delete(id);
 	});
 }

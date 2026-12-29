@@ -20,6 +20,26 @@ npm install
 npm run dev
 ```
 
+## Library books
+
+Books live in `static/books/` and are listed in `static/books/catalog.json`. To add one, drop the file there (chess `.pgn`, xiangqi `.cbl`, under 25 MiB) and add an entry:
+
+```json
+{
+	"books": [
+		{
+			"id": "my-book",
+			"game": "chess",
+			"shelf": "opening",
+			"title": "My book",
+			"file": "my-book.pgn"
+		}
+	]
+}
+```
+
+`shelf` is one of `opening`, `middle`, `endgame`, `selected`. A book is downloaded only when it is opened, then stays readable offline.
+
 ## Check
 
 ```sh

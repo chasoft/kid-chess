@@ -1071,6 +1071,7 @@ for cpu in 4 6; do
 done
 
 step keep-game env -u KC_CPU node scripts/keep-game-check.mjs
+step library env -u KC_CPU node scripts/library-check.mjs
 step deploy-load env -u KC_CPU node scripts/deploy-load-check.mjs
 step settings-tabs env -u KC_CPU node scripts/settings-tabs-check.mjs
 step startup-regression env -u KC_CPU -u KC_NET node scripts/startup-check.mjs

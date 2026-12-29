@@ -14,6 +14,7 @@
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref } from '#lib/url-config.svelte.js';
+	import { isGameType } from '#lib/types.js';
 	import { applyTheme } from '#lib/themes.js';
 	import { applyColorMode } from '#lib/color-mode.js';
 	import { applyPieceStyle } from '#lib/board/pieces.js';
@@ -23,11 +24,12 @@
 	let { children }: LayoutProps = $props();
 
 	const tabs: readonly {
-		href: '/' | '/progress' | '/profiles' | '/settings';
-		label: 'nav.play' | 'nav.progress' | 'nav.profiles' | 'nav.settings';
+		href: '/' | '/library' | '/progress' | '/profiles' | '/settings';
+		label: 'nav.play' | 'nav.library' | 'nav.progress' | 'nav.profiles' | 'nav.settings';
 		icon: IconName;
 	}[] = [
 		{ href: '/', label: 'nav.play', icon: 'chess' },
+		{ href: '/library', label: 'nav.library', icon: 'book' },
 		{ href: '/progress', label: 'nav.progress', icon: 'chart' },
 		{ href: '/profiles', label: 'nav.profiles', icon: 'users' },
 		{ href: '/settings', label: 'nav.settings', icon: 'settings' }
@@ -41,17 +43,30 @@
 	// Loaded on demand so the Play code is not part of the startup files.
 	const loadPlay = () => import('#lib/components/PlayPage.svelte');
 	let PlayPage = $state.raw<Awaited<ReturnType<typeof loadPlay>>['default'] | null>(null);
+	let playLoading = false;
+	let playFailed = $state(false);
+	async function loadPlayPage() {
+		playLoading = true;
+		playFailed = false;
+		try {
+			PlayPage = (await loadPlay()).default;
+		} catch {
+			playFailed = true;
+		}
+		playLoading = false;
+	}
 	$effect(() => {
 		if (onPlay && app.ready) {
 			playVisited = true;
-			if (!PlayPage) void loadPlay().then((m) => (PlayPage = m.default));
+			if (!PlayPage && !playLoading) void loadPlayPage();
 		}
 	});
 
 	// Load the other pages' code while idle so opening them paints at once.
 	onMount(() => {
 		const preload = () => {
-			for (const id of ['/', '/progress', '/profiles', '/settings'] as const) void preloadCode(id);
+			for (const id of ['/', '/library', '/progress', '/profiles', '/settings'] as const)
+				void preloadCode(id);
 		};
 		if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 });
 		else setTimeout(preload, 2000);
@@ -119,6 +134,47 @@
 		pinError = ok ? '' : t('lock.wrongPin');
 	}
 
+	// The Library uses `game` for its own game switch, so remember what Play last showed
+	// and give that back to links that leave the Library.
+	const LIBRARY_KEYS = ['shelf', 'book', 'g', 'path'];
+	const PLAY_GAME_KEY = 'kid-chess-play-game';
+	function storedPlayGame(): string | null {
+		try {
+			const g = sessionStorage.getItem(PLAY_GAME_KEY);
+			return isGameType(g) ? g : null;
+		} catch {
+			return null;
+		}
+	}
+	let playGame = $state<string | null>(null);
+	$effect(() => {
+		if (page.url.pathname !== '/') {
+			if (playGame === null) playGame = storedPlayGame();
+			return;
+		}
+		const g = page.url.searchParams.get('game');
+		playGame = isGameType(g) ? g : null;
+		try {
+			if (playGame) sessionStorage.setItem(PLAY_GAME_KEY, playGame);
+			else sessionStorage.removeItem(PLAY_GAME_KEY);
+		} catch {
+			// ignore
+		}
+	});
+	function navHref(href: string): string {
+		const url = keepParams(href);
+		if (!page.url.pathname.startsWith('/library') || href.startsWith('/library')) return url;
+		const [path, query = ''] = url.split('?');
+		const p = new URL('http://x/?' + query).searchParams;
+		for (const k of LIBRARY_KEYS) p.delete(k);
+		if (href === '/') {
+			if (playGame) p.set('game', playGame);
+			else p.delete('game');
+		}
+		const q = p.toString();
+		return q ? path + '?' + q : path;
+	}
+
 	function isCurrent(href: string) {
 		return href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 	}
@@ -165,7 +221,7 @@
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						class="rail-item"
-						href={keepParams(resolve(tab.href))}
+						href={navHref(resolve(tab.href))}
 						aria-current={isCurrent(tab.href) ? 'page' : undefined}
 					>
 						<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
@@ -248,7 +304,20 @@
 		<main class="main-area">
 			{#if playVisited}
 				<div class="play-keep" hidden={!onPlay} inert={!onPlay} data-testid="play-keep">
-					{#if PlayPage}<PlayPage active={onPlay} />{/if}
+					{#if PlayPage}<PlayPage active={onPlay} />
+					{:else if playFailed}
+						<div class="load-failed" data-testid="play-load-failed">
+							<p>{t('app.loadFailed')}</p>
+							<button
+								type="button"
+								class="btn"
+								data-testid="play-load-retry"
+								onclick={loadPlayPage}
+							>
+								{t('library.retry')}
+							</button>
+						</div>
+					{/if}
 				</div>
 			{/if}
 			{#if !onPlay}{@render children()}{/if}
@@ -260,7 +329,7 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					class="tab"
-					href={keepParams(resolve(tab.href))}
+					href={navHref(resolve(tab.href))}
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
 					<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
@@ -282,6 +351,20 @@
 	}
 	.play-keep[hidden] {
 		display: none;
+	}
+	.load-failed {
+		margin: auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		font-weight: 700;
+	}
+	.load-failed .btn {
+		padding: 6px 12px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface);
 	}
 	.topbar-play {
 		display: flex;

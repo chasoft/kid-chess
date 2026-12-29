@@ -3,6 +3,7 @@ export const en = {
 	'app.name': 'Kid Chess',
 
 	'nav.play': 'Play',
+	'nav.library': 'Library',
 	'nav.progress': 'Progress',
 	'nav.profiles': 'Profiles',
 	'nav.settings': 'Settings',
@@ -389,7 +390,27 @@ export const en = {
 	'doctor.ok': 'Done. The engine is ready.',
 	'doctor.okMove': 'OK. Test search found {move}.',
 	'doctor.failed': 'That did not work. Try again.',
-	'doctor.open': 'Engine doctor'
+	'doctor.open': 'Engine doctor',
+	'app.loadFailed': 'This part could not load. Please try again.',
+	'library.title': 'Library',
+	'library.gameN': 'Game {n}',
+	'library.backToGames': 'Games',
+	'library.loading': 'Opening the book…',
+	'library.unsupported': 'This book uses an older format the app cannot read yet.',
+	'library.broken': 'This book could not be opened. Check the internet and try again.',
+	'library.retry': 'Try again',
+	'library.missingBook': 'This book is not in the library.',
+	'library.noGames': 'This book has no games yet.',
+	'library.emptyShelf': 'This shelf is empty for now. New books are coming soon!',
+	'library.noBooks': 'No books yet',
+	'library.bookCount': '{n} books',
+	'library.variations': 'Other moves:',
+	'library.comment': 'Comment',
+	'library.noComment': 'No comment for this move.',
+	'library.shelf.opening': 'Opening',
+	'library.shelf.middle': 'Middle game',
+	'library.shelf.endgame': 'Endgame',
+	'library.shelf.selected': 'Selected games'
 } as const;
 
 export type MessageKey = keyof typeof en;

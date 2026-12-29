@@ -319,6 +319,8 @@
 				}
 				// A missing chunk during a deploy: reload once to get the new files, then show the error.
 				function recover() {
+					// Only during startup. Later, a failed background load must not reload the app mid-game.
+					if (done || !document.getElementById('boot-loader')) return;
 					var last = 0;
 					try {
 						last = Number(sessionStorage.getItem('kc-boot-reload') || 0);

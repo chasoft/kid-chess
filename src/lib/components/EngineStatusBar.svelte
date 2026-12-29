@@ -22,6 +22,11 @@
 						? t(`engine.${status.reason}`)
 						: ''
 	);
+	function doctorHref(): string {
+		const url = new URL(keepParams(resolve('/settings')), 'http://x');
+		url.searchParams.set('tab', 'engines');
+		return url.pathname + url.search + '#engine-' + (game ?? '');
+	}
 	const visible = $derived(status.phase !== 'ready' && !(status.phase === 'basic' && keptBasic));
 </script>
 
@@ -41,10 +46,7 @@
 						<button type="button" onclick={() => (keptBasic = true)}>{t('engine.keep')}</button>
 					{/if}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- keepParams keeps the config -->
-					<a
-						href={keepParams(resolve('/settings')) + '#engine-' + (game ?? '')}
-						data-testid="engine-doctor-link"
-					>
+					<a href={doctorHref()} data-testid="engine-doctor-link">
 						{t('doctor.open')}
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->

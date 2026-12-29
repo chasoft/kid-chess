@@ -308,6 +308,9 @@ export const vi: Record<MessageKey, string> = {
 
 	'settings.title': 'Cài đặt · Kid Chess',
 	'settings.heading': 'Cài đặt',
+	'settings.tab.general': 'Chung',
+	'settings.tab.appearance': 'Giao diện',
+	'settings.tab.engines': 'Máy cờ',
 	'settings.language': 'Ngôn ngữ',
 	'settings.appearance': 'Giao diện',
 	'settings.light': 'Sáng',

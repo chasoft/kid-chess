@@ -306,6 +306,9 @@ export const en = {
 
 	'settings.title': 'Settings · Kid Chess',
 	'settings.heading': 'Settings',
+	'settings.tab.general': 'General',
+	'settings.tab.appearance': 'Appearance',
+	'settings.tab.engines': 'Engines',
 	'settings.language': 'Language',
 	'settings.appearance': 'Appearance',
 	'settings.light': 'Light',

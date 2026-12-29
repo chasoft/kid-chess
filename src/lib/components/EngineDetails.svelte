@@ -173,7 +173,7 @@
 		margin-top: 10px;
 	}
 	button {
-		min-height: 36px;
+		min-height: 44px;
 		padding: 0 10px;
 		border: 1px solid var(--border);
 		border-radius: 5px;

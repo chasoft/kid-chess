@@ -162,7 +162,7 @@ async function play(tab, game) {
 }
 
 async function settings(tab) {
-	await send('Page.navigate', { url: base + '/settings?lang=vi' }, tab.sessionId);
+	await send('Page.navigate', { url: base + '/settings?lang=vi&tab=engines' }, tab.sessionId);
 	for (let i = 0; i < 40; i++) {
 		await sleep(250);
 		if (await tab.ev("!!document.querySelector('[data-testid=doctor-check-chess]')")) return true;

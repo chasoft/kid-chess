@@ -81,6 +81,13 @@
 
 	let game = $state.raw<GameAdapter>(createGame('chess'));
 	let version = $state(0);
+	// Side panels (history, captured pieces) catch up in the next task so the move paints first.
+	let panelVersion = $state(0);
+	let panelTimer: ReturnType<typeof setTimeout> | undefined;
+	function syncPanelsSoon() {
+		clearTimeout(panelTimer);
+		panelTimer = setTimeout(() => (panelVersion = version), 0);
+	}
 	let selected = $state<string | null>(null);
 	const flipped = $derived(config.flip);
 	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
@@ -256,7 +263,7 @@
 	});
 
 	const history = $derived.by(() => {
-		void version;
+		void panelVersion;
 		return [...game.history()];
 	});
 	const status = $derived.by(() => {
@@ -268,7 +275,7 @@
 		return game.turn();
 	});
 	const captured = $derived.by(() => {
-		void version;
+		void panelVersion;
 		return game.captured();
 	});
 
@@ -559,6 +566,7 @@
 		hintArrow = null;
 		hintTip = null;
 		version++;
+		syncPanelsSoon();
 		announce(played);
 		const kidMove = mode === 'bot' && mover === kidSide;
 		if (mode === 'hotseat' || kidMove) void reviewMove(beforeFen, played, mover);
@@ -599,6 +607,7 @@
 		inspectorPly = null;
 		cachedMultiPv = {};
 		version++;
+		syncPanelsSoon();
 		warmEngine();
 		void refreshEval();
 		void maybeBotMove();
@@ -745,6 +754,7 @@
 			selected = null;
 			thinkingArrow = null;
 			version++;
+			syncPanelsSoon();
 			announce(played);
 			void refreshEval();
 			void saveIfOver();
@@ -921,6 +931,7 @@
 		reviewing = false;
 		summaryHidden = false;
 		version++;
+		syncPanelsSoon();
 		void refreshEval();
 		void maybeBotMove();
 		if (savedId && !game.status().over) {

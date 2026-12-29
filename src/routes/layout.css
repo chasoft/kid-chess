@@ -877,46 +877,6 @@ button {
 	gap: 6px;
 }
 
-.pin-dots {
-	display: flex;
-	justify-content: center;
-	gap: 12px;
-	margin: 14px 0 18px;
-}
-
-.pin-dot {
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-	border: 2px solid var(--border-strong);
-	background: transparent;
-}
-
-.pin-dot.filled {
-	background: var(--accent);
-	border-color: var(--accent);
-}
-
-.pin-grid {
-	display: grid;
-	grid-template-columns: repeat(3, 68px);
-	justify-content: center;
-	gap: 10px;
-}
-
-.pin-key {
-	height: 54px;
-	border-radius: 6px;
-	border: 1px solid var(--border);
-	background: var(--surface-2);
-	font-size: 20px;
-	font-weight: 800;
-}
-
-.pin-key:hover {
-	background: var(--surface-hover);
-}
-
 .pin-error {
 	color: var(--danger);
 	font-weight: 700;

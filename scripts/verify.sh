@@ -313,8 +313,19 @@ if [ "$FAILED" -eq 0 ]; then
 
 	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
+
+	pinpad_ok() { # pinpad_ok <label>
+		expect "$1 keypad is a 3-column grid, keys >= 48px, 4 dots visible" "(() => { const keys=[...document.querySelectorAll('.pinpad .key')]; if (keys.length < 11) return false; const b=keys.map(k=>k.getBoundingClientRect()); const cols=new Set(b.slice(0,9).map(r=>Math.round(r.left))); const row1=b.slice(0,3); const sameRow=row1.every(r=>Math.abs(r.top-row1[0].top)<2); const nextRow=b[3].top>row1[0].bottom-1; const tall=b.every(r=>r.height>=48 && r.width>=48); const dots=[...document.querySelectorAll('.pinpad .dot')]; const dotsOk=dots.length===4 && dots.every(d=>{ const r=d.getBoundingClientRect(); const st=getComputedStyle(d); return r.width>=10 && r.height>=10 && st.display!=='none' && st.visibility!=='hidden'; }); return cols.size===3 && sameRow && nextRow && tall && dotsOk; })()"
+	}
+
 	ab click "[data-testid=set-pin]" >/dev/null 2>&1
 	ab wait "[data-testid=pin-1]" >/dev/null 2>&1
+	pinpad_ok "set PIN desktop"
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.3
+	pinpad_ok "set PIN phone"
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.3
 	pin 1 2 3 4
 	pin 1 2 3 4
 	ab wait "[data-testid=lock-profile]" >/dev/null 2>&1
@@ -324,6 +335,12 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=lock-profile]" >/dev/null 2>&1
 	ab wait ".lock-screen" >/dev/null 2>&1
 	expect "lock screen shown" "!!document.querySelector('.lock-screen')"
+	pinpad_ok "lock screen desktop"
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.3
+	pinpad_ok "lock screen phone"
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.3
 	pin 9 9 9 9
 	expect "wrong PIN rejected" "!!document.querySelector('.pin-error')"
 	pin 1 2 3 4

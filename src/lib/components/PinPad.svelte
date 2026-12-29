@@ -68,3 +68,64 @@
 		</button>
 	</div>
 </div>
+
+<style>
+	.pinpad {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+	}
+	.pinpad-title {
+		margin: 0 0 12px;
+		font-size: 16px;
+		font-weight: 800;
+		text-align: center;
+		line-height: 1.3;
+	}
+	.dots {
+		display: flex;
+		justify-content: center;
+		gap: 12px;
+		margin: 4px 0 16px;
+	}
+	.dot {
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		border: 2px solid var(--border-strong);
+		background: transparent;
+	}
+	.dot.filled {
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+	.keys {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(64px, 76px));
+		justify-content: center;
+		gap: 10px;
+		width: 100%;
+	}
+	.key {
+		height: 60px;
+		min-height: 56px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: 22px;
+		font-weight: 800;
+	}
+	.key:hover {
+		background: var(--surface-hover);
+	}
+	.key:active {
+		background: var(--accent-soft);
+	}
+	.key-alt {
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+</style>

@@ -67,6 +67,7 @@ self.addEventListener('fetch', (event) => {
 	if (request.method !== 'GET') return;
 	const url = new URL(request.url);
 	if (url.origin !== self.location.origin) return;
+	if (url.pathname === '/version.json') return; // always what is deployed now
 
 	event.respondWith(
 		(async () => {

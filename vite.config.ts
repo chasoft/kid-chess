@@ -33,6 +33,9 @@ const engineVersionModule = {
 			: undefined;
 	}
 };
+import { buildInfo, versionFile } from './scripts/app-version.ts';
+
+const build = buildInfo();
 
 const coiHeaders = {
 	'Cross-Origin-Opener-Policy': 'same-origin',
@@ -41,6 +44,7 @@ const coiHeaders = {
 };
 
 export default defineConfig({
+	define: { __ENGINE_VERSIONS__: JSON.stringify(build.engines) },
 	server: {
 		headers: coiHeaders
 	},
@@ -50,7 +54,9 @@ export default defineConfig({
 	plugins: [
 		engineVersionModule,
 		tailwindcss(),
+		versionFile(build),
 		sveltekit({
+			version: { name: build.version },
 			compilerOptions: {
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true

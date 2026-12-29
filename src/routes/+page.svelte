@@ -7,7 +7,7 @@
 	});
 	const loadChooser = () => import('#lib/components/GameChooser.svelte');
 	let GameChooser = $state.raw<Awaited<ReturnType<typeof loadChooser>>['default'] | null>(null);
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
@@ -203,8 +203,6 @@
 			void loadInspector().then((m) => (VariantInspector = m.default));
 			// Create the audio context while idle so the first tap does not pay for it.
 			unlockAudio();
-			// Engine download starts after the board is usable, not during startup.
-			warmEngine();
 		};
 		const idle =
 			typeof requestIdleCallback === 'function'
@@ -212,12 +210,29 @@
 				: window.setTimeout(preload, 1500);
 		const unlock = () => unlockAudio();
 		window.addEventListener('pointerdown', unlock, { once: true });
-		// The computer opens when the player has the second side.
-		if (game.gameType === config.game && !thinking) void maybeBotMove();
 		return () => {
 			window.removeEventListener('pointerdown', unlock);
 			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
 			else clearTimeout(idle);
+		};
+	});
+
+	// Nothing starts behind the game select page: the player may want the other engine.
+	const chosen = $derived(page.url.searchParams.has('game'));
+	$effect(() => {
+		if (!chosen) return;
+		// The computer opens when the player has the second side.
+		untrack(() => {
+			if (game.gameType === config.game && !thinking) void maybeBotMove();
+		});
+		// Warm the engine once the board is up, including when the game is picked on the chooser.
+		const warm =
+			typeof requestIdleCallback === 'function'
+				? requestIdleCallback(() => warmEngine(), { timeout: 3000 })
+				: window.setTimeout(warmEngine, 1500);
+		return () => {
+			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(warm);
+			else clearTimeout(warm);
 		};
 	});
 

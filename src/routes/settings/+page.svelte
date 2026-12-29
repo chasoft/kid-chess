@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EngineDetails from '#lib/components/EngineDetails.svelte';
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { clearDefaultGame, readSavedGame } from '#lib/default-game.js';
 	import { app } from '#lib/app.svelte.js';
@@ -284,6 +286,14 @@
 				</button>
 			</section>
 
+			<section class="card span-2" data-testid="engines-section">
+				<h2>
+					<Icon name="bot" size={17} />
+					<span>{t('settings.engines')}</span>
+				</h2>
+				<EngineDetails />
+			</section>
+
 			<section class="card" data-testid="install-card">
 				<h2>
 					<Icon name="download" size={17} />
@@ -327,6 +337,7 @@
 				</div>
 			</section>
 		</div>
+		<AppVersion />
 	</div>
 </div>
 

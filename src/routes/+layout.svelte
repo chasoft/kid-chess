@@ -43,6 +43,10 @@
 		applyColorMode(config.mode);
 	});
 
+	$effect(() => {
+		if (app.ready) document.getElementById('boot-loader')?.remove();
+	});
+
 	onMount(() => {
 		pwa.init();
 		void app.load();
@@ -85,21 +89,117 @@
 	<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
 </svelte:head>
 
-<div class="shell">
-	<UpdateBanner />
+{#if !app.ready}
+	<!-- Boot loader in app.html stays until the lock state is known. -->
+{:else if app.locked && app.active}
+	<div class="lock-screen">
+		<div class="card">
+			<PinPad
+				title={t('lock.greeting', { name: app.active.name })}
+				error={pinError}
+				oncomplete={unlock}
+			/>
+		</div>
+	</div>
+{:else}
+	<div class="shell">
+		<UpdateBanner />
 
-	<!-- Desktop / iPad Landscape Left Navigation Rail -->
-	<aside class="rail" aria-label={t('nav.main')}>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a class="rail-brand" href={chooserHref()} aria-label={t('nav.home')} title="Kid Chess">
-			<Icon name="crown" size={22} strokeWidth={2.2} />
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		<nav class="rail-nav">
+		<!-- Desktop / iPad Landscape Left Navigation Rail -->
+		<aside class="rail" aria-label={t('nav.main')}>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a class="rail-brand" href={chooserHref()} aria-label={t('nav.home')} title="Kid Chess">
+				<Icon name="crown" size={22} strokeWidth={2.2} />
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<nav class="rail-nav">
+				{#each tabs as tab (tab.href)}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="rail-item"
+						href={keepParams(resolve(tab.href))}
+						aria-current={isCurrent(tab.href) ? 'page' : undefined}
+					>
+						<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
+						<span>{t(tab.label)}</span>
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/each}
+			</nav>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a
+				class="rail-profile"
+				href={keepParams(resolve('/profiles'))}
+				data-testid="active-profile-rail"
+				title={app.active ? app.active.name : t('nav.createProfile')}
+			>
+				{#if app.active}
+					<span style="font-size: 18px; line-height: 1">{app.active.avatar}</span>
+					<span class="rail-profile-name">{app.active.name}</span>
+				{:else}
+					<Icon name="plus" size={16} />
+					<span class="rail-profile-name">{t('nav.player')}</span>
+				{/if}
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</aside>
+
+		<!-- Mobile / Portrait Compact Topbar -->
+		<header class="topbar">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a class="brand" href={chooserHref()} aria-label={t('nav.home')}>
+				<span class="brand-mark">
+					<Icon name="crown" size={17} strokeWidth={2.3} />
+				</span>
+				<span>Kid Chess</span>
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
+				<div class="topbar-play">
+					<button
+						type="button"
+						class="game-toggle"
+						data-testid="mobile-game-toggle"
+						data-game={playHeader.gameType}
+						aria-label={playHeader.gameType === 'chess'
+							? t('game.switchToXiangqi')
+							: t('game.switchToChess')}
+						title={playHeader.gameType === 'chess'
+							? t('game.tapForXiangqi')
+							: t('game.tapForChess')}
+						onclick={() => playHeader.toggleGame()}
+					>
+						<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={16} />
+						<span class="game-toggle-label">
+							{playHeader.gameType === 'chess' ? t('game.chess') : t('game.xiangqi')}
+						</span>
+					</button>
+				</div>
+			{/if}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a class="profile-chip" href={keepParams(resolve('/profiles'))} data-testid="active-profile">
+				{#if app.active}
+					<span aria-hidden="true">{app.active.avatar}</span>
+					<span class="profile-chip-label">{app.active.name}</span>
+					{#if app.active.pinHash}<Icon name="lock" size={13} />{/if}
+				{:else}
+					<Icon name="plus" size={14} />
+					<span class="profile-chip-label">{t('nav.newPlayer')}</span>
+				{/if}
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</header>
+
+		<main class="main-area">
+			{@render children()}
+		</main>
+
+		<!-- Mobile / Portrait Bottom Tabbar -->
+		<nav class="tabbar" aria-label={t('nav.main')}>
 			{#each tabs as tab (tab.href)}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
-					class="rail-item"
+					class="tab"
 					href={keepParams(resolve(tab.href))}
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
@@ -109,100 +209,8 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</nav>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a
-			class="rail-profile"
-			href={keepParams(resolve('/profiles'))}
-			data-testid="active-profile-rail"
-			title={app.active ? app.active.name : t('nav.createProfile')}
-		>
-			{#if app.active}
-				<span style="font-size: 18px; line-height: 1">{app.active.avatar}</span>
-				<span class="rail-profile-name">{app.active.name}</span>
-			{:else}
-				<Icon name="plus" size={16} />
-				<span class="rail-profile-name">{t('nav.player')}</span>
-			{/if}
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	</aside>
-
-	<!-- Mobile / Portrait Compact Topbar -->
-	<header class="topbar">
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a class="brand" href={chooserHref()} aria-label={t('nav.home')}>
-			<span class="brand-mark">
-				<Icon name="crown" size={17} strokeWidth={2.3} />
-			</span>
-			<span>Kid Chess</span>
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
-			<div class="topbar-play">
-				<button
-					type="button"
-					class="game-toggle"
-					data-testid="mobile-game-toggle"
-					data-game={playHeader.gameType}
-					aria-label={playHeader.gameType === 'chess'
-						? t('game.switchToXiangqi')
-						: t('game.switchToChess')}
-					title={playHeader.gameType === 'chess' ? t('game.tapForXiangqi') : t('game.tapForChess')}
-					onclick={() => playHeader.toggleGame()}
-				>
-					<Icon name={playHeader.gameType === 'chess' ? 'chess' : 'xiangqi'} size={16} />
-					<span class="game-toggle-label">
-						{playHeader.gameType === 'chess' ? t('game.chess') : t('game.xiangqi')}
-					</span>
-				</button>
-			</div>
-		{/if}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a class="profile-chip" href={keepParams(resolve('/profiles'))} data-testid="active-profile">
-			{#if app.active}
-				<span aria-hidden="true">{app.active.avatar}</span>
-				<span class="profile-chip-label">{app.active.name}</span>
-				{#if app.active.pinHash}<Icon name="lock" size={13} />{/if}
-			{:else}
-				<Icon name="plus" size={14} />
-				<span class="profile-chip-label">{t('nav.newPlayer')}</span>
-			{/if}
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	</header>
-
-	{#if app.ready && app.locked && app.active}
-		<div class="lock-screen">
-			<div class="card">
-				<PinPad
-					title={t('lock.greeting', { name: app.active.name })}
-					error={pinError}
-					oncomplete={unlock}
-				/>
-			</div>
-		</div>
-	{:else}
-		<main class="main-area">
-			{@render children()}
-		</main>
-	{/if}
-
-	<!-- Mobile / Portrait Bottom Tabbar -->
-	<nav class="tabbar" aria-label={t('nav.main')}>
-		{#each tabs as tab (tab.href)}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a
-				class="tab"
-				href={keepParams(resolve(tab.href))}
-				aria-current={isCurrent(tab.href) ? 'page' : undefined}
-			>
-				<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
-				<span>{t(tab.label)}</span>
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{/each}
-	</nav>
-</div>
+	</div>
+{/if}
 
 <style>
 	.topbar-play {

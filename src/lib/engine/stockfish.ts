@@ -1,4 +1,6 @@
 import { getLevel } from './levels.js';
+import { isAppleWebKit } from './platform.js';
+import { download, failure, failWhenStalled, type StatusListener } from './status.js';
 import {
 	collectMultiPvLines,
 	parseBestMove,
@@ -17,12 +19,26 @@ interface Search {
 	reject: (e: Error) => void;
 }
 
-function stockfishUrl(): string {
-	const threaded =
-		globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
-	return threaded
-		? '/engines/stockfish/stockfish-19-lite.js'
-		: '/engines/stockfish/stockfish-19-lite-single.js';
+interface Build {
+	js: string;
+	wasm: string;
+	/** Uncompressed size, because a compressed response does not say. */
+	bytes: number;
+}
+
+const BASE = '/engines/stockfish/stockfish-19-lite';
+const SINGLE: Build = { js: BASE + '-single.js', wasm: BASE + '-single.wasm', bytes: 1845971 };
+const THREADED: Build = { js: BASE + '.js', wasm: BASE + '.wasm', bytes: 1697617 };
+/** Longest wait without any progress. */
+const STALL_MS = 30000;
+
+/** Builds to try, best first. */
+function builds(): Build[] {
+	const threads =
+		globalThis.crossOriginIsolated === true &&
+		typeof SharedArrayBuffer !== 'undefined' &&
+		!isAppleWebKit();
+	return threads ? [THREADED, SINGLE] : [SINGLE];
 }
 
 /** Stockfish 19 Lite (NNUE) running in its own Web Worker. Searches run one at a time. */
@@ -34,11 +50,58 @@ export class StockfishEngine implements EngineController {
 	private depth = 12;
 	private skill = 20;
 
+	constructor(private onStatus?: StatusListener) {}
+
 	init(): Promise<void> {
-		this.ready ??= new Promise<void>((resolve, reject) => {
-			const worker = new Worker(stockfishUrl());
+		this.ready ??= this.start().catch((err) => {
+			this.ready = null; // the next call starts again
+			this.onStatus?.(failure(err));
+			throw err;
+		});
+		return this.ready;
+	}
+
+	private async start(): Promise<void> {
+		let lastError: unknown;
+		for (const build of builds()) {
+			try {
+				await failWhenStalled(
+					async (alive) => {
+						await download(build.wasm, build.bytes, (loaded, total) => {
+							alive();
+							this.onStatus?.({ phase: 'download', loaded, total });
+						});
+						this.onStatus?.({ phase: 'starting' });
+						await this.boot(build.js);
+					},
+					STALL_MS,
+					'Stockfish start stalled'
+				);
+				this.onStatus?.({ phase: 'ready' });
+				return;
+			} catch (err) {
+				console.warn('Stockfish build failed to start:', build.js, err);
+				lastError = err;
+				this.worker?.terminate();
+				this.worker = null;
+			}
+		}
+		throw lastError;
+	}
+
+	private boot(url: string): Promise<void> {
+		return new Promise<void>((resolve, reject) => {
+			const worker = new Worker(url);
 			this.worker = worker;
-			worker.onerror = () => reject(new Error('Stockfish failed to load'));
+			worker.onerror = () => {
+				const error = new Error('Stockfish worker failed');
+				reject(error);
+				// After a crash mid-search, free the caller and start a fresh worker next time.
+				if (this.search) {
+					this.search.reject(error);
+					this.terminate();
+				}
+			};
 			worker.onmessage = (ev: MessageEvent) => {
 				const line = typeof ev.data === 'string' ? ev.data : '';
 				if (line === 'uciok') {
@@ -51,7 +114,6 @@ export class StockfishEngine implements EngineController {
 			};
 			worker.postMessage('uci');
 		});
-		return this.ready;
 	}
 
 	private onLine(line: string) {

@@ -59,6 +59,13 @@ export const en = {
 	'update.failed': 'Update failed',
 	'update.dismiss': 'Dismiss',
 
+	'board.label': 'Chess board',
+	'board.keys':
+		'Arrow keys move the cursor. Enter or Space picks up or drops a piece. Escape cancels.',
+	'board.empty': 'empty',
+	'board.cursor': '{square}, {piece}',
+	'board.moved': '{side} played {move}',
+	'board.check': 'Check',
 	'board.failed': 'The board could not start. Please reload the page.',
 
 	'play.title': 'Play · Kid Chess',

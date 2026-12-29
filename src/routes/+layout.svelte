@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pinFade, pinRise, reducedMotion } from '#lib/pinMotion.js';
 	import './layout.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -44,7 +45,17 @@
 	});
 
 	$effect(() => {
-		if (app.ready) document.getElementById('boot-loader')?.remove();
+		if (!app.ready) return;
+		const loader = document.getElementById('boot-loader');
+		if (!loader) return;
+		if (!app.locked) {
+			loader.remove();
+			return;
+		}
+		loader.classList.add('boot-leave');
+		const ms = reducedMotion() ? 60 : 220;
+		const timer = window.setTimeout(() => loader.remove(), ms);
+		return () => window.clearTimeout(timer);
 	});
 
 	onMount(() => {
@@ -87,13 +98,22 @@
 
 <svelte:head>
 	<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+	{#if app.locked}
+		<title>Kid Chess</title>
+	{/if}
 </svelte:head>
 
 {#if !app.ready}
 	<!-- Boot loader in app.html stays until the lock state is known. -->
 {:else if app.locked && app.active}
-	<div class="lock-screen">
-		<div class="card">
+	<div
+		class="lock-screen"
+		role="main"
+		data-testid="lock-screen"
+		in:pinFade={{ duration: 220 }}
+		out:pinFade
+	>
+		<div class="card" in:pinRise data-testid="lock-card">
 			<PinPad
 				title={t('lock.greeting', { name: app.active.name })}
 				error={pinError}
@@ -177,7 +197,12 @@
 				</div>
 			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a class="profile-chip" href={keepParams(resolve('/profiles'))} data-testid="active-profile">
+			<a
+				class="profile-chip"
+				href={keepParams(resolve('/profiles'))}
+				data-testid="active-profile"
+				aria-label={app.active ? app.active.name : t('nav.newPlayer')}
+			>
 				{#if app.active}
 					<span aria-hidden="true">{app.active.avatar}</span>
 					<span class="profile-chip-label">{app.active.name}</span>

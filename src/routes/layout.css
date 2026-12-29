@@ -75,8 +75,8 @@
 	--surface-hover: #dce8f2;
 	--text: #0f1f2e;
 	--muted: #51667a;
-	--accent: #0284c7;
-	--accent-hover: #0369a1;
+	--accent: #0369a1;
+	--accent-hover: #075985;
 	--accent-soft: rgba(2, 132, 199, 0.12);
 	--accent-text: #ffffff;
 	--border: rgba(15, 31, 46, 0.1);
@@ -703,6 +703,9 @@ button {
 }
 
 .lock-screen {
+	position: fixed;
+	inset: 0;
+	z-index: 80;
 	min-height: 100dvh;
 	display: grid;
 	place-items: center;
@@ -886,4 +889,73 @@ button {
 	text-align: center;
 	margin: 0 0 10px;
 	font-size: 13.5px;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.rail-item[aria-current='page'] {
+	color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+@media (max-width: 720px) {
+	button,
+	.btn,
+	a.rail-item,
+	.tab,
+	.key {
+		min-height: 44px;
+	}
+}
+
+@keyframes pin-rise {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+@keyframes pin-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes pin-shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	25% {
+		transform: translateX(-5px);
+	}
+	75% {
+		transform: translateX(5px);
+	}
+}
+.pinpad .dots.shake {
+	animation: pin-shake 180ms ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+	.pinpad .dots.shake {
+		animation: none;
+	}
 }

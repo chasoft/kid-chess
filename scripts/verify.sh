@@ -137,7 +137,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=level-name]')?.dataset.level === '2'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
-	expect "Sign in link still points to profiles" "[...document.querySelectorAll('[data-testid=player-bar] a')].some(a => a.matches('[data-testid=sign-in]') && (a.getAttribute('href') || '').split('?')[0] === '/profiles')"
+	expect "Sign in link still points to profiles" "(() => { const a=document.querySelector('[data-testid=sign-in]'); const bar=document.querySelector('[data-testid=player-bar]'); return !!a && !!bar && !bar.contains(a) && (a.getAttribute('href') || '').split('?')[0] === '/profiles'; })()"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.3
@@ -150,7 +150,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "desktop player row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
 	ab click "[data-testid=opponent-modal] .icon-close" >/dev/null 2>&1
 	sleep 0.3
-	ab click "[data-testid=player-bar] a.quick-profile-link" >/dev/null 2>&1
+	ab click "[data-testid=sign-in]" >/dev/null 2>&1
 	sleep 0.7
 	expect "Sign in opens profiles instead of OpponentModal" "location.pathname === '/profiles' && !document.querySelector('[data-testid=opponent-modal]')"
 	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
@@ -204,7 +204,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "phone strip names sit alone on row 1" "(() => { const rows=[...document.querySelectorAll('.player-strip .strip-name-row')]; return rows.length === 2 && rows.every(r => r.children.length === 1 && r.firstElementChild.classList.contains('strip-name')); })()"
 	expect "phone metadata sits below the name" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const n=bar.querySelector('.strip-name').getBoundingClientRect(); const sub=bar.querySelector('.strip-sub-row').getBoundingClientRect(); return sub.top >= n.bottom - 1 && sub.height > 0; }); })()"
 	expect "phone strips have no horizontal overflow" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const sub=bar.querySelector('.strip-sub-row'); return bar.scrollWidth <= bar.clientWidth + 1 && sub.scrollWidth <= sub.clientWidth + 1; }); })()"
-	expect "phone Sign in fits inside player bar" "(() => { const bar=document.querySelector('[data-testid=player-bar]').getBoundingClientRect(); const a=[...document.querySelectorAll('[data-testid=player-bar] .strip-sub-row a')].find(x => x.matches('[data-testid=sign-in]')); if (!a) return false; const r=a.getBoundingClientRect(); return r.width > 30 && r.left >= bar.left - 1 && r.right <= bar.right - 1 && a.scrollWidth <= a.clientWidth + 1; })()"
+	expect "phone Sign in fits inside player bar" "(() => { const bar=document.querySelector('[data-testid=player-bar]').getBoundingClientRect(); const a=document.querySelector('[data-testid=sign-in]'); if (!a) return false; const r=a.getBoundingClientRect(); return r.width > 30 && r.left >= bar.left - 1 && r.right <= bar.right - 1 && r.top >= bar.top - 1 && r.bottom <= bar.bottom + 1 && a.scrollWidth <= a.clientWidth + 1; })()"
 	ab set viewport 1024 1366 >/dev/null 2>&1
 	ab click "[data-testid=game-chess]" >/dev/null 2>&1
 	sleep 0.5
@@ -892,6 +892,110 @@ PY
 	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
 	sleep 0.5
 	expect "after clearing, / shows the chooser with remember unchecked" "!!document.querySelector('[data-testid=game-chooser]') && document.querySelector('[data-testid=remember-choice]').checked === false"
+
+
+	# Accessibility and PIN entrance
+	ab open "$BASE/?game=chess&play=local&lang=vi" >/dev/null 2>&1
+	sleep 0.6
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-host]" >/dev/null 2>&1
+	AXE_WS="$(ab get cdp-url 2>&1 | tail -n 1)"
+	axe_serious() {
+		node scripts/a11y-audit.mjs "$AXE_WS" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s);console.log(v.filter(x=>x.impact==='serious'||x.impact==='critical').length)})"
+	}
+	for spec in "chess|/?game=chess&play=local&lang=vi" "xiangqi|/?game=xiangqi&play=local&lang=vi" "progress|/progress?lang=vi" "profiles|/profiles?lang=vi" "settings|/settings?lang=vi" "chooser|/?choose=1&lang=vi"; do
+		name="${spec%%|*}"; path="${spec#*|}"
+		ab open "$BASE$path" >/dev/null 2>&1
+		sleep 0.5
+		if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+		count="$(axe_serious)"
+		if [ "$count" = "0" ]; then RESULTS+=("PASS browser: axe $name has 0 serious/critical"); echo "PASS browser: axe $name has 0 serious/critical"; else RESULTS+=("FAIL browser: axe $name serious/critical $count"); echo "FAIL browser: axe $name serious/critical $count"; node scripts/a11y-audit.mjs "$AXE_WS"; FAILED=1; fi
+	done
+
+	ab open "$BASE/?game=chess&play=local&lang=vi" >/dev/null 2>&1
+	sleep 0.6
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-host]" >/dev/null 2>&1
+	ab eval "document.querySelector('[data-testid=board-host]')?.focus()" >/dev/null
+	for k in ArrowRight ArrowRight ArrowRight ArrowRight ArrowUp; do ab press "$k" >/dev/null; sleep 0.05; done
+	ab press Enter >/dev/null; sleep 0.1
+	ab press ArrowUp >/dev/null; ab press ArrowUp >/dev/null; sleep 0.08
+	ab press Enter >/dev/null; sleep 0.4
+	expect "keyboard move works in chess" "document.body.innerText.includes('e4') && (document.querySelector('[data-testid=live-region]')?.textContent || '').length > 0"
+	expect "live region announces the chess move" "/(đi|moved|plays)/i.test(document.querySelector('[data-testid=live-region]')?.textContent || '')"
+
+	ab click "[data-testid=flip]" >/dev/null; sleep 0.3
+	ab eval "document.querySelector('[data-testid=board-host]').focus()" >/dev/null
+	move_cursor() { # move_cursor <square> — arrows are screen-relative, so direction depends on flip
+		local target="$1" cur file rank tf tr guard flipped
+		for guard in $(seq 1 24); do
+			cur="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.cursor || ''" 2>&1 | tail -n 1 | tr -d '"')"
+			flipped="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.flipped || ''" 2>&1 | tail -n 1 | tr -d '"')"
+			[ "$cur" = "$target" ] && return 0
+			file="${cur:0:1}"; rank="${cur:1}"
+			tf="${target:0:1}"; tr="${target:1}"
+			if [ "$file" != "$tf" ]; then
+				if [ "$flipped" = "true" ]; then
+					if [[ "$file" < "$tf" ]]; then ab press ArrowLeft >/dev/null; else ab press ArrowRight >/dev/null; fi
+				else
+					if [[ "$file" < "$tf" ]]; then ab press ArrowRight >/dev/null; else ab press ArrowLeft >/dev/null; fi
+				fi
+			else
+				if [ "$flipped" = "true" ]; then
+					if [ "$rank" -lt "$tr" ]; then ab press ArrowDown >/dev/null; else ab press ArrowUp >/dev/null; fi
+				else
+					if [ "$rank" -lt "$tr" ]; then ab press ArrowUp >/dev/null; else ab press ArrowDown >/dev/null; fi
+				fi
+			fi
+			sleep 0.05
+		done
+	}
+	move_cursor d7
+	ab press Enter >/dev/null; sleep 0.12
+	move_cursor d5
+	ab press Enter >/dev/null; sleep 0.4
+	expect "keyboard move works on a flipped chess board" "document.body.innerText.includes('d5')"
+
+	ab click "[data-testid=opponent-bar]" >/dev/null; sleep 0.3
+	expect "opponent dialog takes focus" "!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)"
+	ab press Escape >/dev/null; sleep 0.3
+	expect "opponent dialog returns focus to its opener" "!document.querySelector('[role=dialog]') && document.activeElement?.getAttribute('data-testid') === 'opponent-bar'"
+
+	ab open "$BASE/?game=chess&lang=vi" >/dev/null 2>&1
+	sleep 0.7
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then
+		MOTION="$(node scripts/pin-motion-check.mjs "$AXE_WS" "$BASE/?game=chess&lang=vi")"
+		expect "lock screen entrance moves the PIN card" "(() => { const s=$MOTION; return s.lock && !s.shell && s.samples.some(x => x.tf && x.tf !== 'none' && x.tf.includes('matrix')); })()"
+		ab eval "for (const k of ['Backspace','Backspace','Backspace','Backspace']) window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}))" >/dev/null
+		for d in 1 2 3 4; do ab press "$d" >/dev/null; sleep 0.12; done
+		sleep 0.5
+		expect "typed PIN digits unlock" "!document.querySelector('.lock-screen') && !!document.querySelector('.shell')"
+	fi
+
+	ab open "$BASE/?game=xiangqi&play=local&lang=vi" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-host]" >/dev/null 2>&1
+	ab eval "document.querySelector('[data-testid=board-host]').focus()" >/dev/null
+	move_cursor a3
+	ab press Enter >/dev/null; sleep 0.12
+	move_cursor a4
+	ab press Enter >/dev/null; sleep 0.5
+	expect "keyboard move works in xiangqi" "document.body.innerText.includes('兵九进一') && /(đi|moved)/i.test(document.querySelector('[data-testid=live-region]')?.textContent || '')"
+
+	ab open "$BASE/profiles?lang=vi" >/dev/null 2>&1
+	sleep 0.5
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
+	ab click "[data-testid=set-pin]" >/dev/null
+	sleep 0.05
+	expect "set-PIN dialog entrance animates" "(() => { const el=document.querySelector('[data-testid=set-pin-dialog]'); if(!el) return false; const tf=getComputedStyle(el).transform; return el.getAnimations().length > 0 || (tf && tf !== 'none'); })()"
+	ab press Escape >/dev/null; sleep 0.3
+
+	ab set media reduced-motion >/dev/null 2>&1
+	REDUCED="$(node scripts/pin-motion-check.mjs "$AXE_WS" "$BASE/?game=chess&lang=vi")"
+	expect "reduced motion keeps the PIN entrance still" "(() => { const s=$REDUCED; return s.reduced && s.lock && s.samples.length > 0 && s.samples.every(x => !x.tf || x.tf === 'none'); })()"
+	ab set media light >/dev/null 2>&1
 
 	CONSOLE="$(ab console 2>&1)"
 	ERRORS="$(ab errors 2>&1)"

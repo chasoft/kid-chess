@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { pinFade, pinRise } from '#lib/pinMotion.js';
+	import { trapDialog } from '#lib/dialog.js';
 	import { resetConfigParams } from '#lib/url-config.svelte.js';
 	import { app } from '#lib/app.svelte.js';
 	import {
@@ -227,8 +229,8 @@
 					/>
 				</div>
 				<div class="field">
-					<label>{t('profiles.avatar')}</label>
-					<div class="avatar-grid">
+					<span id="profile-avatar-label">{t('profiles.avatar')}</span>
+					<div class="avatar-grid" role="group" aria-labelledby="profile-avatar-label">
 						{#each AVATARS as a (a)}
 							<button
 								type="button"
@@ -242,8 +244,13 @@
 					</div>
 				</div>
 				<div class="field">
-					<label>{t('profiles.favoriteGame')}</label>
-					<div class="segmented" style="max-width: 300px">
+					<span id="profile-game-label">{t('profiles.favoriteGame')}</span>
+					<div
+						class="segmented"
+						style="max-width: 300px"
+						role="group"
+						aria-labelledby="profile-game-label"
+					>
 						<button
 							type="button"
 							aria-pressed={preferredGame === 'chess'}
@@ -409,8 +416,16 @@
 </div>
 
 {#if pendingSwitch}
-	<div class="modal-backdrop" role="presentation">
-		<div class="modal-panel" style="max-width: 340px; padding: 20px">
+	<div class="modal-backdrop" role="presentation" transition:pinFade>
+		<div
+			class="modal-panel pin-dialog"
+			style="max-width: 340px; padding: 20px"
+			transition:pinRise
+			role="dialog"
+			aria-modal="true"
+			aria-label={t('profiles.pinFor', { name: pendingSwitch.name })}
+			use:trapDialog={() => (pendingSwitch = null)}
+		>
 			<div class="modal-body">
 				<PinPad
 					title={t('profiles.pinFor', { name: pendingSwitch.name })}
@@ -424,8 +439,19 @@
 {/if}
 
 {#if pinTarget}
-	<div class="modal-backdrop" role="presentation">
-		<div class="modal-panel" style="max-width: 340px; padding: 20px">
+	<div class="modal-backdrop" role="presentation" transition:pinFade data-testid="set-pin-backdrop">
+		<div
+			class="modal-panel pin-dialog"
+			style="max-width: 340px; padding: 20px"
+			transition:pinRise
+			role="dialog"
+			aria-modal="true"
+			aria-label={pinStep === 'enter'
+				? t('profiles.choosePin', { name: pinTarget.name })
+				: t('profiles.confirmPin')}
+			use:trapDialog={() => (pinTarget = null)}
+			data-testid="set-pin-dialog"
+		>
 			<div class="modal-body">
 				<PinPad
 					title={pinStep === 'enter'

@@ -92,7 +92,7 @@
 				align-items: center;
 				justify-content: center;
 				gap: 12px;
-				background: #f5f2ec;
+				background: var(--bg, #f5f2ec);
 				color: #6b635b;
 				font-family:
 					system-ui,
@@ -101,7 +101,7 @@
 				z-index: 100;
 			}
 			html[data-resolved-mode='dark'] #boot-loader {
-				background: #12151c;
+				background: var(--bg, #12151c);
 				color: #a3adbd;
 			}
 			#boot-loader .boot-crown {
@@ -131,9 +131,17 @@
 					transform: translateY(-6px);
 				}
 			}
+			#boot-loader.boot-leave {
+				opacity: 0;
+				transition: opacity 220ms ease-out;
+				pointer-events: none;
+			}
 			@media (prefers-reduced-motion: reduce) {
 				#boot-loader .boot-crown {
 					animation: none;
+				}
+				#boot-loader.boot-leave {
+					transition-duration: 60ms;
 				}
 			}
 		</style>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { PIN_LENGTH } from '#lib/pin.js';
+	import { onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	let {
@@ -15,6 +16,19 @@
 	} = $props();
 
 	let digits = $state('');
+	let padEl: HTMLDivElement | undefined = $state();
+	let shake = $state(false);
+
+	onMount(() => {
+		padEl?.querySelector<HTMLElement>('button')?.focus();
+	});
+
+	$effect(() => {
+		if (!error) return;
+		shake = false;
+		const id = requestAnimationFrame(() => (shake = true));
+		return () => cancelAnimationFrame(id);
+	});
 
 	function press(d: string) {
 		if (digits.length >= PIN_LENGTH) return;
@@ -41,10 +55,11 @@
 
 <svelte:window {onkeydown} />
 
-<div class="pinpad" role="group" aria-label={title ?? t('pin.enter')}>
+<div class="pinpad" bind:this={padEl} role="group" aria-label={title ?? t('pin.enter')}>
 	<p class="pinpad-title">{title ?? t('pin.enter')}</p>
 	<div
-		class="dots"
+		class={['dots', { shake }]}
+		role="status"
 		aria-live="polite"
 		aria-label={t('pin.digits', { count: digits.length, total: PIN_LENGTH })}
 	>

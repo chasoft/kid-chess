@@ -9,19 +9,13 @@ import {
 } from 'pixi.js';
 import type { GameType } from '#lib/types.js';
 import type { PieceView, Side } from '#lib/game/types.js';
-import {
-	PIECE_KEYS,
-	PIECE_STYLE_IDS,
-	PIECE_SET_SVG,
-	readPieceStyle,
-	type PieceStyleId
-} from './pieces.js';
+import { PIECE_KEYS, readPieceStyle, type PieceStyleId } from './pieces.js';
+import { PIECE_SET_SVG } from './piece-art.js';
 import {
 	readXiangqiBoardStyle,
 	readXiangqiPieceStyle,
 	xiangqiMarkSegments,
 	xiangqiPieceSvg,
-	XIANGQI_PIECE_STYLE_IDS,
 	XIANGQI_ROLES,
 	type XiangqiBoardStyleId,
 	type XiangqiPieceStyleId
@@ -133,32 +127,39 @@ function readTheme(): Theme {
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
-const pieceImages = new Map<string, HTMLImageElement>();
-let pieceImagesPromise: Promise<void> | null = null;
+const XQ_INK = { red: '#b51d1d', black: '#18232c', rim: '#7d5027' };
 
-function preloadPieceImages(): Promise<void> {
-	if (pieceImagesPromise) return pieceImagesPromise;
+const pieceImages = new Map<string, HTMLImageElement>();
+
+const pieceLoads = new Map<string, Promise<void>>();
+
+/** Decode only the piece images the chosen styles draw; other styles load when picked. */
+function loadStyleImages(chess: PieceStyleId, xq: XiangqiPieceStyleId): Promise<void> {
 	const jobs: Promise<void>[] = [];
-	for (const style of PIECE_STYLE_IDS) {
-		for (const key of PIECE_KEYS) {
-			const svg = PIECE_SET_SVG[style][key];
-			if (!svg) continue;
-			jobs.push(loadPieceImage(`${style}:${key}`, svg));
+	const want = (key: string, svg: () => string) => {
+		let job = pieceLoads.get(key);
+		if (!job) {
+			job = loadPieceImage(key, svg());
+			pieceLoads.set(key, job);
 		}
+		jobs.push(job);
+	};
+	for (const key of PIECE_KEYS) {
+		const svg = PIECE_SET_SVG[chess][key];
+		if (svg) want(`${chess}:${key}`, () => svg);
 	}
-	for (const style of XIANGQI_PIECE_STYLE_IDS) {
+	// classic-wood xiangqi pieces are drawn with canvas paths, no image needed.
+	if (xq !== 'classic-wood') {
 		for (const side of ['w', 'b'] as const) {
 			for (const role of XIANGQI_ROLES) {
-				const key = `xq:${style}:${side}:${role}:${XQ_INK.red}|${XQ_INK.black}|${XQ_INK.rim}`;
-				jobs.push(loadPieceImage(key, xiangqiPieceSvg(style, side, role, XQ_INK)));
+				want(`xq:${xq}:${side}:${role}:${XQ_INK.red}|${XQ_INK.black}|${XQ_INK.rim}`, () =>
+					xiangqiPieceSvg(xq, side, role, XQ_INK)
+				);
 			}
 		}
 	}
-	pieceImagesPromise = Promise.all(jobs).then(() => {});
-	return pieceImagesPromise;
+	return Promise.all(jobs).then(() => {});
 }
-
-const XQ_INK = { red: '#b51d1d', black: '#18232c', rim: '#7d5027' };
 
 function loadPieceImage(key: string, svg: string): Promise<void> {
 	return new Promise<void>((resolve) => {
@@ -205,6 +206,7 @@ export class BoardRenderer {
 	private checkPulseG = new Graphics();
 	private fxG = new Graphics();
 	private sprites = new Map<string, Container>();
+	private spritesKey = '';
 	private textureCache = new Map<string, Texture>();
 	private xqBoardTexKey = '';
 	private xqBoardTex: Texture | null = null;
@@ -235,6 +237,9 @@ export class BoardRenderer {
 			this.pieceStyle = readPieceStyle();
 			this.xqPieceStyle = readXiangqiPieceStyle();
 			this.xqBoardStyle = readXiangqiBoardStyle();
+			void loadStyleImages(this.pieceStyle, this.xqPieceStyle).then(() => {
+				if (!this.destroyed) this.redrawAll();
+			});
 			this.redrawAll();
 		});
 	}
@@ -245,9 +250,11 @@ export class BoardRenderer {
 			resolution: Math.min(window.devicePixelRatio || 1, 2),
 			autoDensity: true,
 			backgroundAlpha: 0,
-			preference: 'webgpu' as const
+			preference: 'webgpu' as const,
+			// Draw only when something changes; the ticker runs only while animating.
+			autoStart: false
 		};
-		await preloadPieceImages();
+		await loadStyleImages(readPieceStyle(), readXiangqiPieceStyle());
 		try {
 			await this.app.init(opts);
 		} catch {
@@ -300,6 +307,13 @@ export class BoardRenderer {
 			]
 		});
 		this.app.ticker.add((t) => this.tick(t.deltaMS));
+		(this.app.renderer as unknown as { on(event: 'postrender', cb: () => void): void }).on(
+			'postrender',
+			() => {
+				const c = this.app.canvas;
+				c.dataset.renders = String(+(c.dataset.renders ?? 0) + 1);
+			}
+		);
 		this.layout();
 	}
 
@@ -314,6 +328,7 @@ export class BoardRenderer {
 	private onContextRestored = () => {
 		if (this.destroyed || !this.app.renderer) return;
 		this.textureCache.clear();
+		this.spritesKey = '';
 		this.xqBoardTex = null;
 		this.xqBoardTexKey = '';
 		this.layout();
@@ -372,6 +387,7 @@ export class BoardRenderer {
 		}
 		if (!next.over) this.celebrated = false;
 		this.placePieces();
+		this.syncTicker();
 	}
 
 	// ---------- geometry ----------
@@ -469,6 +485,7 @@ export class BoardRenderer {
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
 		c.dataset.cursor = this.state.cursor ?? '';
+		c.dataset.selected = this.state.selected ?? '';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
 		c.dataset.xiangqiBoardStyle = this.xqBoardStyle;
@@ -479,6 +496,7 @@ export class BoardRenderer {
 		this.drawArrows();
 		c.dataset.pieces = String(this.state.pieces.length);
 		c.dataset.boardReady = this.state.pieces.length > 0 && this.width > 10 ? 'true' : 'false';
+		this.syncTicker();
 	}
 
 	private getXiangqiBoardTexture(flipped: boolean): Texture | null {
@@ -1065,6 +1083,20 @@ export class BoardRenderer {
 
 	private rebuildPieces(): void {
 		const s = this.state!;
+		// Selection, hints and marks change often; rebuild the piece nodes only when the pieces do.
+		const key = [
+			s.gameType,
+			this.cell,
+			this.pieceStyle,
+			this.xqPieceStyle,
+			this.theme.id,
+			...s.pieces.map((p) => p.square + p.side + p.role)
+		].join('|');
+		if (key === this.spritesKey && this.sprites.size === s.pieces.length) {
+			this.placePieces();
+			return;
+		}
+		this.spritesKey = key;
 		for (const c of this.sprites.values()) c.destroy({ children: true });
 		this.sprites.clear();
 		this.pieceLayer.removeChildren();
@@ -1354,6 +1386,21 @@ export class BoardRenderer {
 		}
 	}
 
+	private animating(): boolean {
+		const pulse = !!this.state?.checkedKing && !!this.state.intersections;
+		return !!this.anim || this.particles.length > 0 || pulse;
+	}
+
+	/** Start or stop the frame loop so an idle board draws no frames. */
+	private syncTicker(): void {
+		if (!this.app.renderer || this.destroyed) return;
+		if (this.animating()) this.app.ticker.start();
+		else {
+			this.app.ticker.stop();
+			this.app.render();
+		}
+	}
+
 	private tick(dtMs: number): void {
 		this.time += dtMs;
 		if (this.state?.checkedKing && this.state.intersections) {
@@ -1388,6 +1435,7 @@ export class BoardRenderer {
 		} else if (this.fxG.bounds.width > 0) {
 			this.fxG.clear();
 		}
+		if (!this.animating()) this.syncTicker();
 	}
 
 	// ---------- pointer ----------

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { keepParams } from '#lib/url-config.svelte.js';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -9,7 +10,6 @@
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Replay from '#lib/components/Replay.svelte';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -54,6 +54,16 @@
 		}
 	});
 	const picked = $derived(games.find((g) => g.id === pickedId) ?? null);
+	const loadReplay = () => import('#lib/components/Replay.svelte');
+	let Replay = $state.raw<Awaited<ReturnType<typeof loadReplay>>['default'] | null>(null);
+	$effect(() => {
+		if (replaying && picked && !Replay) void loadReplay().then((m) => (Replay = m.default));
+	});
+	onMount(() => {
+		const preload = () => void loadReplay().then((m) => (Replay = m.default));
+		if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 3000 });
+		else setTimeout(preload, 1500);
+	});
 
 	const trend = $derived(accuracyTrend(games));
 	const trendLine = $derived(
@@ -111,16 +121,16 @@
 <svelte:head><title>{t('progress.title')}</title></svelte:head>
 
 {#if replaying && picked}
-	<Replay
-		gameType={picked.gameType}
-		moves={picked.moves}
-		evals={picked.evals}
-		accuracy={picked.accuracy}
-		moveCounts={picked.moveCounts}
-		title={replayTitle(picked)}
-		flipped={picked.playerSide === 'b'}
-		onclose={closeReplay}
-	/>
+	{#if Replay}<Replay
+			gameType={picked.gameType}
+			moves={picked.moves}
+			evals={picked.evals}
+			accuracy={picked.accuracy}
+			moveCounts={picked.moveCounts}
+			title={replayTitle(picked)}
+			flipped={picked.playerSide === 'b'}
+			onclose={closeReplay}
+		/>{/if}
 {:else}
 	<div class="progress" data-testid="progress-page">
 		{#if !app.active}

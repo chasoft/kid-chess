@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PIECE_STYLE,
 	PIECE_KEYS,
-	PIECE_SET_SVG,
 	PIECE_STYLES,
 	PIECE_STYLE_IDS,
 	normalizePieceStyle,
-	pieceSvg,
 	readStoredPieceStyle
 } from './pieces.js';
+import { PIECE_SET_SVG, pieceSvg } from './piece-art.js';
 
 describe('chess piece styles', () => {
 	it('defaults to the Classic cburnett set', () => {

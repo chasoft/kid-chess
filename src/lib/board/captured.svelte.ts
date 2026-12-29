@@ -1,4 +1,7 @@
-import { normalizePieceStyle, pieceSvg, type PieceStyleId } from './pieces.js';
+import { normalizePieceStyle, type PieceStyleId } from './pieces.js';
+// Loaded after startup; $state so captured icons re-render once the art arrives.
+let art = $state.raw<typeof import('./piece-art.js') | null>(null);
+export const pieceArtReady = import('./piece-art.js').then((m) => (art = m));
 import type { Side } from '#lib/game/types.js';
 import type { GameType } from '#lib/types.js';
 
@@ -112,17 +115,18 @@ export function capturedXiangqiGlyph(side: Side, role: string): string {
 	return XQ_GLYPH[side][short] ?? short;
 }
 
-const dataUrlCache = new Map<string, string>();
+const dataUrlCache: Record<string, string> = {};
 
 /** Data URL for an SVG chess piece icon matching the selected piece style. */
 export function capturedChessPieceUrl(style: PieceStyleId, side: Side, role: string): string {
 	const norm = normalizePieceStyle(style);
 	const key = capturedChessPieceKey(side, role);
 	const cacheKey = `${norm}:${key}`;
-	const hit = dataUrlCache.get(cacheKey);
+	const hit = dataUrlCache[cacheKey];
 	if (hit) return hit;
-	const svg = pieceSvg(norm, key) ?? '';
+	if (!art) return '';
+	const svg = art.pieceSvg(norm, key) ?? '';
 	const url = svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';
-	dataUrlCache.set(cacheKey, url);
+	dataUrlCache[cacheKey] = url;
 	return url;
 }

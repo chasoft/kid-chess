@@ -1008,6 +1008,8 @@ PY
 fi
 
 echo
+step startup-regression env -u KC_CPU -u KC_NET node scripts/startup-check.mjs
+
 echo "=== verify summary (unit tests passed: ${UNIT_COUNT:-?}) ==="
 printf '%s\n' "${RESULTS[@]}"
 exit "$FAILED"

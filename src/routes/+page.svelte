@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { config, keepParams, setConfig, setGame } from '#lib/url-config.svelte.js';
-	import GameChooser from '#lib/components/GameChooser.svelte';
+	$effect(() => {
+		if (!page.url.searchParams.has('game') && !GameChooser)
+			void loadChooser().then((m) => (GameChooser = m.default));
+	});
+	const loadChooser = () => import('#lib/components/GameChooser.svelte');
+	let GameChooser = $state.raw<Awaited<ReturnType<typeof loadChooser>>['default'] | null>(null);
 	import { onMount } from 'svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -15,7 +20,7 @@
 		capturedMaterialSum,
 		capturedXiangqiGlyph,
 		sortCaptured
-	} from '#lib/board/captured.js';
+	} from '#lib/board/captured.svelte.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { db } from '#lib/db.js';
 	import { createGame } from '#lib/game/index.js';
@@ -31,10 +36,7 @@
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import OpponentModal from '#lib/components/OpponentModal.svelte';
-	import Replay from '#lib/components/Replay.svelte';
 	import { trapDialog } from '#lib/dialog.js';
-	import VariantInspector from '#lib/components/VariantInspector.svelte';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -60,6 +62,18 @@
 		type Score
 	} from '#lib/engine/types.js';
 	import { playSound, unlockAudio } from '#lib/sound.js';
+
+	// Heavy panels load on demand and are preloaded when the browser is idle.
+	const loadReplay = () => import('#lib/components/Replay.svelte');
+	const loadOpponentModal = () => import('#lib/components/OpponentModal.svelte');
+	const loadInspector = () => import('#lib/components/VariantInspector.svelte');
+	let Replay = $state.raw<Awaited<ReturnType<typeof loadReplay>>['default'] | null>(null);
+	let OpponentModal = $state.raw<Awaited<ReturnType<typeof loadOpponentModal>>['default'] | null>(
+		null
+	);
+	let VariantInspector = $state.raw<Awaited<ReturnType<typeof loadInspector>>['default'] | null>(
+		null
+	);
 
 	const gameType = $derived(config.game);
 
@@ -157,10 +171,37 @@
 		opponentModalOpen = true;
 	}
 
+	$effect(() => {
+		if (reviewing && finished && !Replay) void loadReplay().then((m) => (Replay = m.default));
+	});
+	$effect(() => {
+		if (opponentModalOpen && !OpponentModal)
+			void loadOpponentModal().then((m) => (OpponentModal = m.default));
+	});
+	$effect(() => {
+		if (inspectorPly !== null && !VariantInspector)
+			void loadInspector().then((m) => (VariantInspector = m.default));
+	});
+
 	onMount(() => {
+		const preload = () => {
+			void loadReplay().then((m) => (Replay = m.default));
+			void loadOpponentModal().then((m) => (OpponentModal = m.default));
+			void loadInspector().then((m) => (VariantInspector = m.default));
+			// Create the audio context while idle so the first tap does not pay for it.
+			unlockAudio();
+		};
+		const idle =
+			typeof requestIdleCallback === 'function'
+				? requestIdleCallback(preload, { timeout: 3000 })
+				: window.setTimeout(preload, 1500);
 		const unlock = () => unlockAudio();
 		window.addEventListener('pointerdown', unlock, { once: true });
-		return () => window.removeEventListener('pointerdown', unlock);
+		return () => {
+			window.removeEventListener('pointerdown', unlock);
+			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
+			else clearTimeout(idle);
+		};
 	});
 
 	$effect(() => {
@@ -1060,19 +1101,19 @@
 <svelte:head><title>{t('play.title')}</title></svelte:head>
 
 {#if !page.url.searchParams.has('game')}
-	<GameChooser />
+	{#if GameChooser}<GameChooser />{/if}
 {:else if reviewing && finished}
-	<Replay
-		gameType={finished.gameType}
-		moves={finished.moves}
-		evals={finished.evals}
-		accuracy={finished.accuracy}
-		moveCounts={finished.moveCounts}
-		title={t('play.gameReview')}
-		flipped={finished.playerSide === 'b'}
-		onclose={() => (reviewing = false)}
-		closeLabel={t('play.back')}
-	/>
+	{#if Replay}<Replay
+			gameType={finished.gameType}
+			moves={finished.moves}
+			evals={finished.evals}
+			accuracy={finished.accuracy}
+			moveCounts={finished.moveCounts}
+			title={t('play.gameReview')}
+			flipped={finished.playerSide === 'b'}
+			onclose={() => (reviewing = false)}
+			closeLabel={t('play.back')}
+		/>{/if}
 {:else}
 	<div class="play-layout">
 		<h1 class="sr-only">{t('play.board')}</h1>
@@ -1176,7 +1217,7 @@
 				>
 					<div
 						class={['eval-fill', { red: game.gameType === 'xiangqi' }]}
-						style:height={evalPct + '%'}
+						style:transform={'scaleY(' + evalPct / 100 + ')'}
 					></div>
 					<span class={['eval-num', whiteAhead ? 'bottom' : 'top']} data-testid="eval-score">
 						{formatScore(evalScore)}
@@ -1743,28 +1784,28 @@
 	</div>
 {/if}
 
-<OpponentModal
-	open={opponentModalOpen}
-	{gameType}
-	currentMode={mode}
-	currentLevel={level}
-	currentSide={kidSide}
-	{beatenLevels}
-	onclose={() => (opponentModalOpen = false)}
-	onstart={applyOpponentChoice}
-/>
+{#if OpponentModal}<OpponentModal
+		open={opponentModalOpen}
+		{gameType}
+		currentMode={mode}
+		currentLevel={level}
+		currentSide={kidSide}
+		{beatenLevels}
+		onclose={() => (opponentModalOpen = false)}
+		onstart={applyOpponentChoice}
+	/>{/if}
 
-<VariantInspector
-	open={inspectorPly !== null}
-	{gameType}
-	baseMoves={inspectorPly !== null ? history.slice(0, Math.max(0, inspectorPly - 1)) : []}
-	actualMove={inspectorPly !== null ? (history[inspectorPly - 1] ?? null) : null}
-	ply={inspectorPly ?? 1}
-	{flipped}
-	cachedLines={inspectorPly !== null ? (cachedMultiPv[inspectorPly] ?? null) : null}
-	onanalyze={(fen: string) => analyzeForInspector(inspectorPly ?? 1, fen)}
-	onclose={() => (inspectorPly = null)}
-/>
+{#if VariantInspector}<VariantInspector
+		open={inspectorPly !== null}
+		{gameType}
+		baseMoves={inspectorPly !== null ? history.slice(0, Math.max(0, inspectorPly - 1)) : []}
+		actualMove={inspectorPly !== null ? (history[inspectorPly - 1] ?? null) : null}
+		ply={inspectorPly ?? 1}
+		{flipped}
+		cachedLines={inspectorPly !== null ? (cachedMultiPv[inspectorPly] ?? null) : null}
+		onanalyze={(fen: string) => analyzeForInspector(inspectorPly ?? 1, fen)}
+		onclose={() => (inspectorPly = null)}
+	/>{/if}
 
 {#if pendingPromotion}
 	<div class="modal-backdrop" role="presentation">
@@ -2200,11 +2241,11 @@
 
 	.eval-fill {
 		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
+		inset: 0;
 		background: #f5f3ee;
-		transition: height 280ms ease;
+		transform: scaleY(0.5);
+		transform-origin: bottom;
+		transition: transform 280ms ease;
 	}
 
 	.eval-fill.red {

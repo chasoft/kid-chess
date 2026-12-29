@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	capturedChessPieceKey,
 	capturedChessPieceUrl,
+	pieceArtReady,
 	capturedMaterialSum,
 	capturedPieceLabel,
 	capturedXiangqiGlyph,
 	normalizeCapturedRole,
 	sortCaptured
-} from './captured.js';
+} from './captured.svelte.js';
 
 describe('captured pieces helpers', () => {
 	it('normalizes chessops full role names and single-letter roles', () => {
@@ -44,9 +45,10 @@ describe('captured pieces helpers', () => {
 		expect(capturedMaterialSum('xiangqi', ['r', 'c', 'p'])).toBe(14.5);
 	});
 
-	it('builds SVG data URLs matching the chosen piece style and accessible labels', () => {
+	it('builds SVG data URLs matching the chosen piece style and accessible labels', async () => {
 		expect(capturedChessPieceKey('b', 'queen')).toBe('bQ');
 		expect(capturedChessPieceKey('w', 'pawn')).toBe('wP');
+		await pieceArtReady;
 		const cburnettUrl = capturedChessPieceUrl('cburnett', 'b', 'queen');
 		const meridaUrl = capturedChessPieceUrl('merida', 'b', 'queen');
 		expect(cburnettUrl.startsWith('data:image/svg+xml;utf8,')).toBe(true);

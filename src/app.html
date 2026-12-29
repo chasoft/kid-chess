@@ -88,12 +88,10 @@
 				position: fixed;
 				inset: 0;
 				display: flex;
-				flex-direction: column;
 				align-items: center;
 				justify-content: center;
-				gap: 12px;
-				background: var(--bg, #f5f2ec);
-				color: #6b635b;
+				background: #f5f2ec;
+				color: #3b332c;
 				font-family:
 					system-ui,
 					-apple-system,
@@ -101,34 +99,99 @@
 				z-index: 100;
 			}
 			html[data-resolved-mode='dark'] #boot-loader {
-				background: var(--bg, #12151c);
-				color: #a3adbd;
+				background: #12151c;
+				color: #e6e9ef;
 			}
-			#boot-loader .boot-crown {
-				width: 42px;
-				height: 42px;
-				color: #8b5a2b;
-				animation: boot-bob 1.1s ease-in-out infinite;
+			#boot-loader .boot-card {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 14px;
+				width: min(280px, calc(100vw - 48px));
+				/* Fast loads finish before this fades in, so the loader never flashes. */
+				opacity: 0;
+				animation: boot-in 200ms ease-out 180ms forwards;
 			}
-			html[data-resolved-mode='dark'] #boot-loader .boot-crown {
-				color: #d6b48a;
+			#boot-loader .boot-art {
+				width: 112px;
+				height: 112px;
+			}
+			#boot-loader .boot-name {
+				margin: 0;
+				font-size: 26px;
+				font-weight: 800;
+				letter-spacing: -0.01em;
+			}
+			#boot-loader .boot-track {
+				width: 100%;
+				height: 8px;
+				border-radius: 4px;
+				background: #e2dbcf;
+				overflow: hidden;
+			}
+			html[data-resolved-mode='dark'] #boot-loader .boot-track {
+				background: #262c38;
+			}
+			#boot-loader .boot-fill {
+				width: 100%;
+				height: 100%;
+				border-radius: 4px;
+				background: #3d8b2f;
+				transform: scaleX(0);
+				transform-origin: left center;
+				transition: transform 160ms ease-out;
+			}
+			html[data-resolved-mode='dark'] #boot-loader .boot-fill {
+				background: #6cc04a;
 			}
 			#boot-loader p {
 				margin: 0;
-				font-size: 15px;
-				font-weight: 700;
+			}
+			#boot-loader .boot-label {
+				font-size: 14px;
+				font-weight: 600;
+				color: #6b635b;
+			}
+			html[data-resolved-mode='dark'] #boot-loader .boot-label {
+				color: #a3adbd;
 			}
 			html[lang='en'] #boot-loader .boot-vi,
 			html:not([lang='en']) #boot-loader .boot-en {
 				display: none;
 			}
-			@keyframes boot-bob {
-				0%,
-				100% {
-					transform: translateY(0);
-				}
-				50% {
-					transform: translateY(-6px);
+			#boot-loader .boot-error {
+				display: none;
+				flex-direction: column;
+				align-items: center;
+				gap: 12px;
+				text-align: center;
+				font-size: 15px;
+				font-weight: 600;
+			}
+			#boot-loader.boot-failed .boot-progress,
+			#boot-loader.boot-failed .boot-label {
+				display: none;
+			}
+			#boot-loader.boot-failed .boot-error {
+				display: flex;
+			}
+			#boot-loader.boot-failed .boot-card {
+				opacity: 1;
+			}
+			#boot-loader .boot-retry {
+				min-height: 44px;
+				padding: 0 20px;
+				border: 0;
+				border-radius: 6px;
+				background: #3d8b2f;
+				color: #fff;
+				font: inherit;
+				font-weight: 700;
+				cursor: pointer;
+			}
+			@keyframes boot-in {
+				to {
+					opacity: 1;
 				}
 			}
 			#boot-loader.boot-leave {
@@ -137,8 +200,11 @@
 				pointer-events: none;
 			}
 			@media (prefers-reduced-motion: reduce) {
-				#boot-loader .boot-crown {
-					animation: none;
+				#boot-loader .boot-card {
+					animation-duration: 1ms;
+				}
+				#boot-loader .boot-fill {
+					transition: none;
 				}
 				#boot-loader.boot-leave {
 					transition-duration: 60ms;
@@ -146,21 +212,130 @@
 			}
 		</style>
 		<div id="boot-loader" role="status" aria-live="polite">
-			<svg
-				class="boot-crown"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="m3 18 2-10 5 4 2-6 2 6 5-4 2 10H3Z" />
-			</svg>
-			<p class="boot-vi">Đang tải…</p>
-			<p class="boot-en">Loading…</p>
+			<div class="boot-card">
+				<svg class="boot-art" viewBox="0 0 112 112" aria-hidden="true">
+					<rect x="4" y="4" width="104" height="104" rx="10" fill="#8f5c2d" />
+					<g>
+						<rect x="12" y="12" width="22" height="22" fill="#f0d9b5" />
+						<rect x="34" y="12" width="22" height="22" fill="#b58863" />
+						<rect x="56" y="12" width="22" height="22" fill="#f0d9b5" />
+						<rect x="78" y="12" width="22" height="22" fill="#b58863" />
+						<rect x="12" y="34" width="22" height="22" fill="#b58863" />
+						<rect x="34" y="34" width="22" height="22" fill="#f0d9b5" />
+						<rect x="56" y="34" width="22" height="22" fill="#b58863" />
+						<rect x="78" y="34" width="22" height="22" fill="#f0d9b5" />
+						<rect x="12" y="56" width="22" height="22" fill="#f0d9b5" />
+						<rect x="34" y="56" width="22" height="22" fill="#b58863" />
+						<rect x="56" y="56" width="22" height="22" fill="#f0d9b5" />
+						<rect x="78" y="56" width="22" height="22" fill="#b58863" />
+						<rect x="12" y="78" width="22" height="22" fill="#b58863" />
+						<rect x="34" y="78" width="22" height="22" fill="#f0d9b5" />
+						<rect x="56" y="78" width="22" height="22" fill="#b58863" />
+						<rect x="78" y="78" width="22" height="22" fill="#f0d9b5" />
+					</g>
+					<!-- Chess knight -->
+					<g fill="#2b2118">
+						<path
+							d="M30 50c0-7 3-11 7-14l-3-5 6 2 3-5 2 5c7 1 11 6 11 13l-5 2c1 3 0 6-2 8l-4 1c-1 3-1 6-1 8H29c0-5 1-10 1-15Z"
+						/>
+						<rect x="26" y="64" width="24" height="5" rx="1.5" />
+					</g>
+					<circle cx="47" cy="41" r="1.6" fill="#f0d9b5" />
+					<!-- Xiangqi piece -->
+					<circle cx="74" cy="72" r="17" fill="rgba(24,14,6,0.25)" />
+					<circle cx="74" cy="70" r="16" fill="#fff8ea" stroke="#b51d1d" stroke-width="2" />
+					<circle cx="74" cy="70" r="12.5" fill="none" stroke="#b51d1d" stroke-opacity="0.35" />
+					<text
+						x="74"
+						y="71"
+						font-family="'KaiTi', 'Kaiti SC', 'Noto Serif SC', serif"
+						font-size="17"
+						font-weight="700"
+						text-anchor="middle"
+						dominant-baseline="central"
+						fill="#b51d1d"
+					>
+						帥
+					</text>
+				</svg>
+				<p class="boot-name">Kid Chess</p>
+				<div
+					class="boot-track boot-progress"
+					role="progressbar"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					aria-valuenow="0"
+				>
+					<div class="boot-fill"></div>
+				</div>
+				<p class="boot-label boot-vi">Đang tải…</p>
+				<p class="boot-label boot-en">Loading…</p>
+				<div class="boot-error">
+					<p class="boot-vi">Không tải được ứng dụng. Kiểm tra mạng rồi thử lại nha.</p>
+					<p class="boot-en">The app could not load. Check your connection and try again.</p>
+					<button type="button" class="boot-retry">
+						<span class="boot-vi">Thử lại</span><span class="boot-en">Try again</span>
+					</button>
+				</div>
+			</div>
 		</div>
+		<script>
+			// Real progress: share of this page's start-up scripts and stylesheets that have loaded.
+			(function () {
+				var loader = document.getElementById('boot-loader');
+				var fill = loader.querySelector('.boot-fill');
+				var bar = loader.querySelector('.boot-track');
+				var files = [];
+				var links = document.querySelectorAll(
+					'link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"][src]'
+				);
+				for (var i = 0; i < links.length; i++) {
+					var href = links[i].getAttribute('href') || links[i].getAttribute('src');
+					if (href && files.indexOf(href) === -1) files.push(href.split('/').pop());
+				}
+				var done = false;
+				function update() {
+					if (done || !files.length) return;
+					var loaded = {};
+					var res = performance.getEntriesByType('resource');
+					for (var j = 0; j < res.length; j++) {
+						if (res[j].responseEnd > 0) loaded[res[j].name.split('/').pop()] = true;
+					}
+					var n = 0;
+					for (var k = 0; k < files.length; k++) if (loaded[files[k]]) n++;
+					// Leave the last step for the app to finish starting.
+					var pct = Math.round((n / files.length) * 90);
+					fill.style.transform = 'scaleX(' + pct / 100 + ')';
+					bar.setAttribute('aria-valuenow', String(pct));
+				}
+				if (window.PerformanceObserver) {
+					try {
+						new PerformanceObserver(update).observe({ type: 'resource', buffered: true });
+					} catch (e) {}
+				}
+				function fail() {
+					if (done || !document.getElementById('boot-loader')) return;
+					loader.classList.add('boot-failed');
+				}
+				window.addEventListener(
+					'error',
+					function (e) {
+						var t = e.target;
+						if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) fail();
+					},
+					true
+				);
+				setTimeout(fail, 30000);
+				loader.querySelector('.boot-retry').addEventListener('click', function () {
+					location.reload();
+				});
+				window.__kcBootDone = function () {
+					done = true;
+					fill.style.transform = 'scaleX(1)';
+					bar.setAttribute('aria-valuenow', '100');
+				};
+			})();
+		</script>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

@@ -5,8 +5,11 @@ import { self } from '$app/service-worker';
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { resolve } from '$app/paths';
+import { engineVersion } from 'virtual:engine-version';
 
 const CACHE = `kid-chess-${version}`;
+// Engine files are large and change rarely: kept across app releases until the engine files change.
+const ENGINE_CACHE = `kid-chess-engines-${engineVersion}`;
 const SHELL = resolve('/');
 
 const PRECACHE = [
@@ -47,7 +50,7 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			for (const key of await caches.keys()) {
-				if (key !== CACHE) await caches.delete(key);
+				if (key !== CACHE && key !== ENGINE_CACHE) await caches.delete(key);
 			}
 			await self.clients.claim();
 		})()
@@ -67,18 +70,25 @@ self.addEventListener('fetch', (event) => {
 
 	event.respondWith(
 		(async () => {
+			if (url.pathname.startsWith('/engines/')) {
+				const engines = await caches.open(ENGINE_CACHE);
+				const cached = await engines.match(url.pathname);
+				if (cached) return withCoiHeaders(cached, false);
+				const response = await fetch(request);
+				if (response.ok) void engines.put(url.pathname, response.clone());
+				return withCoiHeaders(response, false);
+			}
+
 			const cache = await caches.open(CACHE);
 
-			// Page loads: network first so new deploys show up, cached shell when offline.
+			// Page loads: this version's cached page at once, so a slow network never delays a return visit.
+			// New deploys arrive through the service worker update, which swaps in its own matching cache.
 			if (request.mode === 'navigate') {
-				try {
-					const response = await fetch(request);
-					if (response.ok) void cache.put(SHELL, response.clone());
-					return withCoiHeaders(response, true);
-				} catch {
-					const cachedShell = await cache.match(SHELL);
-					return cachedShell ? withCoiHeaders(cachedShell, true) : Response.error();
-				}
+				const cached = (await cache.match(url.pathname)) ?? (await cache.match(SHELL));
+				if (cached) return withCoiHeaders(cached, true);
+				const response = await fetch(request);
+				if (response.ok) void cache.put(url.pathname, response.clone());
+				return withCoiHeaders(response, true);
 			}
 
 			const cached = await cache.match(url.pathname);

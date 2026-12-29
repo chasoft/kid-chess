@@ -1,0 +1,3097 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { config, keepParams, setConfig, setGame } from '#lib/url-config.svelte.js';
+	import { readParam, type Config } from '#lib/url-config.js';
+	$effect(() => {
+		if (!page.url.searchParams.has('game') && !GameChooser)
+			void loadChooser().then((m) => (GameChooser = m.default));
+	});
+	const loadChooser = () => import('#lib/components/GameChooser.svelte');
+	let GameChooser = $state.raw<Awaited<ReturnType<typeof loadChooser>>['default'] | null>(null);
+	import { onMount, untrack } from 'svelte';
+
+	let { active = true }: { active?: boolean } = $props();
+	import { playHeader } from '#lib/play-header.svelte.js';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { resolve } from '$app/paths';
+	import { app } from '#lib/app.svelte.js';
+	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import Board from '#lib/board/Board.svelte';
+	import {
+		capturedChessPieceKey,
+		capturedChessPieceUrl,
+		capturedMaterialSum,
+		capturedXiangqiGlyph,
+		sortCaptured
+	} from '#lib/board/captured.svelte.js';
+	import type { BoardState } from '#lib/board/renderer.js';
+	import { db, type OngoingGame } from '#lib/db.js';
+	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
+	import { createGame } from '#lib/game/index.js';
+	import type { GameAdapter, PlayedMove, Side } from '#lib/game/types.js';
+	import {
+		addVariationMove,
+		formatPvFromMoves,
+		removeVariationBranch,
+		replayToPly,
+		type VariationBranch
+	} from '#lib/game/variations.js';
+	import { judgeMove, type Judgement } from '#lib/engine/coach.js';
+	import { type EngineStatus } from '#lib/engine/status.js';
+	import { engineManager } from '#lib/engine/manager.svelte.js';
+	import BotAvatar from '#lib/components/BotAvatar.svelte';
+	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
+	import EvalGraph from '#lib/components/EvalGraph.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import { trapDialog } from '#lib/dialog.js';
+	import {
+		MOVE_QUALITIES,
+		QUALITY_INFO,
+		averageAccuracy,
+		bucketQuality,
+		countQualities,
+		emptyCounts,
+		type EvalPoint
+	} from '#lib/analytics/analytics.js';
+	import type { Game, GameType } from '#lib/types.js';
+	import { getLevel } from '#lib/engine/levels.js';
+	import { hangingPieces } from '#lib/engine/threats.js';
+	import {
+		coachHintOptions,
+		evalShare,
+		formatScore,
+		multiPvOptions,
+		toFirstPov,
+		type Analysis,
+		type EngineInfo,
+		type EngineLine,
+		type Score
+	} from '#lib/engine/types.js';
+	import { playSound, unlockAudio } from '#lib/sound.js';
+
+	// Heavy panels load on demand and are preloaded when the browser is idle.
+	const loadReplay = () => import('#lib/components/Replay.svelte');
+	const loadOpponentModal = () => import('#lib/components/OpponentModal.svelte');
+	const loadInspector = () => import('#lib/components/VariantInspector.svelte');
+	let Replay = $state.raw<Awaited<ReturnType<typeof loadReplay>>['default'] | null>(null);
+	let OpponentModal = $state.raw<Awaited<ReturnType<typeof loadOpponentModal>>['default'] | null>(
+		null
+	);
+	let VariantInspector = $state.raw<Awaited<ReturnType<typeof loadInspector>>['default'] | null>(
+		null
+	);
+
+	const gameType = $derived(config.game);
+
+	let game = $state.raw<GameAdapter>(createGame('chess'));
+	let version = $state(0);
+	// Side panels (history, captured pieces) catch up in the next task so the move paints first.
+	let panelVersion = $state(0);
+	let panelTimer: ReturnType<typeof setTimeout> | undefined;
+	function syncPanelsSoon() {
+		clearTimeout(panelTimer);
+		panelTimer = setTimeout(() => (panelVersion = version), 0);
+	}
+	let selected = $state<string | null>(null);
+	const flipped = $derived(config.flip);
+	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
+	let savedId: string | null = null;
+	let startFen = '';
+	// Saved game loaded for this profile and game type; the board waits for it.
+	let loadedKey = $state<string | null>(null);
+	let confirmNew = $state(false);
+	let pendingStart: (() => void) | null = null;
+	let boardSize = $state<{ width: number; height: number }>({ width: 0, height: 0 });
+
+	let hintArrow = $state<{ from: string; to: string } | null>(null);
+	let thinkingArrow = $state<{ from: string; to: string } | null>(null);
+	const showThinkingArrow = $derived(config.think);
+
+	type Mode = 'bot' | 'hotseat';
+	const mode = $derived<Mode>(config.play === 'local' ? 'hotseat' : 'bot');
+	const kidSide = $derived<Side>(config.side);
+	const level = $derived(config.level);
+	let opponentModalOpen = $state(false);
+	let beatenLevels = $state<number[]>([]);
+
+	let thinking = $state(false);
+	let engineNote = $state(false);
+	let engineStatus = $state<Partial<Record<GameType, EngineStatus>>>({});
+	let evalScore = $state<Score | null>(null);
+	const showThreats = $derived(config.threats);
+	type HintTip =
+		{ kind: 'thinking' } | { kind: 'failed' } | { kind: 'best'; move: string; rest: string } | null;
+	let hintTip = $state<HintTip>(null);
+	const hintText = $derived(
+		!hintTip
+			? ''
+			: hintTip.kind === 'best'
+				? t('play.best', { move: hintTip.move }) + hintTip.rest
+				: hintTip.kind === 'thinking'
+					? t('play.coachThinking')
+					: t('play.engineFailed')
+	);
+	let judgements = $state<(Judgement | null)[]>([]);
+	/** Eval after each ply (index = ply, 0 = start), White/Red point of view. */
+	let evals = $state<(EvalPoint | undefined)[]>([{ ply: 0, cp: 0 }]);
+	let pending: Promise<unknown>[] = [];
+	let finished = $state<Game | null>(null);
+	let reviewing = $state(false);
+	let summaryHidden = $state(false);
+	let epoch = 0;
+
+	// Past-move inspection, variations & separate-board VariantInspector state
+	let viewPly = $state<number | null>(null);
+	let variations = $state<VariationBranch[]>([]);
+	let activeBranchId = $state<string | null>(null);
+	let activeBranchStep = $state(0);
+	let inspectorPly = $state<number | null>(null);
+	let cachedMultiPv = $state<Record<number, EngineLine[]>>({});
+
+	const engineFor = (type: GameType) => engineManager.engineFor(type);
+
+	/** Get the engine ready before it is needed. A failure shows in the engine status. */
+	function warmEngine() {
+		void engineFor(game.gameType).catch(() => undefined);
+	}
+
+	async function retryEngine() {
+		await engineManager.restart(game.gameType).catch(() => undefined);
+		void refreshEval();
+		if (!thinking) void maybeBotMove();
+	}
+
+	$effect(() => {
+		const sync = () => {
+			for (const g of ['chess', 'xiangqi'] as GameType[]) {
+				const st = engineManager.records[g].status;
+				if (st) engineStatus[g] = st;
+			}
+		};
+		sync();
+		return engineManager.subscribe(sync);
+	});
+
+	const soundOn = $derived(config.sound);
+	const currentBot = $derived(getLevel(level));
+
+	$effect(() => {
+		playHeader.active = active;
+		playHeader.gameType = gameType;
+		playHeader.toggleGame = () => void choose(gameType === 'chess' ? 'xiangqi' : 'chess');
+		return () => (playHeader.active = false);
+	});
+
+	function onStripKey(e: KeyboardEvent) {
+		if (e.target !== e.currentTarget) return;
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		opponentModalOpen = true;
+	}
+
+	$effect(() => {
+		if (reviewing && finished && !Replay) void loadReplay().then((m) => (Replay = m.default));
+	});
+	$effect(() => {
+		if (opponentModalOpen && !OpponentModal)
+			void loadOpponentModal().then((m) => (OpponentModal = m.default));
+	});
+	$effect(() => {
+		if (inspectorPly !== null && !VariantInspector)
+			void loadInspector().then((m) => (VariantInspector = m.default));
+	});
+
+	onMount(() => {
+		const preload = () => {
+			void loadReplay().then((m) => (Replay = m.default));
+			void loadOpponentModal().then((m) => (OpponentModal = m.default));
+			void loadInspector().then((m) => (VariantInspector = m.default));
+			// Create the audio context while idle so the first tap does not pay for it.
+			unlockAudio();
+		};
+		const idle =
+			typeof requestIdleCallback === 'function'
+				? requestIdleCallback(preload, { timeout: 3000 })
+				: window.setTimeout(preload, 1500);
+		const unlock = () => unlockAudio();
+		window.addEventListener('pointerdown', unlock, { once: true });
+		const flush = () => void flushOngoing();
+		const onHide = () => {
+			if (document.visibilityState === 'hidden') flush();
+		};
+		document.addEventListener('visibilitychange', onHide);
+		window.addEventListener('pagehide', flush);
+		return () => {
+			flush();
+			document.removeEventListener('visibilitychange', onHide);
+			window.removeEventListener('pagehide', flush);
+			window.removeEventListener('pointerdown', unlock);
+			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
+			else clearTimeout(idle);
+		};
+	});
+
+	// Nothing starts behind the game select page: the player may want the other engine.
+	const chosen = $derived(page.url.searchParams.has('game'));
+	$effect(() => {
+		if (!chosen) return;
+		// The computer opens when the player has the second side.
+		untrack(() => {
+			if (game.gameType === config.game && !thinking) void maybeBotMove();
+		});
+		// Warm the engine once the board is up, including when the game is picked on the chooser.
+		const warm =
+			typeof requestIdleCallback === 'function'
+				? requestIdleCallback(() => warmEngine(), { timeout: 3000 })
+				: window.setTimeout(warmEngine, 1500);
+		return () => {
+			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(warm);
+			else clearTimeout(warm);
+		};
+	});
+
+	const profileId = $derived(app.active?.id ?? '');
+	const slotKey = $derived(ongoingKey(profileId, gameType));
+	const restored = $derived(loadedKey === slotKey);
+
+	// Load the saved game of this profile and game type before the board shows.
+	$effect(() => {
+		const key = slotKey;
+		const pid = profileId;
+		const gt = gameType;
+		if (loadedKey === key) return;
+		void switchSlot(key, pid, gt);
+	});
+
+	async function switchSlot(key: string, pid: string, gt: GameType) {
+		if (loadedKey !== null) {
+			await flushOngoing();
+			if (key !== slotKey) return;
+		}
+		const saved = await loadOngoing(pid, gt).catch(() => null);
+		if (key !== slotKey) return;
+		game = createGame(gt, saved?.startFen);
+		for (const uci of saved?.moves ?? []) game.play(uci);
+		resetRound();
+		if (saved) restoreOngoing(saved);
+		startFen = saved?.startFen ?? game.fen();
+		loadedKey = key;
+	}
+
+	function restoreOngoing(saved: OngoingGame) {
+		evals = saved.evals;
+		judgements = saved.judgements;
+		const last = [...saved.evals].reverse().find((e) => !!e);
+		if (last)
+			evalScore =
+				last.mate !== undefined
+					? { type: 'mate', value: last.mate }
+					: { type: 'cp', value: last.cp };
+		// A setting written in the URL wins; otherwise the saved game's setting goes into the URL.
+		const params = page.url.searchParams;
+		const patch: Partial<Config> = {};
+		if (readParam(params, 'play') === undefined)
+			patch.play = saved.mode === 'local' ? 'local' : 'bot';
+		if (readParam(params, 'level') === undefined) patch.level = saved.level;
+		if (readParam(params, 'side') === undefined) {
+			patch.side = saved.side;
+			if (readParam(params, 'flip') === undefined && saved.mode === 'bot')
+				patch.flip = saved.side === 'b';
+		}
+		if (Object.keys(patch).length) void setConfig(patch);
+		version++;
+		syncPanelsSoon();
+	}
+
+	// Save after every change, in a later task so the move paints first.
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let saveDirty = false;
+	$effect(() => {
+		void version;
+		void evals;
+		void judgements;
+		void mode;
+		void level;
+		void kidSide;
+		if (!untrack(() => restored)) return;
+		saveDirty = true;
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => void flushOngoing(), 0);
+	});
+
+	async function flushOngoing() {
+		clearTimeout(saveTimer);
+		if (!saveDirty || loadedKey === null) return;
+		saveDirty = false;
+		const key = loadedKey;
+		const gt = game.gameType;
+		const pid = key.slice(0, key.lastIndexOf(':'));
+		const moves = game.history().map((m) => m.uci);
+		try {
+			if (gt !== key.slice(key.lastIndexOf(':') + 1)) return;
+			if (!moves.length || game.status().over) await db.ongoing.delete(key);
+			else
+				await saveOngoing({
+					id: key,
+					profileId: pid,
+					gameType: gt,
+					startFen,
+					moves,
+					evals: $state.snapshot(evals),
+					judgements: $state.snapshot(judgements),
+					mode: mode === 'bot' ? 'bot' : 'local',
+					level,
+					side: kidSide,
+					updatedAt: new Date().toISOString()
+				});
+		} catch {
+			// Storage unavailable: the game stays in memory.
+		}
+	}
+
+	$effect(() => {
+		const pid = app.active?.id;
+		const gt = gameType;
+		void finished;
+		if (!pid) {
+			beatenLevels = [];
+			return;
+		}
+		void db.games
+			.where('profileId')
+			.equals(pid)
+			.toArray()
+			.then((rows) => {
+				const s: number[] = [];
+				for (const g of rows) {
+					if (g.gameType === gt && g.mode === 'bot' && g.result === 'win' && g.botLevel) {
+						if (!s.includes(g.botLevel)) s.push(g.botLevel);
+					}
+				}
+				beatenLevels = s;
+			});
+	});
+
+	const history = $derived.by(() => {
+		void panelVersion;
+		return [...game.history()];
+	});
+	const status = $derived.by(() => {
+		void version;
+		return game.status();
+	});
+	const turn = $derived.by(() => {
+		void version;
+		return game.turn();
+	});
+	const captured = $derived.by(() => {
+		void panelVersion;
+		return game.captured();
+	});
+
+	const activeBranch = $derived(
+		activeBranchId ? (variations.find((b) => b.id === activeBranchId) ?? null) : null
+	);
+	const viewingHistory = $derived(viewPly !== null || activeBranch !== null);
+
+	const displayGame = $derived.by(() => {
+		void version;
+		if (!viewingHistory) return game;
+		return replayToPly(
+			game.gameType,
+			history,
+			viewPly ?? history.length,
+			activeBranch,
+			activeBranchStep
+		);
+	});
+
+	const displayMoves = $derived.by(() => {
+		void version;
+		return [...displayGame.history()];
+	});
+
+	const displayStatus = $derived.by(() => {
+		void version;
+		return displayGame.status();
+	});
+
+	const sideName = (side: Side) =>
+		game.gameType === 'xiangqi'
+			? side === 'w'
+				? t('side.red')
+				: t('side.black')
+			: side === 'w'
+				? t('side.white')
+				: t('side.black');
+
+	const REASONS: Record<string, MessageKey> = {
+		checkmate: 'reason.checkmate',
+		stalemate: 'reason.stalemate',
+		repetition: 'reason.repetition',
+		'fifty-move': 'reason.fiftyMove',
+		insufficient: 'reason.insufficient',
+		'perpetual-check': 'reason.perpetualCheck',
+		'sixty-move': 'reason.sixtyMove'
+	};
+
+	const PIECE_KEYS: Record<string, MessageKey> = {
+		p: 'piece.pawn',
+		n: 'piece.knight',
+		b: 'piece.bishop',
+		r: 'piece.rook',
+		q: 'piece.queen',
+		k: 'piece.king'
+	};
+	const XQ_KEYS: Record<string, MessageKey> = {
+		k: 'xq.general',
+		a: 'xq.advisor',
+		b: 'xq.elephant',
+		n: 'xq.horse',
+		r: 'xq.chariot',
+		c: 'xq.cannon',
+		p: 'xq.soldier'
+	};
+	function capturedLabel(victimSide: Side, role: string): string {
+		const xq = game.gameType === 'xiangqi';
+		const side = xq ? (victimSide === 'w' ? t('side.red') : t('side.black')) : sideName(victimSide);
+		const key = (xq ? XQ_KEYS : PIECE_KEYS)[role];
+		return t('captured.label', { side, piece: key ? t(key) : role });
+	}
+
+	const banner = $derived.by(() => {
+		if (!status.over) {
+			return (
+				t('turn.side', { side: sideName(turn) }) + (status.check ? ' · ' + t('turn.check') : '')
+			);
+		}
+		const why = status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : '';
+		if (status.winner === 'draw' || status.winner === null)
+			return why ? t('result.draw') + ' · ' + why : t('result.draw');
+		const wins = t('result.wins', { side: sideName(status.winner) });
+		return why ? wins + ' · ' + why : wins;
+	});
+
+	const topSide = $derived<Side>(flipped ? 'w' : 'b');
+	const bottomSide = $derived<Side>(flipped ? 'b' : 'w');
+	function buildCapturedItems(side: Side) {
+		const victimSide: Side = side === 'w' ? 'b' : 'w';
+		const roles = sortCaptured(game.gameType, captured[side]);
+		return roles.map((role, i) => ({
+			role,
+			victimSide,
+			stacked: i > 0 && roles[i - 1] === role,
+			label: capturedLabel(victimSide, role),
+			pieceKey: capturedChessPieceKey(victimSide, role),
+			url: capturedChessPieceUrl(config.pieces, victimSide, role),
+			glyph: capturedXiangqiGlyph(victimSide, role)
+		}));
+	}
+
+	const topCaptured = $derived(buildCapturedItems(topSide));
+	const bottomCaptured = $derived(buildCapturedItems(bottomSide));
+
+	const topMatLead = $derived.by(() => {
+		const diff =
+			capturedMaterialSum(game.gameType, captured[topSide]) -
+			capturedMaterialSum(game.gameType, captured[bottomSide]);
+		return diff >= 1 ? Math.round(diff) : 0;
+	});
+	const bottomMatLead = $derived.by(() => {
+		const diff =
+			capturedMaterialSum(game.gameType, captured[bottomSide]) -
+			capturedMaterialSum(game.gameType, captured[topSide]);
+		return diff >= 1 ? Math.round(diff) : 0;
+	});
+
+	const targets = $derived.by(() => {
+		void version;
+		if (!selected) return [];
+		const seen = new SvelteMap<string, boolean>();
+		for (const m of displayGame.legalMovesFrom(selected)) seen.set(m.to, m.capture);
+		return [...seen].map(([to, capture]) => ({ to, capture }));
+	});
+
+	const boardState = $derived.by((): BoardState => {
+		void version;
+		const g = displayGame;
+		const st = displayStatus;
+		return {
+			gameType: g.gameType,
+			files: g.files,
+			ranks: g.ranks,
+			intersections: g.intersections,
+			pieces: g.pieces(),
+			selected,
+			targets,
+			lastMove: g.lastMove(),
+			checkedKing: g.checkedKing(),
+			flipped,
+			hintArrow,
+			thinkingArrow: showThinkingArrow ? thinkingArrow : null,
+			threats: showThreats ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
+			ply: g.history().length,
+			over: !viewingHistory && st.over && st.reason === 'checkmate'
+		};
+	});
+
+	function makeThinkingHandler(mine: number): (info: EngineInfo) => void {
+		let lastAt = 0;
+		return (info) => {
+			if (!showThinkingArrow || !active || mine !== epoch || info.multipv !== 1) return;
+			const m = info.pv[0];
+			if (!m || m.length < 4) return;
+			const now = performance.now();
+			if (now - lastAt < 75 && thinkingArrow) return;
+			lastAt = now;
+			thinkingArrow = { from: m.slice(0, 2), to: m.slice(2, 4) };
+		};
+	}
+
+	function jumpToPly(ply: number) {
+		const clamped = Math.max(0, Math.min(history.length, ply));
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = null;
+		activeBranchId = null;
+		activeBranchStep = 0;
+		viewPly = clamped === history.length ? null : clamped;
+	}
+
+	function selectVariationStep(branchId: string, step: number) {
+		const branch = variations.find((b) => b.id === branchId);
+		if (!branch) return;
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = null;
+		viewPly = branch.parentPly;
+		activeBranchId = branch.id;
+		activeBranchStep = Math.max(1, Math.min(branch.moves.length, step));
+	}
+
+	function backToLive() {
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = null;
+		viewPly = null;
+		activeBranchId = null;
+		activeBranchStep = 0;
+	}
+
+	function stepPrev() {
+		if (activeBranch) {
+			if (activeBranchStep > 1) {
+				activeBranchStep--;
+			} else {
+				const p = activeBranch.parentPly;
+				activeBranchId = null;
+				activeBranchStep = 0;
+				viewPly = p;
+			}
+			selected = null;
+			hintArrow = null;
+			return;
+		}
+		const cur = viewPly ?? history.length;
+		if (cur > 0) jumpToPly(cur - 1);
+	}
+
+	function stepNext() {
+		if (activeBranch) {
+			if (activeBranchStep < activeBranch.moves.length) {
+				activeBranchStep++;
+				selected = null;
+				hintArrow = null;
+			}
+			return;
+		}
+		if (viewPly === null) return;
+		jumpToPly(viewPly + 1);
+	}
+
+	function dismissVariation(id: string) {
+		if (activeBranchId === id) {
+			activeBranchId = null;
+			activeBranchStep = 0;
+		}
+		variations = removeVariationBranch(variations, id);
+	}
+
+	function tryMove(from: string, to: string): boolean {
+		if (viewingHistory) {
+			if (displayStatus.over) return false;
+			const options = displayGame.legalMovesFrom(from).filter((m) => m.to === to);
+			if (!options.length) return false;
+			if (options.some((m) => m.promotion)) {
+				pendingPromotion = { from, to };
+				return true;
+			}
+			commitVariation(options[0].uci);
+			return true;
+		}
+		if (status.over) return false;
+		const options = game.legalMovesFrom(from).filter((m) => m.to === to);
+		if (!options.length) return false;
+		if (options.some((m) => m.promotion)) {
+			pendingPromotion = { from, to };
+			return true;
+		}
+		commit(options[0].uci);
+		return true;
+	}
+
+	function commitVariation(uci: string) {
+		const parentPly = activeBranch ? activeBranch.parentPly : (viewPly ?? history.length);
+		const clone = replayToPly(
+			game.gameType,
+			history,
+			parentPly,
+			activeBranch,
+			activeBranch ? activeBranchStep : 0
+		);
+		const played = clone.play(uci);
+		if (!played) return;
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = null;
+		const res = addVariationMove(variations, parentPly, activeBranchId, activeBranchStep, played);
+		variations = res.branches;
+		activeBranchId = res.activeBranchId;
+		activeBranchStep = res.branchStep;
+		viewPly = parentPly;
+		playSound(played.captured ? 'capture' : 'move', soundOn);
+	}
+
+	function commit(uci: string) {
+		const beforeFen = game.fen();
+		const mover = game.turn();
+		const played = game.play(uci);
+		if (!played) return;
+		selected = null;
+		pendingPromotion = null;
+		hintArrow = null;
+		hintTip = null;
+		version++;
+		syncPanelsSoon();
+		announce(played);
+		const kidMove = mode === 'bot' && mover === kidSide;
+		if (mode === 'hotseat' || kidMove) void reviewMove(beforeFen, played, mover);
+		else void refreshEval();
+		void saveIfOver();
+		void maybeBotMove();
+	}
+
+	const threatSide = $derived.by((): Side => {
+		void version;
+		if (viewingHistory) return displayGame.turn();
+		return mode === 'bot' ? kidSide : turn;
+	});
+
+	const botTurn = $derived(!viewingHistory && mode === 'bot' && !status.over && turn !== kidSide);
+
+	function resetRound() {
+		epoch++;
+		selected = null;
+		pendingPromotion = null;
+		savedId = null;
+		hintArrow = null;
+		thinkingArrow = null;
+		hintTip = null;
+		judgements = [];
+		evals = [{ ply: 0, cp: 0 }];
+		pending = [];
+		finished = null;
+		reviewing = false;
+		summaryHidden = false;
+		evalScore = null;
+		thinking = false;
+		engineNote = false;
+		viewPly = null;
+		variations = [];
+		activeBranchId = null;
+		activeBranchStep = 0;
+		inspectorPly = null;
+		cachedMultiPv = {};
+		version++;
+		syncPanelsSoon();
+		warmEngine();
+		void refreshEval();
+		void maybeBotMove();
+	}
+
+	function terminalScore(mover: Side): Score | null {
+		const st = game.status();
+		if (!st.over) return null;
+		if (st.winner === 'draw' || st.winner === null) return { type: 'cp', value: 0 };
+		return { type: 'mate', value: st.winner === mover ? 1 : -1 };
+	}
+
+	function recordEval(ply: number, score: Score) {
+		const next = [...evals];
+		const prev = next[ply];
+		const point: EvalPoint = { ply, cp: score.type === 'cp' ? score.value : 0 };
+		if (score.type === 'mate') point.mate = score.value;
+		if (prev?.quality) point.quality = prev.quality;
+		if (prev?.accuracy !== undefined) point.accuracy = prev.accuracy;
+		if (prev?.bestMove) point.bestMove = prev.bestMove;
+		next[ply] = point;
+		evals = next;
+	}
+
+	function refreshEval() {
+		pending.push(runRefreshEval());
+	}
+
+	async function runRefreshEval() {
+		const mine = epoch;
+		const ply = game.history().length;
+		const fen = game.fen();
+		const side = game.turn();
+		const done = terminalScore(side);
+		if (done) {
+			evalScore = toFirstPov(done, side);
+			recordEval(ply, evalScore);
+			return;
+		}
+		if (ply === 0) {
+			evalScore = { type: 'cp', value: 0 };
+			return;
+		}
+		try {
+			const engine = await engineFor(game.gameType);
+			const a = await engine.analyze(fen, 10);
+			if (mine !== epoch || game.fen() !== fen) return;
+			if (a.score) {
+				evalScore = toFirstPov(a.score, side);
+				recordEval(ply, evalScore);
+			}
+		} catch {
+			if (mine === epoch) engineNote = true;
+		}
+	}
+
+	function reviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
+		pending.push(runReviewMove(beforeFen, played, mover));
+	}
+
+	async function runReviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
+		const mine = epoch;
+		const ply = game.history().length - 1;
+		const afterFen = game.fen();
+		try {
+			const engine = await engineFor(game.gameType);
+			const before = await engine.analyze(beforeFen, 10);
+			const terminal = terminalScore(mover);
+			let afterMover: Score | null = terminal;
+			if (!terminal) {
+				const after = await engine.analyze(afterFen, 10);
+				afterMover = after.score ? { type: after.score.type, value: -after.score.value } : null;
+				if (mine === epoch && game.fen() === afterFen && after.score) {
+					evalScore = toFirstPov(after.score, game.turn());
+				}
+			} else if (mine === epoch) {
+				evalScore = toFirstPov(terminal, mover);
+			}
+			if (mine !== epoch) return;
+			if (afterMover) recordEval(ply + 1, toFirstPov(afterMover, mover));
+			const best = before.bestMove;
+			const playedBest = !!best && best.slice(0, 4) === played.uci.slice(0, 4);
+			const j = judgeMove(before.score, afterMover, {
+				playedBest,
+				sacrifice: played.check || !!played.captured
+			});
+			const next = [...judgements];
+			next[ply] = j;
+			judgements = next;
+			const point = evals[ply + 1];
+			const updated = [...evals];
+			updated[ply + 1] = {
+				ply: ply + 1,
+				cp: point?.cp ?? 0,
+				...(point?.mate !== undefined ? { mate: point.mate } : {}),
+				quality: bucketQuality(j.quality),
+				accuracy: j.accuracy,
+				...(best ? { bestMove: best } : {})
+			};
+			evals = updated;
+		} catch {
+			if (mine === epoch) engineNote = true;
+		}
+	}
+
+	async function maybeBotMove() {
+		if (mode !== 'bot' || game.status().over || game.turn() === kidSide) return;
+		const mine = epoch;
+		const fen = game.fen();
+		thinking = true;
+		thinkingArrow = null;
+		engineNote = false;
+		const startedAt = performance.now();
+		try {
+			const engine = await engineFor(game.gameType);
+			const preset = getLevel(level);
+			await engine.setDifficulty(level);
+			let uci = await engine.bestMove(fen, preset.movetimeMs, makeThinkingHandler(mine));
+			if (mine !== epoch || game.fen() !== fen) return;
+			const legal = game.legalMoves();
+			if (preset.slipChance > 0 && legal.length > 1 && Math.random() < preset.slipChance) {
+				const others = legal.filter((m) => m.uci !== uci);
+				if (others.length) {
+					uci = others[Math.floor(Math.random() * others.length)].uci;
+				}
+			}
+			if (!uci || !legal.some((m) => m.uci === uci)) {
+				uci =
+					legal.find((m) => m.uci.slice(0, 4) === uci?.slice(0, 4))?.uci ?? legal[0]?.uci ?? null;
+			}
+			if (!uci) return;
+			if (showThinkingArrow && uci.length >= 4) {
+				if (!thinkingArrow) {
+					thinkingArrow = { from: uci.slice(0, 2), to: uci.slice(2, 4) };
+				}
+				const elapsed = performance.now() - startedAt;
+				if (elapsed < 280) {
+					await new Promise((r) => setTimeout(r, 280 - elapsed));
+					if (mine !== epoch || game.fen() !== fen) return;
+				}
+			}
+			const played = game.play(uci);
+			if (!played) return;
+			selected = null;
+			thinkingArrow = null;
+			version++;
+			syncPanelsSoon();
+			announce(played);
+			void refreshEval();
+			void saveIfOver();
+		} catch {
+			if (mine === epoch) engineNote = true;
+		} finally {
+			if (mine === epoch) {
+				thinking = false;
+				thinkingArrow = null;
+			}
+		}
+	}
+
+	async function showHint() {
+		if (displayStatus.over || botTurn) return;
+		const mine = epoch;
+		const targetFen = displayGame.fen();
+		const targetSide = displayGame.turn();
+		const targetMoves = [...displayMoves];
+		const targetType = displayGame.gameType;
+		hintTip = { kind: 'thinking' };
+		thinkingArrow = null;
+		try {
+			const engine = await engineFor(targetType);
+			const opts = coachHintOptions(targetType);
+			const a = await engine.analyzeStrong(targetFen, {
+				...opts,
+				onInfo: makeThinkingHandler(mine)
+			});
+			if (mine !== epoch || displayGame.fen() !== targetFen || !a.bestMove) return;
+			hintArrow = { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
+			const pvSteps = formatPvFromMoves(
+				targetType,
+				targetMoves,
+				a.pv.length ? a.pv : [a.bestMove],
+				4
+			);
+			const first = pvSteps[0]?.label ?? a.bestMove;
+			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
+			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
+			hintTip = { kind: 'best', move: first, rest: scoreStr + lineStr };
+		} catch {
+			hintTip = { kind: 'failed' };
+		} finally {
+			if (mine === epoch) thinkingArrow = null;
+		}
+	}
+
+	async function analyzeForInspector(ply: number, fen: string): Promise<Analysis> {
+		const engine = await engineFor(game.gameType);
+		const opts = multiPvOptions(game.gameType);
+		const a = await engine.analyzeStrong(fen, opts);
+		if (a.lines.length > 0) {
+			cachedMultiPv = { ...cachedMultiPv, [ply]: a.lines };
+		}
+		return a;
+	}
+
+	function setMode(next: Mode) {
+		if (mode === next) return;
+		requestStart(() => {
+			void setConfig({ play: next === 'bot' ? 'bot' : 'local' });
+			startNewGame();
+		});
+	}
+
+	function setKidSide(side: Side) {
+		if (kidSide === side) return;
+		requestStart(() => {
+			void setConfig({ side, flip: side === 'b' });
+			startNewGame();
+		});
+	}
+
+	function applyOpponentChoice(cfg: { mode: Mode; level: number; side: Side }) {
+		opponentModalOpen = false;
+		const apply = () => {
+			void setConfig({
+				play: cfg.mode === 'bot' ? 'bot' : 'local',
+				level: cfg.level,
+				side: cfg.side,
+				flip: cfg.mode === 'bot' ? cfg.side === 'b' : false
+			});
+			startNewGame();
+		};
+		requestStart(apply);
+	}
+
+	function announce(played: PlayedMove) {
+		const s = game.status();
+		if (s.over) playSound(s.winner === 'draw' ? 'draw' : 'win', soundOn);
+		else if (played.check) playSound('check', soundOn);
+		else if (played.castle) playSound('castle', soundOn);
+		else if (played.captured) playSound('capture', soundOn);
+		else playSound('move', soundOn);
+	}
+
+	let liveText = $state('');
+	let announcedPlies = 0;
+
+	$effect(() => {
+		const moves = history;
+		const n = moves.length;
+		if (n > announcedPlies) {
+			const last = moves[n - 1];
+			let text = t('board.moved', { side: sideName(last.side), move: last.label });
+			if (last.check) text += '. ' + t('board.check');
+			if (status.over) text += '. ' + banner;
+			liveText = text;
+		}
+		announcedPlies = n;
+	});
+
+	function onTap(square: string) {
+		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
+		if (selected && selected !== square) {
+			const legal = displayGame.legalMovesFrom(selected).some((m) => m.to === square);
+			if (legal) {
+				tryMove(selected, square);
+				return;
+			}
+		}
+		const piece = displayGame.pieceAt(square);
+		if (piece && piece.side === displayGame.turn()) {
+			selected = selected === square ? null : square;
+			if (selected) playSound('select', soundOn);
+		} else {
+			selected = null;
+		}
+	}
+
+	function onDrop(from: string, to: string) {
+		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
+		const piece = displayGame.pieceAt(from);
+		if (!piece || piece.side !== displayGame.turn()) return;
+		if (from === to) {
+			selected = from;
+			return;
+		}
+		const moved = tryMove(from, to);
+		if (!moved) {
+			selected = from;
+		}
+	}
+
+	function promote(role: string) {
+		if (!pendingPromotion) return;
+		const uci = pendingPromotion.from + pendingPromotion.to + role;
+		if (viewingHistory) commitVariation(uci);
+		else commit(uci);
+	}
+
+	async function undo() {
+		if (pendingPromotion) {
+			pendingPromotion = null;
+			return;
+		}
+		if (viewingHistory) {
+			backToLive();
+			return;
+		}
+		epoch++;
+		thinking = false;
+		thinkingArrow = null;
+		if (mode === 'bot') {
+			let undone = false;
+			while (game.history().length && (game.status().over || game.turn() !== kidSide || !undone)) {
+				if (!game.undo()) break;
+				undone = true;
+				if (game.turn() === kidSide && !game.status().over) break;
+			}
+			if (!undone) return;
+		} else if (!game.undo()) return;
+		selected = null;
+		hintArrow = null;
+		hintTip = null;
+		judgements = judgements.slice(0, game.history().length);
+		evals = evals.slice(0, game.history().length + 1);
+		variations = variations.filter((v) => v.parentPly <= game.history().length);
+		finished = null;
+		reviewing = false;
+		summaryHidden = false;
+		version++;
+		syncPanelsSoon();
+		void refreshEval();
+		void maybeBotMove();
+		if (savedId && !game.status().over) {
+			await db.games.delete(savedId);
+			savedId = null;
+		}
+	}
+
+	function newGame() {
+		requestStart(() => startNewGame());
+	}
+
+	function startNewGame() {
+		game = createGame(game.gameType);
+		startFen = game.fen();
+		resetRound();
+	}
+
+	/** Ask before throwing away a game in progress. */
+	function requestStart(start: () => void) {
+		if (game.history().length > 0 && !game.status().over) {
+			pendingStart = start;
+			confirmNew = true;
+			return;
+		}
+		start();
+	}
+
+	function confirmStart() {
+		confirmNew = false;
+		const start = pendingStart;
+		pendingStart = null;
+		start?.();
+	}
+
+	async function choose(next: GameType) {
+		await setGame(next);
+		await app.setPreferredGame(next);
+	}
+
+	function judgedPoints(): EvalPoint[] {
+		const moves = game.history();
+		return evals.filter(
+			(e): e is EvalPoint =>
+				!!e && !!e.quality && (mode !== 'bot' || moves[e.ply - 1]?.side === kidSide)
+		);
+	}
+
+	async function saveIfOver() {
+		const s = game.status();
+		if (!s.over || finished) return;
+		const mine = epoch;
+		await Promise.allSettled(pending);
+		if (mine !== epoch || !game.status().over || finished) return;
+		const view: Side = mode === 'bot' ? kidSide : 'w';
+		const result =
+			s.winner === 'draw' || s.winner === null ? 'draw' : s.winner === view ? 'win' : 'loss';
+		const judged = judgedPoints();
+		const stamp = new Date().toISOString();
+		const record: Game = {
+			id: crypto.randomUUID(),
+			profileId: app.active?.id ?? '',
+			gameType: game.gameType,
+			result,
+			moves: game
+				.history()
+				.map((m) => m.uci)
+				.join(' '),
+			accuracy: averageAccuracy(judged),
+			mode: mode === 'bot' ? 'bot' : 'local',
+			botLevel: mode === 'bot' ? level : null,
+			playerSide: view,
+			evals: $state.snapshot(evals).filter((e): e is EvalPoint => !!e),
+			moveCounts: judged.length ? countQualities(judged) : emptyCounts(),
+			createdAt: stamp,
+			updatedAt: stamp
+		};
+		if (app.active) {
+			await db.games.add(record);
+			savedId = record.id;
+		}
+		finished = record;
+	}
+
+	const summaryCounts = $derived(finished?.moveCounts ?? emptyCounts());
+
+	const PROMOS: { role: string; key: MessageKey; icon: string }[] = [
+		{ role: 'q', key: 'piece.queen', icon: '♕' },
+		{ role: 'r', key: 'piece.rook', icon: '♖' },
+		{ role: 'b', key: 'piece.bishop', icon: '♗' },
+		{ role: 'n', key: 'piece.knight', icon: '♘' }
+	];
+
+	const QUALITY_EMOJI: Record<string, string> = {
+		brilliant: '✨',
+		great: '🌟',
+		good: '👍',
+		inaccuracy: '🤔',
+		mistake: '😬',
+		blunder: '💥'
+	};
+	const botName = (lvl: number) => tDynamic('level.' + lvl + '.name');
+
+	const latestBadge = $derived.by(() => {
+		for (let i = judgements.length - 1; i >= 0; i--) {
+			const j = judgements[i];
+			if (j && (mode !== 'bot' || history[i]?.side === kidSide))
+				return (
+					QUALITY_EMOJI[j.quality] +
+					' ' +
+					t(('quality.' + j.quality) as MessageKey) +
+					' · ' +
+					t(('tip.' + j.quality) as MessageKey)
+				);
+		}
+		return t('play.coachIdle');
+	});
+
+	const pairs = $derived.by(() => {
+		const rows: {
+			n: number;
+			w?: PlayedMove;
+			wPly?: number;
+			b?: PlayedMove;
+			bPly?: number;
+		}[] = [];
+		history.forEach((m, i) => {
+			const n = Math.floor(i / 2);
+			rows[n] ??= { n: n + 1 };
+			if (i % 2 === 0) {
+				rows[n].w = m;
+				rows[n].wPly = i + 1;
+			} else {
+				rows[n].b = m;
+				rows[n].bPly = i + 1;
+			}
+		});
+		return rows;
+	});
+
+	function branchesForRow(wPly?: number, bPly?: number): VariationBranch[] {
+		return variations.filter(
+			(v) =>
+				(wPly !== undefined && v.parentPly === wPly) || (bPly !== undefined && v.parentPly === bPly)
+		);
+	}
+
+	const startBranches = $derived(variations.filter((v) => v.parentPly === 0));
+
+	function isMoveActive(ply: number | undefined): boolean {
+		if (!ply) return false;
+		if (activeBranch) return false;
+		const cur = viewPly ?? history.length;
+		return cur === ply;
+	}
+
+	function qualityLabel(ply: number | undefined): string | null {
+		if (!ply) return null;
+		const j = judgements[ply - 1] ?? null;
+		if (!j) return null;
+		return t(('quality.' + bucketQuality(j.quality)) as MessageKey);
+	}
+
+	function qualityDotColor(ply: number | undefined): string | null {
+		if (!ply) return null;
+		const j = judgements[ply - 1] ?? null;
+		if (!j) return null;
+		const q = bucketQuality(j.quality);
+		return QUALITY_INFO[q].color;
+	}
+
+	const evalPct = $derived(evalShare(evalScore) * 100);
+	const whiteAhead = $derived(evalPct >= 50);
+
+	const stripWidthStyle = $derived(
+		boardSize.width > 0 ? Math.max(boardSize.width + 34, 340) + 'px' : undefined
+	);
+
+	let historyEl = $state<HTMLOListElement | null>(null);
+	$effect(() => {
+		void history.length;
+		if (historyEl && !viewingHistory) historyEl.scrollTop = historyEl.scrollHeight;
+	});
+</script>
+
+<svelte:head><title>{t('play.title')}</title></svelte:head>
+
+{#if !page.url.searchParams.has('game')}
+	{#if GameChooser}<GameChooser />{/if}
+{:else if reviewing && finished}
+	{#if Replay}<Replay
+			gameType={finished.gameType}
+			moves={finished.moves}
+			evals={finished.evals}
+			accuracy={finished.accuracy}
+			moveCounts={finished.moveCounts}
+			title={t('play.gameReview')}
+			flipped={finished.playerSide === 'b'}
+			onclose={() => (reviewing = false)}
+			closeLabel={t('play.back')}
+		/>{/if}
+{:else}
+	<div class="play-layout">
+		<h1 class="sr-only">{t('play.board')}</h1>
+		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
+		<section class="play-center" aria-label={t('play.board')}>
+			<div class="opponent-wrap" style:width={stripWidthStyle}>
+				<div
+					class="player-strip clickable"
+					data-testid="opponent-bar"
+					role="button"
+					tabindex="0"
+					aria-haspopup="dialog"
+					onclick={() => (opponentModalOpen = true)}
+					onkeydown={onStripKey}
+				>
+					<div class="strip-left">
+						{#if mode === 'bot'}
+							<span class="strip-avatar engine" data-testid="engine-avatar" aria-hidden="true">
+								<Icon name="computer" size={22} strokeWidth={1.9} />
+							</span>
+						{:else}
+							<span class="strip-avatar" aria-hidden="true">
+								<BotAvatar variant="hotseat" size={40} />
+							</span>
+						{/if}
+						<div class="strip-meta">
+							<div class="strip-name-row">
+								<strong
+									class="strip-name"
+									data-testid="level-name"
+									data-level={mode === 'bot' ? currentBot.level : undefined}
+								>
+									{mode === 'bot'
+										? botName(currentBot.level)
+										: t('play.player2', { side: sideName(topSide) })}
+								</strong>
+							</div>
+							<div class="strip-sub-row">
+								{#if mode === 'bot'}
+									<span class="elo-chip">~{currentBot.elo}</span>
+									<span
+										class="mini-stars"
+										aria-label={t('play.level', { level: currentBot.level })}
+									>
+										{#each Array.from({ length: currentBot.level }, (_v, idx) => idx) as i (i)}
+											<Icon name="star-filled" size={10} />
+										{/each}
+									</span>
+								{:else}
+									<span class="elo-chip">{t('play.passAndPlay')}</span>
+								{/if}
+								{#if thinking}
+									<span class="thinking-pill badge" data-testid="thinking-badge">
+										<span class="pulse-dot"></span>
+										{t('play.thinking')}
+									</span>
+								{:else if engineNote}
+									<span class="thinking-pill warn">{t('play.engineFailed')}</span>
+								{/if}
+								<div class="strip-caps" data-testid="captured">
+									{#each topCaptured as item, i (i)}
+										{#if game.gameType === 'chess'}
+											<img
+												class={['cap-piece', { stacked: item.stacked }]}
+												src={item.url}
+												alt={item.label}
+												title={item.label}
+												data-piece={item.pieceKey}
+												draggable="false"
+											/>
+										{:else}
+											<span
+												class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+												aria-label={item.label}
+												title={item.label}
+											>
+												{item.glyph}
+											</span>
+										{/if}
+									{/each}
+									{#if topMatLead > 0}
+										<span class="mat-plus">+{topMatLead}</span>
+									{/if}
+								</div>
+							</div>
+						</div>
+					</div>
+					<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
+						<span>{t('play.change')}</span>
+						<Icon name="chevron-right" size={14} />
+					</span>
+				</div>
+				{#if engineStatus[game.gameType]}
+					<EngineStatusBar
+						status={engineStatus[game.gameType]!}
+						onretry={() => void retryEngine()}
+						game={game.gameType}
+					/>
+				{/if}
+			</div>
+
+			<div class="stage-row" data-testid="board-stage">
+				<div
+					class="evalbar"
+					style:height={boardSize.height ? boardSize.height + 'px' : undefined}
+					data-testid="eval-bar"
+					data-score={formatScore(evalScore)}
+					role="img"
+					aria-label={t('play.evaluation')}
+				>
+					<div
+						class={['eval-fill', { red: game.gameType === 'xiangqi' }]}
+						style:transform={'scaleY(' + evalPct / 100 + ')'}
+					></div>
+					<span class={['eval-num', whiteAhead ? 'bottom' : 'top']} data-testid="eval-score">
+						{formatScore(evalScore)}
+					</span>
+				</div>
+				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live-region">
+					{liveText}
+				</div>
+				<div class={['board-wrap', { xq: game.gameType === 'xiangqi' }]}>
+					{#if restored}<Board
+							{active}
+							board={boardState}
+							ontap={onTap}
+							ondrop={onDrop}
+							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
+						/>{/if}
+				</div>
+			</div>
+
+			<div class="player-strip-shell" style:width={stripWidthStyle}>
+				<div
+					class="player-strip clickable"
+					data-testid="player-bar"
+					role="button"
+					tabindex="0"
+					aria-haspopup="dialog"
+					onclick={() => (opponentModalOpen = true)}
+					onkeydown={onStripKey}
+				>
+					<div class="strip-left">
+						<span class="strip-avatar" aria-hidden="true">
+							{#if app.active}
+								<span class="kid-badge">{app.active.avatar}</span>
+							{:else}
+								<BotAvatar variant="player" size={40} />
+							{/if}
+						</span>
+						<div class="strip-meta">
+							<div class="strip-name-row">
+								<strong class="strip-name">
+									{#if app.active}
+										{app.active.name}
+									{:else}
+										{t('play.you', { side: sideName(bottomSide) })}
+									{/if}
+								</strong>
+							</div>
+							<div class="strip-sub-row">
+								<span
+									class={[
+										'side-tag',
+										{
+											black: bottomSide === 'b',
+											red: game.gameType === 'xiangqi' && bottomSide === 'w'
+										}
+									]}
+								>
+									{sideName(bottomSide)}
+								</span>
+								<div class="strip-caps" data-testid="captured-bottom">
+									{#each bottomCaptured as item, i (i)}
+										{#if game.gameType === 'chess'}
+											<img
+												class={['cap-piece', { stacked: item.stacked }]}
+												src={item.url}
+												alt={item.label}
+												title={item.label}
+												data-piece={item.pieceKey}
+												draggable="false"
+											/>
+										{:else}
+											<span
+												class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+												aria-label={item.label}
+												title={item.label}
+											>
+												{item.glyph}
+											</span>
+										{/if}
+									{/each}
+									{#if bottomMatLead > 0}
+										<span class="mat-plus">+{bottomMatLead}</span>
+									{/if}
+								</div>
+							</div>
+						</div>
+					</div>
+					<div
+						class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
+						data-testid="turn"
+						data-side={status.over ? undefined : turn}
+						aria-live="polite"
+					>
+						<span
+							class={[
+								'turn-dot',
+								{
+									'dark-side': turn === 'b',
+									'red-side': game.gameType === 'xiangqi' && turn === 'w'
+								}
+							]}
+						></span>
+						<span>{banner}</span>
+					</div>
+				</div>
+				{#if !app.active}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="quick-profile-link"
+						data-testid="choose-profile"
+						href={keepParams(resolve('/profiles'))}
+					>
+						{t('play.chooseProfile')}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/if}
+			</div>
+		</section>
+
+		<!-- Structured Right Sidebar Panel -->
+		<aside class="play-panel" aria-label={t('play.controls')}>
+			<!-- 1. Game Switcher -->
+			<div class="segmented game-switch" role="group" aria-label={t('game.choose')}>
+				<button
+					type="button"
+					aria-pressed={gameType === 'chess'}
+					data-testid="game-chess"
+					onclick={() => choose('chess')}
+				>
+					<Icon name="chess" size={15} />
+					<span>{t('game.chess')}</span>
+				</button>
+				<button
+					type="button"
+					aria-pressed={gameType === 'xiangqi'}
+					data-testid="game-xiangqi"
+					onclick={() => choose('xiangqi')}
+				>
+					<Icon name="xiangqi" size={15} />
+					<span>{t('game.xiangqiLong')}</span>
+				</button>
+			</div>
+
+			<!-- 2. Opponent Card -->
+			<div class="panel-section opponent-block" data-testid="opponent-block">
+				<div class="segmented mode-switch" role="group" aria-label={t('play.opponentMode')}>
+					<button
+						type="button"
+						aria-pressed={mode === 'bot'}
+						data-testid="mode-bot"
+						onclick={() => setMode('bot')}
+					>
+						<Icon name="bot" size={15} />
+						<span>{t('play.vsBot')}</span>
+					</button>
+					<button
+						type="button"
+						aria-pressed={mode === 'hotseat'}
+						data-testid="mode-hotseat"
+						onclick={() => setMode('hotseat')}
+					>
+						<Icon name="two-players" size={15} />
+						<span>{t('play.twoPlayers')}</span>
+					</button>
+				</div>
+
+				<button
+					type="button"
+					class="opp-picker-btn"
+					data-testid="choose-opponent"
+					onclick={() => (opponentModalOpen = true)}
+				>
+					<BotAvatar variant={mode === 'bot' ? currentBot.icon : 'hotseat'} size={36} />
+					<div class="opp-picker-text">
+						<span class="opp-picker-label">
+							{mode === 'bot' ? t('play.chooseOpponentTitle') : t('play.passAndPlay')}
+						</span>
+						<strong class="opp-picker-val">
+							{#if mode === 'bot'}
+								{botName(currentBot.level)} · ~{currentBot.elo}
+							{:else}
+								{t('play.twoPlayersDevice')}
+							{/if}
+						</strong>
+					</div>
+					<Icon name="chevron-right" size={16} class="muted" />
+				</button>
+
+				{#if mode === 'bot'}
+					<div class="segmented side-switch" role="group" aria-label={t('play.yourSide')}>
+						<button
+							type="button"
+							aria-pressed={kidSide === 'w'}
+							data-testid="side-w"
+							onclick={() => setKidSide('w')}
+						>
+							{t('play.playSide', { side: sideName('w') })}
+						</button>
+						<button
+							type="button"
+							aria-pressed={kidSide === 'b'}
+							data-testid="side-b"
+							onclick={() => setKidSide('b')}
+						>
+							{t('play.playSide', { side: t('side.black') })}
+						</button>
+					</div>
+				{/if}
+			</div>
+
+			<!-- 3. Coach Strip -->
+			<div class="panel-section coach-section" data-testid="coach">
+				<div class="coach-btns">
+					<button
+						type="button"
+						class="btn coach-btn"
+						data-testid="hint"
+						onclick={showHint}
+						disabled={displayStatus.over || botTurn}
+						title={t('play.hintTitle')}
+					>
+						<Icon name="hint" size={15} />
+						<span>{t('play.hint')}</span>
+					</button>
+					<button
+						type="button"
+						class="btn coach-btn"
+						data-testid="threats"
+						aria-pressed={showThreats}
+						onclick={() => void setConfig({ threats: !showThreats })}
+					>
+						<Icon name="shield" size={15} />
+						<span>{t('play.threats')}</span>
+					</button>
+					<button
+						type="button"
+						class="btn coach-btn"
+						data-testid="toggle-thinking-arrow"
+						aria-pressed={showThinkingArrow}
+						title={t('play.thinkTitle')}
+						onclick={() => {
+							void setConfig({ think: !showThinkingArrow });
+							if (showThinkingArrow) thinkingArrow = null;
+						}}
+					>
+						<Icon name="eye" size={14} />
+						<span>{t('play.think')}</span>
+					</button>
+				</div>
+				<div class="coach-tip" data-testid="move-badge">
+					{#if hintTip}
+						<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
+					{:else}
+						{latestBadge}
+					{/if}
+				</div>
+			</div>
+
+			{#if game.gameType === 'xiangqi'}
+				<details class="xq-guide" data-testid="xiangqi-legend">
+					<summary>
+						<Icon name="book" size={14} />
+						<span>{t('play.xqGuide')}</span>
+						<Icon name="chevron-down" size={14} class="guide-chev" />
+					</summary>
+					<div class="legend-grid">
+						<span>帥/將 {t('xq.general')}</span><span>仕/士 {t('xq.advisor')}</span><span>
+							相/象 {t('xq.elephant')}
+						</span>
+						<span>傌/馬 {t('xq.horse')}</span><span>俥/車 {t('xq.chariot')}</span><span>
+							炮/砲 {t('xq.cannon')}
+						</span>
+						<span>兵/卒 {t('xq.soldier')}</span>
+					</div>
+				</details>
+			{/if}
+
+			<!-- 4. Move History (clickable past moves + variations + inspect button) -->
+			<div class="moves-card">
+				<div class="moves-head">
+					<span>{t('play.moves')}</span>
+					<div class="moves-nav">
+						<button
+							type="button"
+							class="step-btn"
+							data-testid="step-prev"
+							aria-label={t('play.prevMove')}
+							onclick={stepPrev}
+							disabled={history.length === 0 || (viewPly === 0 && !activeBranch)}
+						>
+							<Icon name="arrow-left" size={13} />
+						</button>
+						<button
+							type="button"
+							class="step-btn"
+							data-testid="step-next"
+							aria-label={t('play.nextMove')}
+							onclick={stepNext}
+							disabled={!viewingHistory ||
+								(!!activeBranch && activeBranchStep >= activeBranch.moves.length)}
+						>
+							<Icon name="arrow-right" size={13} />
+						</button>
+						<span class="muted">{t('play.ply', { count: history.length })}</span>
+					</div>
+				</div>
+
+				{#if viewingHistory}
+					<div class="history-banner" data-testid="history-banner">
+						<span class="hb-label">
+							{#if activeBranch}
+								{t('play.variationFrom', { ply: activeBranch.parentPly })}
+							{:else}
+								{t('play.moveN', { ply: viewPly ?? 0 })}
+							{/if}
+						</span>
+						<div class="hb-actions">
+							<button
+								type="button"
+								class="hb-btn"
+								data-testid="history-advise"
+								onclick={showHint}
+								disabled={displayStatus.over}
+							>
+								<Icon name="hint" size={12} />
+								<span>{t('play.advise')}</span>
+							</button>
+							<button
+								type="button"
+								class="hb-btn primary"
+								data-testid="back-to-live"
+								onclick={backToLive}
+							>
+								{t('play.live')}
+							</button>
+						</div>
+					</div>
+				{/if}
+
+				<ol class="history-table" bind:this={historyEl} data-testid="move-history">
+					{#if history.length === 0}
+						<li class="empty-moves" data-testid="empty-moves">{t('play.emptyMoves')}</li>
+					{/if}
+					{#each startBranches as br (br.id)}
+						<li class="var-row" data-testid="variation-branch">
+							<span class="var-arrow">↳</span>
+							<div class="var-moves">
+								{#each br.moves as vm, vi (vi)}
+									<button
+										type="button"
+										class={[
+											'var-chip',
+											{ active: activeBranchId === br.id && activeBranchStep === vi + 1 }
+										]}
+										data-testid={'variation-move-' + br.id + '-' + vi}
+										onclick={() => selectVariationStep(br.id, vi + 1)}
+									>
+										{vm.label}
+									</button>
+								{/each}
+							</div>
+							<button
+								type="button"
+								class="var-del"
+								aria-label={t('play.dismissVariation')}
+								onclick={() => dismissVariation(br.id)}
+							>
+								<Icon name="close" size={11} />
+							</button>
+						</li>
+					{/each}
+					{#each pairs as row (row.n)}
+						{@const wDot = qualityDotColor(row.wPly)}
+						{@const bDot = qualityDotColor(row.bPly)}
+						{@const rowVars = branchesForRow(row.wPly, row.bPly)}
+						<li class="move-row">
+							<span class="move-num">{row.n}.</span>
+							<span class="move-cell">
+								{#if row.w && row.wPly}
+									<button
+										type="button"
+										class={['move-btn', { active: isMoveActive(row.wPly) }]}
+										data-testid={'move-ply-' + row.wPly}
+										onclick={() => jumpToPly(row.wPly!)}
+									>
+										<span>{row.w.label}</span>
+										{#if wDot}<span
+												class="q-dot"
+												style:background={wDot}
+												title={qualityLabel(row.wPly) ?? undefined}
+											></span><span class="sr-only">{qualityLabel(row.wPly)}</span>{/if}
+									</button>
+									<button
+										type="button"
+										class="inspect-btn"
+										data-testid={'inspect-move-' + row.wPly}
+										aria-label={t('play.inspect', { move: row.w.label })}
+										title={t('play.inspectTitle')}
+										onclick={() => (inspectorPly = row.wPly!)}
+									>
+										<Icon name="branch" size={12} />
+									</button>
+								{/if}
+							</span>
+							<span class="move-cell">
+								{#if row.b && row.bPly}
+									<button
+										type="button"
+										class={['move-btn', { active: isMoveActive(row.bPly) }]}
+										data-testid={'move-ply-' + row.bPly}
+										onclick={() => jumpToPly(row.bPly!)}
+									>
+										<span>{row.b.label}</span>
+										{#if bDot}<span
+												class="q-dot"
+												style:background={bDot}
+												title={qualityLabel(row.bPly) ?? undefined}
+											></span><span class="sr-only">{qualityLabel(row.bPly)}</span>{/if}
+									</button>
+									<button
+										type="button"
+										class="inspect-btn"
+										data-testid={'inspect-move-' + row.bPly}
+										aria-label={t('play.inspect', { move: row.b.label })}
+										title={t('play.inspectTitle')}
+										onclick={() => (inspectorPly = row.bPly!)}
+									>
+										<Icon name="branch" size={12} />
+									</button>
+								{/if}
+							</span>
+						</li>
+						{#each rowVars as br (br.id)}
+							<li class="var-row" data-testid="variation-branch">
+								<span class="var-arrow">↳</span>
+								<div class="var-moves">
+									{#each br.moves as vm, vi (vi)}
+										<button
+											type="button"
+											class={[
+												'var-chip',
+												{ active: activeBranchId === br.id && activeBranchStep === vi + 1 }
+											]}
+											data-testid={'variation-move-' + br.id + '-' + vi}
+											onclick={() => selectVariationStep(br.id, vi + 1)}
+										>
+											{vm.label}
+										</button>
+									{/each}
+								</div>
+								<button
+									type="button"
+									class="var-del"
+									aria-label={t('play.dismissVariation')}
+									onclick={() => dismissVariation(br.id)}
+								>
+									<Icon name="close" size={11} />
+								</button>
+							</li>
+						{/each}
+					{/each}
+				</ol>
+			</div>
+
+			<!-- 5. Action Footer -->
+			<div class="action-footer">
+				<button
+					type="button"
+					class="btn"
+					data-testid="undo"
+					onclick={undo}
+					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+				>
+					<Icon name="undo" size={15} />
+					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="flip"
+					onclick={() => void setConfig({ flip: !flipped })}
+				>
+					<Icon name="flip" size={15} />
+					<span>{t('play.flip')}</span>
+				</button>
+				<button type="button" class="btn btn-primary" data-testid="new-game" onclick={newGame}>
+					<Icon name="refresh" size={15} />
+					<span>{t('play.new')}</span>
+				</button>
+			</div>
+		</aside>
+
+		<!-- Post-Game Summary Overlay Card -->
+		{#if finished && !summaryHidden}
+			<div
+				class="summary-overlay card"
+				data-testid="post-game"
+				role="dialog"
+				aria-modal="true"
+				aria-label={t('play.gameSummary')}
+				use:trapDialog
+			>
+				<div class="summary-head">
+					<div class="summary-title">
+						<Icon name="trophy" size={18} />
+						<strong data-testid="post-game-result">{banner}</strong>
+					</div>
+					<button
+						type="button"
+						class="btn summary-close"
+						aria-label={t('play.hideSummary')}
+						data-testid="post-game-hide"
+						onclick={() => (summaryHidden = true)}
+					>
+						<Icon name="close" size={15} />
+					</button>
+				</div>
+				<div class="summary-line">
+					<span class="acc" data-testid="post-game-accuracy">
+						<Icon name="target" size={14} />
+						{t('play.accuracy', {
+							value: finished.accuracy === null ? '–' : finished.accuracy + '%'
+						})}
+					</span>
+					<div class="q-pills">
+						{#each MOVE_QUALITIES as q (q)}
+							<span
+								class="q-pill"
+								style:--c={QUALITY_INFO[q].color}
+								title={t(('quality.' + q) as MessageKey)}
+							>
+								<span class="q-pill-dot"></span>
+								<span>{summaryCounts[q]}</span>
+							</span>
+						{/each}
+					</div>
+				</div>
+				<div class="summary-graph">
+					<EvalGraph
+						evals={finished.evals}
+						plies={history.length}
+						red={finished.gameType === 'xiangqi'}
+					/>
+				</div>
+				<div class="summary-actions">
+					<button
+						type="button"
+						class="btn btn-primary"
+						data-testid="review-game"
+						onclick={() => (reviewing = true)}
+					>
+						<Icon name="search" size={15} />
+						<span>{t('play.reviewGame')}</span>
+					</button>
+					<button type="button" class="btn" data-testid="summary-new" onclick={newGame}>
+						<Icon name="refresh" size={15} />
+						<span>{t('play.newGame')}</span>
+					</button>
+				</div>
+			</div>
+		{/if}
+	</div>
+{/if}
+
+{#if OpponentModal}<OpponentModal
+		open={opponentModalOpen}
+		{gameType}
+		currentMode={mode}
+		currentLevel={level}
+		currentSide={kidSide}
+		{beatenLevels}
+		onclose={() => (opponentModalOpen = false)}
+		onstart={applyOpponentChoice}
+	/>{/if}
+
+{#if VariantInspector}<VariantInspector
+		open={inspectorPly !== null}
+		{gameType}
+		baseMoves={inspectorPly !== null ? history.slice(0, Math.max(0, inspectorPly - 1)) : []}
+		actualMove={inspectorPly !== null ? (history[inspectorPly - 1] ?? null) : null}
+		ply={inspectorPly ?? 1}
+		{flipped}
+		cachedLines={inspectorPly !== null ? (cachedMultiPv[inspectorPly] ?? null) : null}
+		onanalyze={(fen: string) => analyzeForInspector(inspectorPly ?? 1, fen)}
+		onclose={() => (inspectorPly = null)}
+	/>{/if}
+
+{#if confirmNew}
+	<div class="modal-backdrop" role="presentation">
+		<div
+			class="modal-panel promo-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label={t('play.newGame')}
+			data-testid="confirm-new"
+			use:trapDialog={() => (confirmNew = false)}
+		>
+			<div class="modal-head promo-head">
+				<h2>{t('play.confirmNew')}</h2>
+			</div>
+			<div class="modal-body confirm-actions">
+				<button
+					type="button"
+					class="btn"
+					data-testid="confirm-new-cancel"
+					onclick={() => (confirmNew = false)}
+				>
+					{t('pin.cancel')}
+				</button>
+				<button
+					type="button"
+					class="btn btn-primary"
+					data-testid="confirm-new-ok"
+					onclick={confirmStart}
+				>
+					{t('play.newGame')}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if pendingPromotion}
+	<div class="modal-backdrop" role="presentation">
+		<div
+			class="modal-panel promo-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label={t('play.choosePromotion')}
+			data-testid="promotion"
+			use:trapDialog={() => (pendingPromotion = null)}
+		>
+			<div class="modal-head promo-head">
+				<h2>{t('play.pickPiece')}</h2>
+			</div>
+			<div class="modal-body">
+				<div class="promo-grid">
+					{#each PROMOS as p (p.role)}
+						<button
+							type="button"
+							class="promo-btn"
+							data-testid={'promo-' + p.role}
+							onclick={() => promote(p.role)}
+						>
+							<span class="promo-icon">{p.icon}</span>
+							<span>{t(p.key)}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	.play-layout {
+		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 336px;
+		gap: 14px;
+		height: 100%;
+		width: 100%;
+		padding: 10px 16px;
+		overflow: hidden;
+	}
+
+	/* ---------- Center Stage ---------- */
+	.play-center {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+	}
+
+	.player-strip-shell {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
+	.opponent-wrap {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
+	.player-strip {
+		width: 100%;
+		max-width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 3px 10px;
+		border-radius: 8px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		box-shadow: var(--shadow);
+		flex-shrink: 0;
+		min-height: 46px;
+	}
+
+	.player-strip.clickable {
+		cursor: pointer;
+		transition:
+			border-color 120ms ease,
+			background 120ms ease;
+	}
+
+	.player-strip.clickable:hover {
+		border-color: var(--accent);
+	}
+
+	.player-strip.clickable:active {
+		background: var(--surface-2);
+	}
+
+	.player-strip.clickable:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
+	.strip-avatar {
+		width: 40px;
+		height: 40px;
+		border-radius: 6px;
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+
+	.strip-avatar.engine {
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		color: var(--text);
+	}
+
+	.strip-avatar :global(.bot-avatar) {
+		border-radius: 6px;
+	}
+
+	.strip-left {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.kid-badge {
+		width: 40px;
+		height: 40px;
+		border-radius: 6px;
+		background: var(--accent-soft);
+		display: grid;
+		place-items: center;
+		font-size: 18px;
+		flex-shrink: 0;
+	}
+
+	.strip-meta {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.strip-sub-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		min-height: 15px;
+		line-height: 1.1;
+		flex-wrap: nowrap;
+	}
+
+	.strip-name-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: nowrap;
+		min-width: 0;
+	}
+
+	.strip-name {
+		font-size: 14px;
+		line-height: 1.2;
+		font-weight: 800;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.elo-chip {
+		font-size: 11px;
+		font-weight: 700;
+		padding: 1px 6px;
+		border-radius: 4px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.mini-stars {
+		display: inline-flex;
+		align-items: center;
+		gap: 1px;
+		color: #f59e0b;
+		flex-shrink: 0;
+	}
+
+	.thinking-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 11.5px;
+		font-weight: 700;
+		color: var(--accent);
+		white-space: nowrap;
+	}
+
+	.thinking-pill.warn {
+		color: var(--danger);
+	}
+
+	.thinking-pill.badge {
+		gap: 4px;
+		padding: 0 6px;
+		border-radius: 4px;
+		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+		background: var(--accent-soft);
+		font-size: 11px;
+		line-height: 14px;
+		flex-shrink: 0;
+	}
+
+	.pulse-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--accent);
+		animation: pulse 1s ease-in-out infinite;
+	}
+
+	@keyframes pulse {
+		0%,
+		100% {
+			opacity: 0.35;
+			transform: scale(0.85);
+		}
+		50% {
+			opacity: 1;
+			transform: scale(1.15);
+		}
+	}
+
+	.strip-caps {
+		display: flex;
+		align-items: center;
+		gap: 1px;
+		min-height: 0;
+		font-size: 13px;
+		line-height: 1;
+		color: var(--muted);
+		overflow: hidden;
+		min-width: 0;
+	}
+
+	.cap-piece {
+		width: 17px;
+		height: 17px;
+		flex-shrink: 0;
+		object-fit: contain;
+		pointer-events: none;
+		filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
+	}
+
+	.cap-piece.stacked {
+		margin-left: -5px;
+	}
+
+	.cap-xq-disc {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 17px;
+		height: 17px;
+		border-radius: 50%;
+		font-size: 11px;
+		font-weight: 800;
+		line-height: 1;
+		flex-shrink: 0;
+		background: var(--xq-board, #f2dcb2);
+		border: 1px solid currentColor;
+	}
+
+	.cap-xq-disc.red {
+		color: var(--xq-red, #b51d1d);
+	}
+
+	.cap-xq-disc.black {
+		color: var(--xq-black, #18232c);
+	}
+
+	.mat-plus {
+		margin-left: 4px;
+		font-size: 11px;
+		font-weight: 800;
+		color: var(--text);
+	}
+
+	.strip-change {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 28px;
+		padding: 0 8px;
+		font-size: 12.5px;
+		font-weight: 700;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.side-tag {
+		font-size: 11px;
+		font-weight: 700;
+		padding: 1px 7px;
+		border-radius: 4px;
+		background: #ffffff;
+		color: #1c1917;
+		border: 1px solid rgba(28, 25, 23, 0.2);
+		flex-shrink: 0;
+	}
+
+	.side-tag.black {
+		background: #1e293b;
+		color: #f8fafc;
+		border-color: #1e293b;
+	}
+
+	.side-tag.red {
+		background: #dc2626;
+		color: #ffffff;
+		border-color: #b91c1c;
+	}
+
+	.player-strip-shell {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.player-strip-shell .player-strip {
+		flex: 1;
+		min-width: 0;
+		width: auto;
+	}
+	.quick-profile-link {
+		padding: 6px 8px;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface);
+		font-size: 11.5px;
+		font-weight: 700;
+		color: var(--text);
+		text-decoration: none;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.quick-profile-link:hover {
+		text-decoration: underline;
+	}
+
+	.turn-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 11px;
+		border-radius: 6px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		font-size: 12.5px;
+		font-weight: 800;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.turn-pill.check {
+		background: rgba(220, 38, 38, 0.12);
+		border-color: rgba(220, 38, 38, 0.35);
+		color: var(--danger);
+	}
+
+	.turn-pill.over {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.turn-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #ffffff;
+		border: 1.5px solid rgba(15, 23, 42, 0.4);
+		flex-shrink: 0;
+	}
+
+	.turn-dot.dark-side {
+		background: #1e293b;
+		border-color: #0f172a;
+	}
+
+	.turn-dot.red-side {
+		background: #dc2626;
+		border-color: #991b1b;
+	}
+
+	/* ---------- Board + Eval Bar Row ---------- */
+	.stage-row {
+		--eval-gutter: 34px;
+		container-type: size;
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+	}
+
+	.evalbar {
+		position: relative;
+		width: 26px;
+		height: 100%;
+		border-radius: 6px;
+		background: #2b2d31;
+		border: 1px solid var(--border-strong);
+		overflow: hidden;
+		flex-shrink: 0;
+		box-shadow: var(--shadow);
+	}
+
+	.eval-fill {
+		position: absolute;
+		inset: 0;
+		background: #f5f3ee;
+		transform: scaleY(0.5);
+		transform-origin: bottom;
+		transition: transform 280ms ease;
+	}
+
+	.eval-fill.red {
+		background: #d9463e;
+	}
+
+	.eval-num {
+		position: absolute;
+		left: 0;
+		right: 0;
+		text-align: center;
+		font-size: 9.5px;
+		font-weight: 800;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		pointer-events: none;
+		padding: 4px 1px;
+	}
+
+	.eval-num.bottom {
+		bottom: 2px;
+		color: #1c1917;
+		background: rgba(255, 255, 255, 0.88);
+		border-radius: 3px;
+	}
+
+	.eval-num.top {
+		top: 2px;
+		color: #f8fafc;
+	}
+
+	.board-wrap {
+		flex: 0 0 auto;
+		width: min(calc(100cqw - var(--eval-gutter)), 100cqh);
+		height: min(calc(100cqw - var(--eval-gutter)), 100cqh);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.board-wrap.xq {
+		--xq-h: min(100cqh, calc((100cqw - var(--eval-gutter)) * 10.35 / 9.35));
+		height: var(--xq-h);
+		width: calc(var(--xq-h) * 9.35 / 10.35);
+	}
+
+	/* ---------- Right Control Panel ---------- */
+	.play-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-height: 0;
+		height: 100%;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 12px;
+		box-shadow: var(--shadow);
+		overflow: hidden;
+	}
+
+	.panel-section {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.opp-picker-btn {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		text-align: left;
+		transition:
+			background 120ms ease,
+			border-color 120ms ease;
+	}
+
+	.opp-picker-btn:hover {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+
+	.opp-picker-text {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.opp-picker-label {
+		font-size: 10.5px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+	}
+
+	.opp-picker-val {
+		font-size: 13.5px;
+		font-weight: 800;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.coach-btns {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 6px;
+	}
+
+	.coach-btn {
+		min-height: 36px;
+		padding: 0 8px;
+		font-size: 12.5px;
+		border-radius: 6px;
+		gap: 5px;
+	}
+
+	.coach-btn[aria-pressed='true'] {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--text);
+	}
+
+	.coach-tip {
+		padding: 7px 10px;
+		border-radius: 6px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--muted);
+		line-height: 1.35;
+	}
+
+	.xq-guide {
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface-2);
+		padding: 6px 10px;
+		flex-shrink: 0;
+	}
+
+	.xq-guide summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--text);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.xq-guide summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.xq-guide :global(.guide-chev) {
+		margin-left: auto;
+		color: var(--muted);
+	}
+
+	.legend-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 4px 8px;
+		margin-top: 8px;
+		font-size: 11.5px;
+		color: var(--muted);
+	}
+
+	/* ---------- Move History ---------- */
+	.moves-card {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface-2);
+		overflow: hidden;
+	}
+
+	.moves-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 6px 10px;
+		border-bottom: 1px solid var(--border);
+		font-size: 11.5px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.moves-nav {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.step-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 22px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+	}
+
+	.step-btn:disabled {
+		opacity: 0.35;
+	}
+
+	.history-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		padding: 5px 8px;
+		background: var(--accent-soft);
+		border-bottom: 1px solid var(--border);
+		font-size: 11.5px;
+		font-weight: 800;
+		color: var(--accent);
+		flex-shrink: 0;
+	}
+
+	.hb-label {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.hb-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+	}
+
+	.hb-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		padding: 2px 7px;
+		border-radius: 6px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		font-size: 11px;
+		font-weight: 800;
+	}
+
+	.hb-btn.primary {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: #ffffff;
+	}
+
+	.history-table {
+		list-style: none;
+		margin: 0;
+		padding: 4px 0;
+		overflow-y: auto;
+		flex: 1;
+		min-height: 0;
+	}
+
+	.empty-moves {
+		padding: 18px 12px;
+		text-align: center;
+		font-size: 12.5px;
+		color: var(--muted);
+		font-weight: 600;
+	}
+
+	.move-row {
+		display: grid;
+		grid-template-columns: 30px 1fr 1fr;
+		align-items: center;
+		padding: 2px 6px;
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	.move-row:nth-child(even) {
+		background: rgba(15, 23, 42, 0.03);
+	}
+
+	.move-num {
+		font-size: 11.5px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.move-cell {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.move-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 6px;
+		border-radius: 6px;
+		border: none;
+		background: transparent;
+		color: var(--text);
+		font-size: 13px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.move-btn:hover {
+		background: var(--surface);
+	}
+
+	.move-btn.active {
+		background: var(--accent);
+		color: #ffffff;
+	}
+
+	.inspect-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 6px;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		opacity: 0.65;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.inspect-btn:hover {
+		opacity: 1;
+		background: var(--surface);
+		color: var(--accent);
+	}
+
+	.q-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.var-row {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 3px 8px 3px 22px;
+		background: rgba(2, 132, 199, 0.06);
+		border-left: 2px solid #0284c7;
+		margin: 1px 6px;
+		border-radius: 0 6px 6px 0;
+	}
+
+	.var-arrow {
+		font-size: 11px;
+		color: #0284c7;
+		font-weight: 800;
+		flex-shrink: 0;
+	}
+
+	.var-moves {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 3px;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.var-chip {
+		padding: 1px 6px;
+		border-radius: 5px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		font-size: 11.5px;
+		font-weight: 700;
+		color: var(--text);
+		cursor: pointer;
+	}
+
+	.var-chip.active {
+		background: #0284c7;
+		border-color: #0284c7;
+		color: #ffffff;
+	}
+
+	.var-del {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 4px;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.var-del:hover {
+		background: var(--surface);
+		color: var(--danger);
+	}
+
+	.action-footer {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.action-footer .btn {
+		min-height: 38px;
+		font-size: 13px;
+		padding: 0 8px;
+	}
+
+	/* ---------- Post-Game Summary Overlay ---------- */
+	.summary-overlay {
+		position: absolute;
+		right: 18px;
+		bottom: 14px;
+		width: 336px;
+		z-index: 25;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 14px;
+		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+		border-color: var(--accent);
+	}
+
+	.summary-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.summary-title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--accent);
+		font-size: 15px;
+	}
+
+	.summary-close {
+		min-height: 30px;
+		width: 30px;
+		padding: 0;
+	}
+
+	.summary-line {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.acc {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-weight: 800;
+		font-size: 13.5px;
+	}
+
+	.q-pills {
+		display: flex;
+		gap: 5px;
+		flex-wrap: wrap;
+	}
+
+	.q-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 7px;
+		border-radius: 4px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		font-size: 11.5px;
+		font-weight: 800;
+	}
+
+	.q-pill-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--c);
+	}
+
+	.summary-graph {
+		height: 68px;
+	}
+
+	.summary-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+
+	.confirm-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+
+	/* ---------- Promotion Modal ---------- */
+	.promo-modal {
+		max-width: 360px;
+		text-align: center;
+	}
+
+	.promo-head {
+		display: flex;
+		justify-content: center;
+		padding: 20px 20px 0;
+	}
+
+	.promo-modal .modal-body {
+		padding: 14px 20px 20px;
+	}
+
+	.promo-modal h2 {
+		margin: 0 0 14px;
+		font-size: 18px;
+		font-weight: 800;
+	}
+
+	.promo-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 10px;
+	}
+
+	.promo-btn {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		padding: 14px;
+		border-radius: 6px;
+		border: 1.5px solid var(--border);
+		background: var(--surface-2);
+		font-weight: 800;
+	}
+
+	.promo-btn:hover {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+
+	.promo-icon {
+		font-size: 32px;
+		line-height: 1;
+	}
+
+	/* ---------- Portrait / Tablet / Phone Responsive ---------- */
+	@media (max-width: 899px) {
+		.play-layout {
+			grid-template-columns: 1fr;
+			grid-template-rows: minmax(0, 1fr) auto;
+			padding: 8px 10px;
+			gap: 8px;
+		}
+		.play-center {
+			gap: 6px;
+		}
+		.player-strip {
+			padding: 3px 8px;
+			min-height: 46px;
+		}
+		.play-panel {
+			height: auto;
+			padding: 8px 10px;
+			gap: 6px;
+			border-radius: 8px;
+		}
+		.moves-card,
+		.side-switch,
+		.xq-guide,
+		.game-switch,
+		.mode-switch,
+		.opp-picker-btn,
+		.opponent-block {
+			display: none;
+		}
+		.opp-picker-btn {
+			padding: 6px 8px;
+		}
+		.coach-tip {
+			display: none;
+		}
+		.summary-overlay {
+			left: 10px;
+			right: 10px;
+			bottom: 10px;
+			width: auto;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.stage-row {
+			--eval-gutter: 28px;
+		}
+		.evalbar {
+			width: 20px;
+		}
+		.eval-num {
+			font-size: 8px;
+		}
+		.mini-stars {
+			display: none;
+		}
+		.strip-change span {
+			display: none;
+		}
+		.turn-pill {
+			padding: 4px 8px;
+			font-size: 11.5px;
+		}
+		.action-footer .btn {
+			min-height: 34px;
+			font-size: 12px;
+		}
+	}
+</style>

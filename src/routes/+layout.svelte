@@ -10,6 +10,7 @@
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import UpdateNotice from '#lib/components/UpdateNotice.svelte';
+	import { preloadCode } from '$app/navigation';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref } from '#lib/url-config.svelte.js';
@@ -33,6 +34,28 @@
 	];
 
 	let pinError = $state('');
+
+	// Play stays mounted once visited, hidden on other pages, so the game and board are kept.
+	const onPlay = $derived(page.url.pathname === '/');
+	let playVisited = $state(false);
+	// Loaded on demand so the Play code is not part of the startup files.
+	const loadPlay = () => import('#lib/components/PlayPage.svelte');
+	let PlayPage = $state.raw<Awaited<ReturnType<typeof loadPlay>>['default'] | null>(null);
+	$effect(() => {
+		if (onPlay && app.ready) {
+			playVisited = true;
+			if (!PlayPage) void loadPlay().then((m) => (PlayPage = m.default));
+		}
+	});
+
+	// Load the other pages' code while idle so opening them paints at once.
+	onMount(() => {
+		const preload = () => {
+			for (const id of ['/', '/progress', '/profiles', '/settings'] as const) void preloadCode(id);
+		};
+		if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 });
+		else setTimeout(preload, 2000);
+	});
 
 	// Apply the URL-resolved appearance config whenever it (or the stored fallback) changes.
 	$effect(() => {
@@ -223,7 +246,12 @@
 		</header>
 
 		<main class="main-area">
-			{@render children()}
+			{#if playVisited}
+				<div class="play-keep" hidden={!onPlay} inert={!onPlay} data-testid="play-keep">
+					{#if PlayPage}<PlayPage active={onPlay} />{/if}
+				</div>
+			{/if}
+			{#if !onPlay}{@render children()}{/if}
 		</main>
 
 		<!-- Mobile / Portrait Bottom Tabbar -->
@@ -245,6 +273,16 @@
 {/if}
 
 <style>
+	.play-keep {
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.play-keep[hidden] {
+		display: none;
+	}
 	.topbar-play {
 		display: flex;
 		align-items: center;

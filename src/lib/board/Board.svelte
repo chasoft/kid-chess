@@ -14,8 +14,10 @@
 		board: view,
 		ontap,
 		ondrop,
-		onresize
+		onresize,
+		active = true
 	}: {
+		active?: boolean;
 		board: BoardState;
 		ontap: BoardCallbacks['onTap'];
 		ondrop: BoardCallbacks['onDrop'];
@@ -144,6 +146,10 @@
 
 	$effect(() => {
 		renderer?.setState(view);
+	});
+
+	$effect(() => {
+		renderer?.setPaused(!active);
 	});
 </script>
 

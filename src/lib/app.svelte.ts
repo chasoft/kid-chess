@@ -47,7 +47,7 @@ function rememberLock(locked: boolean) {
 class AppState {
 	/** Without a PIN the shell may render before profiles load; the board shows meanwhile. */
 	ready = $state(browser && !storedLock());
-	#loaded = false;
+	#loaded = $state(false);
 	profiles = $state<Profile[]>([]);
 	activeId = $state<string | null>(null);
 	/** Profiles unlocked with their PIN during this session. */

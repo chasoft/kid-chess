@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { PIN_LENGTH } from '#lib/pin.js';
-	import { onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	let {
@@ -16,12 +15,7 @@
 	} = $props();
 
 	let digits = $state('');
-	let padEl: HTMLDivElement | undefined = $state();
 	let shake = $state(false);
-
-	onMount(() => {
-		padEl?.querySelector<HTMLElement>('button')?.focus();
-	});
 
 	$effect(() => {
 		if (!error) return;
@@ -46,16 +40,33 @@
 		digits = digits.slice(0, -1);
 	}
 
+	function digitOf(event: KeyboardEvent): string | null {
+		if (/^\d$/.test(event.key)) return event.key;
+		// Vietnamese input methods (fcitx5) report key "Process" or "Unidentified"; the code still names the key.
+		const m = /^(?:Digit|Numpad)(\d)$/.exec(event.code);
+		return m ? m[1] : null;
+	}
+
 	function onkeydown(event: KeyboardEvent) {
-		if (/^\d$/.test(event.key)) press(event.key);
+		if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+		const digit = digitOf(event);
+		if (digit !== null) press(digit);
 		else if (event.key === 'Backspace') backspace();
 		else if (event.key === 'Escape') oncancel?.();
+		else if (
+			(event.key === 'Enter' || event.key === ' ') &&
+			event.target instanceof HTMLElement &&
+			event.target.classList.contains('key')
+		) {
+			// A key clicked earlier must not be pressed again by Enter or Space.
+			event.preventDefault();
+		}
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="pinpad" bind:this={padEl} role="group" aria-label={title ?? t('pin.enter')}>
+<div class="pinpad" role="group" aria-label={title ?? t('pin.enter')}>
 	<p class="pinpad-title">{title ?? t('pin.enter')}</p>
 	<div
 		class={['dots', { shake }]}
@@ -70,21 +81,61 @@
 	{#if error}<p class="pin-error" role="alert">{error}</p>{/if}
 	<div class="keys">
 		{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d (d)}
-			<button type="button" class="key" data-testid="pin-{d}" onclick={() => press(d)}>{d}</button>
+			<button
+				type="button"
+				class="key"
+				data-testid="pin-{d}"
+				onclick={(e) => {
+					(e.currentTarget as HTMLElement).blur();
+					press(d);
+				}}
+			>
+				{d}
+			</button>
 		{/each}
 		{#if oncancel}
-			<button type="button" class="key key-alt" onclick={oncancel}>{t('pin.cancel')}</button>
+			<button
+				type="button"
+				class="key key-alt"
+				onclick={(e) => {
+					(e.currentTarget as HTMLElement).blur();
+					oncancel?.();
+				}}
+			>
+				{t('pin.cancel')}
+			</button>
 		{:else}
 			<span></span>
 		{/if}
-		<button type="button" class="key" data-testid="pin-0" onclick={() => press('0')}>0</button>
-		<button type="button" class="key key-alt" aria-label={t('pin.delete')} onclick={backspace}>
+		<button
+			type="button"
+			class="key"
+			data-testid="pin-0"
+			onclick={(e) => {
+				(e.currentTarget as HTMLElement).blur();
+				press('0');
+			}}
+		>
+			0
+		</button>
+		<button
+			type="button"
+			class="key key-alt"
+			aria-label={t('pin.delete')}
+			onclick={(e) => {
+				(e.currentTarget as HTMLElement).blur();
+				backspace();
+			}}
+		>
 			⌫
 		</button>
 	</div>
 </div>
 
 <style>
+	.pinpad:focus {
+		outline: none;
+	}
 	.pinpad {
 		display: flex;
 		flex-direction: column;

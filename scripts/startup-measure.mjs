@@ -281,6 +281,11 @@ try {
 		).then(JSON.parse);
 	}
 	console.log('CACHES ' + JSON.stringify(cachesNow));
+	const opfs = await evaluate(
+		s,
+		`(async () => { const root = await navigator.storage.getDirectory(); const out = []; async function walk(d, p) { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, p + n + '/'); else out.push([p + n, (await h.getFile()).size]); } } await walk(root, ''); return JSON.stringify(out); })()`
+	).then(JSON.parse);
+	console.log('OPFS ' + JSON.stringify(opfs));
 
 	stall = true;
 	await load(s, 'about:blank');

@@ -9,6 +9,7 @@
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
+	import UpdateNotice from '#lib/components/UpdateNotice.svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref } from '#lib/url-config.svelte.js';
@@ -61,7 +62,10 @@
 
 	onMount(() => {
 		pwa.init();
-		void app.load();
+		void pwa
+			.startup()
+			.catch(() => {})
+			.then(() => app.load());
 
 		// Native-app lock: block iOS/iPadOS Safari pinch-zoom gestures and Ctrl/Cmd+wheel zoom.
 		const stopGesture = (e: Event) => e.preventDefault();
@@ -163,6 +167,7 @@
 				{/if}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<UpdateNotice where="desktop" />
 		</aside>
 
 		<!-- Mobile / Portrait Compact Topbar -->
@@ -214,6 +219,7 @@
 				{/if}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<UpdateNotice where="phone" />
 		</header>
 
 		<main class="main-area">

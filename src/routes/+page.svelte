@@ -33,7 +33,8 @@
 		type VariationBranch
 	} from '#lib/game/variations.js';
 	import { judgeMove, type Judgement } from '#lib/engine/coach.js';
-	import { failure, type EngineStatus } from '#lib/engine/status.js';
+	import { type EngineStatus } from '#lib/engine/status.js';
+	import { engineManager } from '#lib/engine/manager.svelte.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
@@ -58,7 +59,6 @@
 		multiPvOptions,
 		toFirstPov,
 		type Analysis,
-		type EngineController,
 		type EngineInfo,
 		type EngineLine,
 		type Score
@@ -132,25 +132,7 @@
 	let inspectorPly = $state<number | null>(null);
 	let cachedMultiPv = $state<Record<number, EngineLine[]>>({});
 
-	const engines: Partial<Record<GameType, Promise<EngineController>>> = {};
-
-	function engineFor(type: GameType): Promise<EngineController> {
-		engines[type] ??= (async () => {
-			const onStatus = (status: EngineStatus) => (engineStatus[type] = status);
-			onStatus({ phase: 'starting' });
-			const e =
-				type === 'xiangqi'
-					? new (await import('#lib/engine/pikafish.js')).PikafishController(onStatus)
-					: new (await import('#lib/engine/stockfish.js')).StockfishEngine(onStatus);
-			await e.init();
-			return e;
-		})().catch((err) => {
-			delete engines[type];
-			if (engineStatus[type]?.phase !== 'failed') engineStatus[type] = failure(err);
-			throw err;
-		});
-		return engines[type];
-	}
+	const engineFor = (type: GameType) => engineManager.engineFor(type);
 
 	/** Get the engine ready before it is needed. A failure shows in the engine status. */
 	function warmEngine() {
@@ -158,14 +140,21 @@
 	}
 
 	async function retryEngine() {
-		const type = game.gameType;
-		const old = engines[type];
-		delete engines[type];
-		(await old?.catch(() => null))?.terminate();
-		warmEngine();
+		await engineManager.restart(game.gameType).catch(() => undefined);
 		void refreshEval();
 		if (!thinking) void maybeBotMove();
 	}
+
+	$effect(() => {
+		const sync = () => {
+			for (const g of ['chess', 'xiangqi'] as GameType[]) {
+				const st = engineManager.records[g].status;
+				if (st) engineStatus[g] = st;
+			}
+		};
+		sync();
+		return engineManager.subscribe(sync);
+	});
 
 	const soundOn = $derived(config.sound);
 	const currentBot = $derived(getLevel(level));
@@ -849,42 +838,6 @@
 	let liveText = $state('');
 	let announcedPlies = 0;
 
-	function pieceWords(square: string): string {
-		const piece = displayGame.pieceAt(square);
-		if (!piece) return t('board.empty');
-		const role = piece.role;
-		const chess: Record<string, string> = {
-			p: 'piece.pawn',
-			n: 'piece.knight',
-			b: 'piece.bishop',
-			r: 'piece.rook',
-			q: 'piece.queen',
-			k: 'piece.king',
-			pawn: 'piece.pawn',
-			knight: 'piece.knight',
-			bishop: 'piece.bishop',
-			rook: 'piece.rook',
-			queen: 'piece.queen',
-			king: 'piece.king'
-		};
-		const xq: Record<string, string> = {
-			k: 'xq.general',
-			a: 'xq.advisor',
-			b: 'xq.elephant',
-			n: 'xq.horse',
-			r: 'xq.chariot',
-			c: 'xq.cannon',
-			p: 'xq.soldier'
-		};
-		const key = (game.gameType === 'xiangqi' ? xq[role] : chess[role]) as 'piece.pawn' | undefined;
-		const name = key ? t(key) : role;
-		return `${sideName(piece.side)} ${name}`;
-	}
-
-	function announceCursor(square: string) {
-		liveText = t('board.cursor', { square, piece: pieceWords(square) });
-	}
-
 	$effect(() => {
 		const moves = history;
 		const n = moves.length;
@@ -1243,6 +1196,7 @@
 					<EngineStatusBar
 						status={engineStatus[game.gameType]!}
 						onretry={() => void retryEngine()}
+						game={game.gameType}
 					/>
 				{/if}
 			</div>
@@ -1273,9 +1227,6 @@
 						ontap={onTap}
 						ondrop={onDrop}
 						onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
-						keyboard
-						oncursor={announceCursor}
-						oncancel={() => (selected = null)}
 					/>
 				</div>
 			</div>

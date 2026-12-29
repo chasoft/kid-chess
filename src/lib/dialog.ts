@@ -1,5 +1,8 @@
 /** Focus trap for modal dialogs. Restores focus to the opener when the node is removed. */
-export function trapDialog(node: HTMLElement, onclose?: () => void) {
+export function trapDialog(
+	node: HTMLElement,
+	onclose?: (() => void) | { close?: () => void; containerFocus?: boolean }
+) {
 	const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 	const items = () =>
@@ -9,16 +12,19 @@ export function trapDialog(node: HTMLElement, onclose?: () => void) {
 			)
 		].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 
+	const close = typeof onclose === 'function' ? onclose : onclose?.close;
+	const containerFocus = typeof onclose === 'object' && onclose?.containerFocus === true;
 	queueMicrotask(() => {
+		if (containerFocus) return node.focus({ preventScroll: true });
 		const first = items()[0];
 		(first ?? node).focus();
 	});
 
 	function onKey(e: KeyboardEvent) {
-		if (e.key === 'Escape' && onclose) {
+		if (e.key === 'Escape' && close) {
 			e.preventDefault();
 			e.stopPropagation();
-			onclose();
+			close();
 			return;
 		}
 		if (e.key !== 'Tab') return;

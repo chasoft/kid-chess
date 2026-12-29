@@ -424,7 +424,7 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label={t('profiles.pinFor', { name: pendingSwitch.name })}
-			use:trapDialog={() => (pendingSwitch = null)}
+			use:trapDialog={{ close: () => (pendingSwitch = null), containerFocus: true }}
 		>
 			<div class="modal-body">
 				<PinPad
@@ -449,7 +449,7 @@
 			aria-label={pinStep === 'enter'
 				? t('profiles.choosePin', { name: pinTarget.name })
 				: t('profiles.confirmPin')}
-			use:trapDialog={() => (pinTarget = null)}
+			use:trapDialog={{ close: () => (pinTarget = null), containerFocus: true }}
 			data-testid="set-pin-dialog"
 		>
 			<div class="modal-body">

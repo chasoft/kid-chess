@@ -22,6 +22,11 @@
 						? t(`engine.${status.reason}`)
 						: ''
 	);
+	function doctorHref(): string {
+		const url = new URL(keepParams(resolve('/settings')), 'http://x');
+		url.searchParams.set('tab', 'engines');
+		return url.pathname + url.search + '#engine-' + (game ?? '');
+	}
 	const visible = $derived(status.phase !== 'ready' && !(status.phase === 'basic' && keptBasic));
 </script>
 
@@ -42,7 +47,7 @@
 					{/if}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- keepParams keeps the config -->
 					<a
-						href={keepParams(resolve('/settings')) + '#engine-' + (game ?? '')}
+						href={doctorHref()}
 						data-testid="engine-doctor-link"
 					>
 						{t('doctor.open')}

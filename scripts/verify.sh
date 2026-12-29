@@ -114,11 +114,14 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=sign-in]'); return rail === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Đăng nhập') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
 	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
-	expect "settings shows Language and Appearance pickers" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]') && ['light','dark','system'].every(m => !!document.querySelector('[data-testid=color-mode-section] [data-testid=color-mode-'+m+'] svg'))"
+	expect "settings shows Language picker" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]')"
 	expect "settings shows the version from /version.json" "fetch('/version.json').then(r => r.json()).then(b => /^\\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(b.version) && document.querySelector('[data-testid=app-version]').textContent.endsWith(' ' + b.version))"
+	ab click "[data-testid=settings-tab-engines]" >/dev/null 2>&1
 	expect "settings shows details for both engines" "['chess','xiangqi'].every(g => { const e=document.querySelector('[data-testid=engine-info-'+g+']'); return !!e && /\\d+\\.\\d+\\.\\d+ \\(/.test(e.textContent) && /\\d MB/.test(e.textContent) && ['threads','single'].includes(e.querySelector('[data-mode]').dataset.mode) && !!e.querySelector('[data-saved]'); })"
+	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab click "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"
@@ -126,6 +129,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.6
 	expect "English persists across reload" "document.documentElement.lang === 'en' && document.querySelector('[data-testid=locale-en]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	ab click "[data-testid=color-mode-dark]" >/dev/null 2>&1
 	sleep 0.4
 	DARK_BG="$(ab eval "getComputedStyle(document.body).backgroundColor" 2>&1 | tail -n 1)"
@@ -307,6 +311,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "profile created and active" "document.querySelector('[data-testid=active-profile]').textContent.includes('Alex')"
 
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	ab wait "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	ab click "[data-testid=theme-ocean-splash]" >/dev/null 2>&1
 	expect "theme switches" "document.documentElement.dataset.theme === 'ocean-splash'"
@@ -329,6 +334,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "play board renders with the selected piece style" "document.querySelector('[data-testid=board-canvas]').dataset.pieceStyle === 'totoy'"
 	expect "no outer page scrollbar on play with alternate pieces" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	ab wait "[data-testid=piece-style-cburnett]" >/dev/null 2>&1
 
 	expect "settings renders 4 xiangqi piece style cards with previews" "document.querySelectorAll('[data-testid=xiangqi-piece-style-section] [data-testid^=xiangqi-piece-style-]').length === 4 && document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img').length === 16 && [...document.querySelectorAll('[data-testid=xiangqi-piece-style-section] img')].every(i => i.complete && i.naturalWidth > 0)"
@@ -358,6 +364,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=flip]" >/dev/null 2>&1
 	sleep 0.4
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-piece-style-classic-wood]" >/dev/null 2>&1
 	ab eval "document.querySelector('[data-testid=xiangqi-piece-style-classic-wood]').scrollIntoView({block:'center'})" >/dev/null 2>&1
 	sleep 0.2
@@ -758,6 +765,7 @@ PY
 
 	ab set viewport 1280 800 >/dev/null 2>&1
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab wait "[data-testid=locale-vi]" >/dev/null 2>&1
 	sleep 0.4
 	ab click "[data-testid=locale-vi]" >/dev/null 2>&1
@@ -770,6 +778,7 @@ PY
 	ab wait "[data-testid=locale-vi]" >/dev/null 2>&1
 	sleep 0.6
 	expect "Vietnamese persists across reload" "document.documentElement.lang === 'vi' && document.querySelector('[data-testid=locale-vi]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	ab click "[data-testid=color-mode-system]" >/dev/null 2>&1
 	sleep 0.3
 	expect "system appearance follows prefers-color-scheme" "(() => { const dark = matchMedia('(prefers-color-scheme: dark)').matches; return document.documentElement.dataset.colorMode === 'system' && document.documentElement.dataset.resolvedMode === (dark ? 'dark' : 'light'); })()"
@@ -787,9 +796,12 @@ PY
 	expect "reload keeps the param URL config" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.lang === 'en' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
 
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "nav to Settings keeps config params" "location.pathname === '/settings' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
+	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
+	sleep 0.3
 	ab click "[data-testid=theme-sunny-meadow]" >/dev/null 2>&1
 	sleep 0.4
 	expect "changing theme writes theme into the URL" "location.search.includes('theme=sunny-meadow') && document.documentElement.dataset.theme === 'sunny-meadow'"
@@ -1026,6 +1038,7 @@ for cpu in 4 6; do
 	fi
 done
 
+step settings-tabs env -u KC_CPU node scripts/settings-tabs-check.mjs
 step startup-regression env -u KC_CPU -u KC_NET node scripts/startup-check.mjs
 
 echo "=== verify summary (unit tests passed: ${UNIT_COUNT:-?}) ==="

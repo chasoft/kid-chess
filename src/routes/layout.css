@@ -622,7 +622,7 @@ button {
 .btn[aria-pressed='true'] {
 	background: var(--accent-soft);
 	border-color: var(--accent);
-	color: var(--accent);
+	color: var(--text);
 }
 
 .segmented {

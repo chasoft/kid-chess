@@ -80,16 +80,30 @@ if [ "$FAILED" -eq 0 ]; then
 		sleep 0.2
 	}
 
-	tap_square() { # tap_square <square> — real mouse click at the square/intersection centre
-		local js xy
+	square_xy() { # square_xy <square> — prints x,y of the square centre
+		local js
 		js="(() => { const SQ = '$1'; const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect(); const d=c.dataset; const cell=+d.cell, pad=+d.pad, files=+d.files, ranks=+d.ranks, flip=d.flipped==='true'; const xq=d.game==='xiangqi'; const f='abcdefghi'.indexOf(SQ[0]); const n=+SQ.slice(1); const rank=xq?n:n-1; const sf=flip?files-1-f:f; const sr=flip?rank:ranks-1-rank; const x=xq?pad+sf*cell:(sf+0.5)*cell; const y=xq?pad+sr*cell:(sr+0.5)*cell; return Math.round(r.left+x)+','+Math.round(r.top+y); })()"
-		xy="$(ab eval "$js" 2>&1 | tail -n 1 | tr -d '"')"
+		ab eval "$js" 2>&1 | tail -n 1 | tr -d '"'
+	}
+	tap_square() { # tap_square <square> — real mouse click at the square/intersection centre
+		local xy
+		xy="$(square_xy "$1")"
 		ab mouse move "${xy%,*}" "${xy#*,}" >/dev/null 2>&1
 		ab mouse down >/dev/null 2>&1
 		ab mouse up >/dev/null 2>&1
 		sleep 0.4
 	}
 	play_move() { tap_square "$1"; tap_square "$2"; }
+	drag_move() { # drag_move <from> <to> — press on the piece, drag, release on the target
+		local a b
+		a="$(square_xy "$1")"; b="$(square_xy "$2")"
+		ab mouse move "${a%,*}" "${a#*,}" >/dev/null 2>&1
+		ab mouse down >/dev/null 2>&1
+		ab mouse move "$(( (${a%,*} + ${b%,*}) / 2 ))" "$(( (${a#*,} + ${b#*,}) / 2 ))" >/dev/null 2>&1
+		ab mouse move "${b%,*}" "${b#*,}" >/dev/null 2>&1
+		ab mouse up >/dev/null 2>&1
+		sleep 0.4
+	}
 
 	ab open "$BASE/?game=chess" >/dev/null 2>&1
 	ab set viewport 1280 800 >/dev/null 2>&1
@@ -921,45 +935,20 @@ PY
 	sleep 0.6
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
 	ab wait "[data-testid=board-host]" >/dev/null 2>&1
-	ab eval "document.querySelector('[data-testid=board-host]')?.focus()" >/dev/null
-	for k in ArrowRight ArrowRight ArrowRight ArrowRight ArrowUp; do ab press "$k" >/dev/null; sleep 0.05; done
-	ab press Enter >/dev/null; sleep 0.1
-	ab press ArrowUp >/dev/null; ab press ArrowUp >/dev/null; sleep 0.08
-	ab press Enter >/dev/null; sleep 0.4
-	expect "keyboard move works in chess" "document.body.innerText.includes('e4') && (document.querySelector('[data-testid=live-region]')?.textContent || '').length > 0"
-	expect "live region announces the chess move" "/(đi|moved|plays)/i.test(document.querySelector('[data-testid=live-region]')?.textContent || '')"
+	expect "board is not focusable" "(() => { const h=document.querySelector('[data-testid=board-host]'); h.focus(); const c=document.querySelector('[data-testid=board-canvas]'); return !h.hasAttribute('tabindex') && !(c && c.hasAttribute('tabindex')) && document.activeElement !== h && document.activeElement !== c; })()"
+	ab click "[data-testid=board-host]" >/dev/null 2>&1
+	expect "clicking the board does not focus it" "document.activeElement?.closest('[data-testid=board-host]') == null"
+	play_move e2 e4
+	for k in ArrowRight ArrowUp ArrowLeft ArrowDown; do ab press "$k" >/dev/null; done
+	ab press Enter >/dev/null; ab press Space >/dev/null; sleep 0.4
+	expect "arrows and Enter after clicking the board move nothing" "(() => { const h=document.querySelector('[data-testid=move-history]').textContent.replace(/\s+/g,' ').trim(); return /^1\. e4/.test(h) && !/1\. e4 \S+ \S+ \S+/.test(h); })()"
+	expect "tap still moves" "document.querySelector('[data-testid=move-history]').textContent.includes('e4')"
+	drag_move g8 f6
+	expect "drag still moves" "document.querySelector('[data-testid=move-history]').textContent.includes('Nf6')"
 
 	ab click "[data-testid=flip]" >/dev/null; sleep 0.3
-	ab eval "document.querySelector('[data-testid=board-host]').focus()" >/dev/null
-	move_cursor() { # move_cursor <square> — arrows are screen-relative, so direction depends on flip
-		local target="$1" cur file rank tf tr guard flipped
-		for guard in $(seq 1 24); do
-			cur="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.cursor || ''" 2>&1 | tail -n 1 | tr -d '"')"
-			flipped="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.flipped || ''" 2>&1 | tail -n 1 | tr -d '"')"
-			[ "$cur" = "$target" ] && return 0
-			file="${cur:0:1}"; rank="${cur:1}"
-			tf="${target:0:1}"; tr="${target:1}"
-			if [ "$file" != "$tf" ]; then
-				if [ "$flipped" = "true" ]; then
-					if [[ "$file" < "$tf" ]]; then ab press ArrowLeft >/dev/null; else ab press ArrowRight >/dev/null; fi
-				else
-					if [[ "$file" < "$tf" ]]; then ab press ArrowRight >/dev/null; else ab press ArrowLeft >/dev/null; fi
-				fi
-			else
-				if [ "$flipped" = "true" ]; then
-					if [ "$rank" -lt "$tr" ]; then ab press ArrowDown >/dev/null; else ab press ArrowUp >/dev/null; fi
-				else
-					if [ "$rank" -lt "$tr" ]; then ab press ArrowUp >/dev/null; else ab press ArrowDown >/dev/null; fi
-				fi
-			fi
-			sleep 0.05
-		done
-	}
-	move_cursor d7
-	ab press Enter >/dev/null; sleep 0.12
-	move_cursor d5
-	ab press Enter >/dev/null; sleep 0.4
-	expect "keyboard move works on a flipped chess board" "document.body.innerText.includes('d5')"
+	play_move d2 d4
+	expect "tap moves on a flipped chess board" "document.querySelector('[data-testid=move-history]').textContent.includes('d4')"
 
 	ab click "[data-testid=opponent-bar]" >/dev/null; sleep 0.3
 	expect "opponent dialog takes focus" "!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)"
@@ -981,12 +970,8 @@ PY
 	sleep 0.5
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
 	ab wait "[data-testid=board-host]" >/dev/null 2>&1
-	ab eval "document.querySelector('[data-testid=board-host]').focus()" >/dev/null
-	move_cursor a3
-	ab press Enter >/dev/null; sleep 0.12
-	move_cursor a4
-	ab press Enter >/dev/null; sleep 0.5
-	expect "keyboard move works in xiangqi" "document.body.innerText.includes('兵九进一') && /(đi|moved)/i.test(document.querySelector('[data-testid=live-region]')?.textContent || '')"
+	play_move a3 a4
+	expect "tap moves in xiangqi" "document.querySelector('[data-testid=move-history]').textContent.includes('兵九进一')"
 
 	ab open "$BASE/profiles?lang=vi" >/dev/null 2>&1
 	sleep 0.5
@@ -1013,6 +998,34 @@ PY
 fi
 
 echo
+echo
+# Speed numbers only mean something when the CPU can clock up; a nearly empty battery held it at 400 MHz.
+LOAD_PIDS=()
+for i in 1 2 3 4; do timeout 2 bash -c 'while true; do :; done' & LOAD_PIDS+=("$!"); done
+PEAK=0
+for s in 1 2 3; do sleep 0.7; F="$(cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq 2>/dev/null | sort -n | tail -n 1)"; [ -n "$F" ] && [ "$F" -gt "$PEAK" ] && PEAK="$F"; done
+wait "${LOAD_PIDS[@]}"
+if [ "$PEAK" -gt 0 ] && [ "$PEAK" -lt 2000000 ]; then
+	RESULTS+=("FAIL machine throttled, speed results invalid (peak CPU $((PEAK / 1000)) MHz)"); echo "FAIL machine throttled, speed results invalid (peak CPU $((PEAK / 1000)) MHz)"; FAILED=1
+fi
+
+step css-guard node scripts/css-guard.mjs
+
+# Play target is 50 ms. Limits sit just above the main baseline measured on this machine: 80 ms at 4x, 120 ms at 6x.
+for cpu in 4 6; do
+	if [ "$cpu" = 4 ]; then LIMIT=80; else LIMIT=120; fi
+	if KC_CPU=$cpu node scripts/play-measure.mjs "verify-$cpu" >"$LOG_DIR/play-$cpu.log" 2>&1; then
+		WORST="$(grep -E '^\{' "$LOG_DIR/play-$cpu.log" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=s.trim().split('\n').filter(Boolean).map(l=>JSON.parse(l));console.log(r.length===2?Math.max(...r.map(x=>x.longestTaskMs)):'missing')})")"
+		if [ "$WORST" != "missing" ] && awk -v w="$WORST" -v l="$LIMIT" "BEGIN { exit !(w <= l) }"; then
+			RESULTS+=("PASS play ${cpu}x CPU: longest task ${WORST} ms <= ${LIMIT} ms"); echo "PASS play ${cpu}x CPU: longest task ${WORST} ms <= ${LIMIT} ms"
+		else
+			RESULTS+=("FAIL play ${cpu}x CPU: longest task ${WORST} ms"); echo "FAIL play ${cpu}x CPU: longest task ${WORST} ms"; FAILED=1
+		fi
+	else
+		RESULTS+=("FAIL play-measure ${cpu}x"); echo "FAIL play-measure ${cpu}x"; tail -n 20 "$LOG_DIR/play-$cpu.log"; FAILED=1
+	fi
+done
+
 step startup-regression env -u KC_CPU -u KC_NET node scripts/startup-check.mjs
 
 echo "=== verify summary (unit tests passed: ${UNIT_COUNT:-?}) ==="

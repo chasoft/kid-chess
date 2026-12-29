@@ -2,7 +2,10 @@ import type { PikafishEngine, AnalysisInfo } from 'pikafish-js';
 import workerUrl from 'pikafish-js/engine.worker.js?url';
 import { getLevel } from './levels.js';
 import { isAppleWebKit } from './platform.js';
-import { failWhenStalled, type StatusListener } from './status.js';
+import { failure, failWhenStalled, type StatusListener } from './status.js';
+import { EngineDied, SILENCE_MS, isStopped, watchSearch, withRecovery } from './recovery.js';
+import { pikafishPackForDevice, type Pack, type PikafishBuild } from './packs.js';
+import { engineRoot, ensureStored, removeStored, verifyStored } from './store.js';
 import {
 	collectMultiPvLines,
 	type Analysis,
@@ -14,6 +17,7 @@ import {
 import { XiangqiFallbackEngine } from './xiangqi-fallback.js';
 
 const BASE = '/engines/pikafish/';
+const NET_SHA = '316da3939d66edacc730a313a1bdddb0619ad1b8158b1dc5bd8244af335c552b';
 /** Longest wait without download progress. A slow download that keeps moving is fine. */
 const STALL_MS = 20000;
 
@@ -55,7 +59,54 @@ export class PikafishController implements EngineController {
 	private queue: Promise<unknown> = Promise.resolve();
 	backend: XiangqiBackend = 'pikafish-wasm';
 
+	/** Where the engine files came from. */
+	source: 'stored' | 'network' = 'network';
+	pack: Pack | null = null;
+	private urls: string[] = [];
+
 	constructor(private onStatus?: StatusListener) {}
+
+	/** Stored files as blob URLs and net bytes, or null to use the network path. */
+	private async loadStored(): Promise<{
+		build: PikafishBuild;
+		js: string;
+		wasm: string;
+		net: ArrayBuffer;
+	} | null> {
+		if (!(await engineRoot())) {
+			this.source = 'network';
+			return null;
+		}
+		const pack = pikafishPackForDevice();
+		this.pack = pack;
+		try {
+			const files = await ensureStored(pack, {
+				onProgress: ({ loaded, total }) =>
+					this.onStatus?.(
+						loaded < total ? { phase: 'download', loaded, total } : { phase: 'starting' }
+					)
+			});
+			this.source = 'stored';
+			const make = async () => {
+				const js = URL.createObjectURL(new Blob([files[0]], { type: 'text/javascript' }));
+				const wasm = URL.createObjectURL(files[1]);
+				this.urls.push(js, wasm);
+				return {
+					build: pack.id.replace('pikafish-', '') as PikafishBuild,
+					js,
+					wasm,
+					net: await files[2].arrayBuffer()
+				};
+			};
+			return await make();
+		} catch (err) {
+			if ((err as { reason?: string }).reason === 'unavailable') {
+				this.source = 'network';
+				return null;
+			}
+			throw err;
+		}
+	}
 
 	private activateFallback(): XiangqiFallbackEngine {
 		if (!this.fallback) {
@@ -76,28 +127,36 @@ export class PikafishController implements EngineController {
 			let abandoned = false;
 			try {
 				const { createEngine } = await import('pikafish-js');
-				const build = (name: string) => ({
+				const apple = isAppleWebKit();
+				const stored = await this.loadStored();
+				const build = (name: PikafishBuild) => ({
 					js: BASE + 'w256-' + name + '.pikafish.js',
 					wasm: BASE + 'w256-' + name + '.pikafish.wasm'
 				});
-				const apple = isAppleWebKit();
-				const hasCryptoSubtle = typeof globalThis.crypto?.subtle !== 'undefined';
+				const builds = stored
+					? { [stored.build]: { js: stored.js, wasm: stored.wasm } }
+					: {
+							'threads-simd': build('threads-simd'),
+							'single-simd': build('single-simd'),
+							'single-nosimd': build('single-nosimd')
+						};
 				const engine = await failWhenStalled(
 					(alive) =>
 						createEngine({
-							build: apple ? 'single-simd' : 'auto',
-							builds: {
-								'threads-simd': build('threads-simd'),
-								'single-simd': build('single-simd'),
-								'single-nosimd': build('single-nosimd')
-							},
-							netUrl: BASE + 'pikafish-w256.nnue',
-							netSha256: '316da3939d66edacc730a313a1bdddb0619ad1b8158b1dc5bd8244af335c552b',
-							verifyNet: hasCryptoSubtle,
+							build: stored ? stored.build : apple ? 'single-simd' : 'auto',
+							builds,
+							...(stored
+								? { netData: stored.net, cacheNet: false, verifyNet: false }
+								: {
+										netUrl: BASE + 'pikafish-w256.nnue',
+										netSha256: NET_SHA,
+										verifyNet: typeof globalThis.crypto?.subtle !== 'undefined'
+									}),
 							workerFactory: () => new Worker(workerUrl, { type: 'classic' }),
 							hashMB: apple ? 16 : 32,
 							onNetProgress: (p) => {
 								alive();
+								if (stored) return;
 								this.onStatus?.(
 									p.loaded < p.total
 										? { phase: 'download', loaded: p.loaded, total: p.total }
@@ -115,6 +174,16 @@ export class PikafishController implements EngineController {
 				this.backend = 'pikafish-wasm';
 				this.onStatus?.({ phase: 'ready' });
 			} catch (err) {
+				// A stored file of the right size can still be damaged: check it fully and replace it once.
+				const pack = this.pack;
+				if (this.source === 'stored' && pack && !abandoned && !(await verifyStored(pack))) {
+					abandoned = true;
+					this.live?.dispose();
+					this.live = null;
+					await removeStored(pack);
+					this.initPromise = null;
+					return this.init();
+				}
 				abandoned = true;
 				console.warn('Pikafish WASM unavailable, switching to built-in JS Xiangqi engine:', err);
 				this.live?.dispose();
@@ -148,63 +217,78 @@ export class PikafishController implements EngineController {
 				}
 				return fb.analyze(fen, limits.depth ?? this.depth, opts?.onInfo, opts?.multiPV ?? 1);
 			}
-			const engine = this.live;
-			const multiPV = Math.max(1, opts?.multiPV ?? 1);
-			const strong = opts?.strong ?? false;
-			if (strong) {
-				await engine.setOption('Skill Level', 20).catch(() => undefined);
-			}
-			if (multiPV !== 1) {
-				await engine.setOption('MultiPV', multiPV).catch(() => undefined);
-			}
-			try {
-				const handle = await engine.analyze({ fen, ...limits });
-				const infos: EngineInfo[] = [];
-				const pump = (async () => {
-					for await (const info of handle.updates) {
-						const parsed = toInfo(info);
-						if (parsed.score || parsed.pv.length > 0) {
-							infos.push(parsed);
-							opts?.onInfo?.(parsed);
-						}
-					}
-				})();
-				const result = await handle.result;
-				await pump.catch(() => undefined);
-				const last = [...infos].reverse().find((i) => i.multipv === 1) ?? null;
-				const best = result.bestmove && result.bestmove !== '(none)' ? result.bestmove : null;
-				const lines = collectMultiPvLines(infos);
-				const fallbackScore = last?.score ?? (result.lastInfo ? toScore(result.lastInfo) : null);
-				return {
-					bestMove: best,
-					score: fallbackScore,
-					pv: last?.pv ?? [],
-					lines:
-						lines.length > 0
-							? lines
-							: best
-								? [{ multipv: 1, move: best, score: fallbackScore, pv: [best] }]
-								: []
-				};
-			} catch (err) {
-				console.warn('Pikafish search failed, falling back to JS Xiangqi engine:', err);
-				this.live?.dispose();
-				this.live = null;
-				const fb = this.activateFallback();
-				return fb.analyze(fen, limits.depth ?? this.depth, opts?.onInfo, opts?.multiPV ?? 1);
-			} finally {
-				if (this.live) {
-					if (multiPV !== 1) {
-						await this.live.setOption('MultiPV', 1).catch(() => undefined);
-					}
-					if (strong) {
-						await this.live.setOption('Skill Level', this.skill).catch(() => undefined);
-					}
-				}
-			}
+			return await withRecovery(
+				() => this.searchLive(fen, limits, opts),
+				() => this.restartLive(),
+				(err) => this.onStatus?.(failure(err))
+			);
 		});
 		this.queue = job.catch(() => undefined);
 		return job;
+	}
+
+	private async searchLive(
+		fen: string,
+		limits: { depth?: number; movetime?: number },
+		opts?: { onInfo?: (info: EngineInfo) => void; multiPV?: number; strong?: boolean }
+	): Promise<Analysis> {
+		const engine = this.live;
+		if (!engine) throw new EngineDied('Pikafish worker is gone');
+		const multiPV = Math.max(1, opts?.multiPV ?? 1);
+		let alive = () => {};
+		const infos: EngineInfo[] = [];
+		// Options and analyze are inside the watched time: a dead worker can leave them hanging forever.
+		const attempt = (async () => {
+			// Every attempt sets its options on the current engine, so a restarted one keeps the kid's level.
+			await engine.setOption('Skill Level', opts?.strong ? 20 : this.skill).catch(() => undefined);
+			await engine.setOption('MultiPV', multiPV).catch(() => undefined);
+			if (this.live !== engine) throw new EngineDied('Pikafish worker is gone');
+			const handle = await engine.analyze({ fen, ...limits });
+			// Handled from creation: disposing the engine rejects the updates stream after the result fails.
+			const pumped = (async () => {
+				for await (const info of handle.updates) {
+					const parsed = toInfo(info);
+					if (parsed.score || parsed.pv.length > 0) {
+						infos.push(parsed);
+						alive();
+						opts?.onInfo?.(parsed);
+					}
+				}
+			})().catch(() => undefined);
+			const result = await handle.result;
+			await pumped;
+			return result;
+		})();
+		try {
+			const result = await watchSearch(attempt, SILENCE_MS, (a) => (alive = a));
+			const last = [...infos].reverse().find((i) => i.multipv === 1) ?? null;
+			const best = result.bestmove && result.bestmove !== '(none)' ? result.bestmove : null;
+			const lines = collectMultiPvLines(infos);
+			const fallbackScore = last?.score ?? (result.lastInfo ? toScore(result.lastInfo) : null);
+			return {
+				bestMove: best,
+				score: fallbackScore,
+				pv: last?.pv ?? [],
+				lines:
+					lines.length > 0
+						? lines
+						: best
+							? [{ multipv: 1, move: best, score: fallbackScore, pv: [best] }]
+							: []
+			};
+		} catch (err) {
+			if (isStopped(err)) throw err;
+			throw err instanceof EngineDied ? err : new EngineDied(String(err));
+		}
+	}
+
+	/** Drop the worker and start a fresh one from the stored files. */
+	private async restartLive(): Promise<void> {
+		this.live?.dispose();
+		this.live = null;
+		this.initPromise = null;
+		await this.init();
+		if (!this.live) throw new EngineDied('Pikafish did not restart');
 	}
 
 	async setDifficulty(level: number): Promise<void> {
@@ -255,6 +339,8 @@ export class PikafishController implements EngineController {
 	}
 
 	terminate(): void {
+		for (const url of this.urls) URL.revokeObjectURL(url);
+		this.urls = [];
 		this.live?.dispose();
 		this.live = null;
 		this.fallback?.terminate();

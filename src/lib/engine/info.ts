@@ -1,6 +1,6 @@
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { stockfishBuilds } from './stockfish.js';
+import { stockfishPacks } from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -22,7 +22,7 @@ const NETWORK_BYTES = 12646031;
 /** What each engine is, and how it runs on this device. */
 export function engineCards(): EngineInfoCard[] {
 	const isolated = globalThis.crossOriginIsolated === true;
-	const chess = stockfishBuilds()[0];
+	const chess = stockfishPacks()[0];
 	const threads = isolated && !isAppleWebKit();
 	const xiangqi = PIKAFISH + (threads ? 'w256-threads-simd' : 'w256-single-simd') + '.pikafish';
 	return [
@@ -31,9 +31,9 @@ export function engineCards(): EngineInfoCard[] {
 			name: 'Stockfish 19 Lite',
 			package: 'stockfish',
 			version: __ENGINE_VERSIONS__.stockfish,
-			bytes: chess.bytes,
+			bytes: chess.files.reduce((n, f) => n + f.size, 0),
 			mode: threads ? 'threads' : 'single',
-			files: [chess.js, chess.wasm],
+			files: chess.files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/official-stockfish/Stockfish'
 		},

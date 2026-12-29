@@ -42,8 +42,6 @@ export interface BoardState {
 	/** Changes whenever a new move lands, so the renderer can animate it. */
 	ply: number;
 	over: boolean;
-	/** Keyboard cursor square, drawn only while the board has focus. */
-	cursor?: string | null;
 }
 
 export interface BoardCallbacks {
@@ -484,7 +482,6 @@ export class BoardRenderer {
 		c.dataset.thinkingArrow = thinkingVal;
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
-		c.dataset.cursor = this.state.cursor ?? '';
 		c.dataset.selected = this.state.selected ?? '';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
@@ -871,29 +868,6 @@ export class BoardRenderer {
 				}
 			} else {
 				highlight(s.selected, '#fde047', 0.55);
-			}
-		}
-
-		if (s.cursor) {
-			const c = this.center(s.cursor);
-			if (c) {
-				const w = Math.max(3, this.cell * 0.07);
-				if (s.intersections) {
-					g.circle(c.x, c.y, this.cell * 0.46).stroke({ color: '#1d4ed8', width: w, alpha: 1 });
-					g.circle(c.x, c.y, this.cell * 0.46).stroke({
-						color: '#ffffff',
-						width: Math.max(1.2, w * 0.35),
-						alpha: 0.95
-					});
-				} else {
-					const inset = w;
-					g.rect(
-						c.x - this.cell / 2 + inset,
-						c.y - this.cell / 2 + inset,
-						this.cell - inset * 2,
-						this.cell - inset * 2
-					).stroke({ color: '#1d4ed8', width: w, alpha: 1 });
-				}
 			}
 		}
 

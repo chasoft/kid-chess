@@ -13,34 +13,28 @@
 		data-phase={pwa.updatePhase}
 	>
 		<span class="update-ico" aria-hidden="true">
-			{#if pwa.updatePhase === 'updating'}
-				<span class="spinner"></span>
-			{:else if pwa.updatePhase === 'success'}
+			{#if pwa.updatePhase === 'success'}
 				<Icon name="check" size={15} strokeWidth={2.6} />
 			{:else}
 				<Icon name="close" size={15} strokeWidth={2.4} />
 			{/if}
 		</span>
 		<span class="update-text">
-			{#if pwa.updatePhase === 'updating'}
-				{t('update.updating')}
-			{:else if pwa.updatePhase === 'success'}
+			{#if pwa.updatePhase === 'success'}
 				{t('update.updated')}
 			{:else}
 				{t('update.failed')}
 			{/if}
 		</span>
-		{#if pwa.updatePhase !== 'updating'}
-			<button
-				type="button"
-				class="update-dismiss"
-				aria-label={t('update.dismiss')}
-				data-testid="update-dismiss"
-				onclick={() => pwa.dismissUpdate()}
-			>
-				<Icon name="close" size={14} />
-			</button>
-		{/if}
+		<button
+			type="button"
+			class="update-dismiss"
+			aria-label={t('update.dismiss')}
+			data-testid="update-dismiss"
+			onclick={() => pwa.dismissUpdate()}
+		>
+			<Icon name="close" size={14} />
+		</button>
 	</div>
 {/if}
 

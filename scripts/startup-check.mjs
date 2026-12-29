@@ -33,7 +33,7 @@ const sw = readdirSync('build')
 	.filter((f) => f === 'service-worker.js')
 	.map((f) => readFileSync(join('build', f), 'utf8'))
 	.join('');
-check('service worker keeps a separate engine cache', /kid-chess-engines-/.test(sw));
+check('service worker leaves engine files to OPFS', !/kid-chess-engines-/.test(sw));
 
 // Limits sit above the measured numbers with headroom; they catch regressions, not the goals.
 const LIMITS = {
@@ -61,12 +61,18 @@ for (const [mode, env] of [
 	const cacheLine = (run.stdout || '').split('\n').find((l) => l.startsWith('CACHES '));
 	if (mode === 'slow') {
 		const caches = cacheLine ? JSON.parse(cacheLine.slice(7)) : [];
-		const engine = caches.find(([k]) => k.startsWith('kid-chess-engines-'));
+		const copies = caches.filter(
+			([k]) => k.startsWith('kid-chess-engines-') || k === 'pikafish-net-v1'
+		);
 		check(
-			'engine files are cached in their own cache',
-			!!engine && engine[1] > 0,
+			'no duplicate engine copies in Cache Storage',
+			copies.length === 0,
 			JSON.stringify(caches)
 		);
+		const opfsLine = (run.stdout || '').split('\n').find((l) => l.startsWith('OPFS '));
+		const opfs = opfsLine ? JSON.parse(opfsLine.slice(5)) : [];
+		const stored = opfs.filter(([n]) => n.startsWith('kid-chess-engines/'));
+		check('engine files are stored in OPFS', stored.length > 0, JSON.stringify(stored));
 	}
 	const rows = (run.stdout || '')
 		.split('\n')

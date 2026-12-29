@@ -1,6 +1,8 @@
 import { getLevel } from './levels.js';
-import { isAppleWebKit } from './platform.js';
 import { download, failure, failWhenStalled, type StatusListener } from './status.js';
+import { EngineDied, SILENCE_MS, watchSearch, withRecovery } from './recovery.js';
+import { stockfishPacks, type Pack } from './packs.js';
+import { engineRoot, ensureStored, verifyStored, removeStored } from './store.js';
 import {
 	collectMultiPvLines,
 	parseBestMove,
@@ -17,31 +19,27 @@ interface Search {
 	onInfo?: (info: EngineInfo) => void;
 	resolve: (a: Analysis) => void;
 	reject: (e: Error) => void;
+	alive?: () => void;
+	die?: (e: Error) => void;
 }
 
-export interface Build {
-	js: string;
-	wasm: string;
-	/** Uncompressed size, because a compressed response does not say. */
-	bytes: number;
-}
-
-const BASE = '/engines/stockfish/stockfish-19-lite';
-const SINGLE: Build = { js: BASE + '-single.js', wasm: BASE + '-single.wasm', bytes: 1845971 };
-const THREADED: Build = { js: BASE + '.js', wasm: BASE + '.wasm', bytes: 1697617 };
 /** Longest wait without any progress. */
 const STALL_MS = 30000;
 
-/** Builds to try, best first. */
-export function stockfishBuilds(): Build[] {
-	const threads =
-		globalThis.crossOriginIsolated === true &&
-		typeof SharedArrayBuffer !== 'undefined' &&
-		!isAppleWebKit();
-	return threads ? [THREADED, SINGLE] : [SINGLE];
+/** Stockfish 19 Lite (NNUE) running in its own Web Worker. Searches run one at a time. */
+export interface EngineSource {
+	js: string;
+	wasm?: string;
+	stored: boolean;
 }
 
-/** Stockfish 19 Lite (NNUE) running in its own Web Worker. Searches run one at a time. */
+/** Blob URLs for a stored build: the worker script, with the wasm URL in its hash. */
+export function blobSource(files: Blob[]): EngineSource {
+	const js = URL.createObjectURL(new Blob([files[0]], { type: 'text/javascript' }));
+	const wasm = URL.createObjectURL(files[1]);
+	return { js: js + '#' + encodeURIComponent(wasm), wasm, stored: true };
+}
+
 export class StockfishEngine implements EngineController {
 	private worker: Worker | null = null;
 	private ready: Promise<void> | null = null;
@@ -50,9 +48,16 @@ export class StockfishEngine implements EngineController {
 	private depth = 12;
 	private skill = 20;
 
+	/** Where the running worker came from. */
+	source: 'stored' | 'network' = 'network';
+	pack: Pack | null = null;
+	private urls: string[] = [];
+	private stopped = false;
+
 	constructor(private onStatus?: StatusListener) {}
 
 	init(): Promise<void> {
+		this.stopped = false;
 		this.ready ??= this.start().catch((err) => {
 			this.ready = null; // the next call starts again
 			this.onStatus?.(failure(err));
@@ -63,30 +68,67 @@ export class StockfishEngine implements EngineController {
 
 	private async start(): Promise<void> {
 		let lastError: unknown;
-		for (const build of stockfishBuilds()) {
+		for (const pack of stockfishPacks()) {
 			try {
 				await failWhenStalled(
 					async (alive) => {
-						await download(build.wasm, build.bytes, (loaded, total) => {
-							alive();
-							this.onStatus?.({ phase: 'download', loaded, total });
-						});
+						const source = await this.load(pack, alive);
 						this.onStatus?.({ phase: 'starting' });
-						await this.boot(build.js);
+						try {
+							await this.boot(source.js);
+						} catch (err) {
+							// A stored file of the right size can still be damaged: check it fully and replace it once.
+							if (!source.stored || this.stopped) throw err;
+							this.worker?.terminate();
+							this.worker = null;
+							if (await verifyStored(pack)) throw err;
+							await removeStored(pack);
+							const again = await this.load(pack, alive);
+							this.onStatus?.({ phase: 'starting' });
+							await this.boot(again.js);
+						}
 					},
 					STALL_MS,
 					'Stockfish start stalled'
 				);
+				this.pack = pack;
 				this.onStatus?.({ phase: 'ready' });
 				return;
 			} catch (err) {
-				console.warn('Stockfish build failed to start:', build.js, err);
+				console.warn('Stockfish build failed to start:', pack.id, err);
 				lastError = err;
 				this.worker?.terminate();
 				this.worker = null;
+				if (this.stopped) break;
 			}
 		}
 		throw lastError;
+	}
+
+	private async load(pack: Pack, alive: () => void): Promise<EngineSource> {
+		if (await engineRoot()) {
+			try {
+				const files = await ensureStored(pack, {
+					onProgress: ({ loaded, total }) => {
+						alive();
+						this.onStatus?.({ phase: 'download', loaded, total });
+					}
+				});
+				this.source = 'stored';
+				const source = blobSource(files);
+				this.urls.push(source.js.split('#')[0], source.wasm!);
+				return source;
+			} catch (err) {
+				if ((err as { reason?: string }).reason !== 'unavailable') throw err;
+			}
+		}
+		this.source = 'network';
+		const [js, wasm] = pack.files;
+		await download(wasm.url, wasm.size, (loaded, total) => {
+			alive();
+			this.onStatus?.({ phase: 'download', loaded, total });
+		});
+		return { js: js.url, stored: false };
 	}
 
 	private boot(url: string): Promise<void> {
@@ -96,11 +138,8 @@ export class StockfishEngine implements EngineController {
 			worker.onerror = () => {
 				const error = new Error('Stockfish worker failed');
 				reject(error);
-				// After a crash mid-search, free the caller and start a fresh worker next time.
-				if (this.search) {
-					this.search.reject(error);
-					this.terminate();
-				}
+				// A crash mid-search is handled by recovery, which restarts the worker once.
+				this.search?.die?.(error);
 			};
 			worker.onmessage = (ev: MessageEvent) => {
 				const line = typeof ev.data === 'string' ? ev.data : '';
@@ -119,6 +158,7 @@ export class StockfishEngine implements EngineController {
 	private onLine(line: string) {
 		const s = this.search;
 		if (!s) return;
+		s.alive?.();
 		const info = parseInfo(line);
 		if (info) {
 			s.infos.push(info);
@@ -154,34 +194,63 @@ export class StockfishEngine implements EngineController {
 	): Promise<Analysis> {
 		const job = this.queue.then(async () => {
 			await this.init();
-			const worker = this.worker!;
-			const multiPV = Math.max(1, opts?.multiPV ?? 1);
-			const strong = opts?.strong ?? false;
-			if (strong) {
-				worker.postMessage('setoption name UCI_LimitStrength value false');
-				worker.postMessage('setoption name Skill Level value 20');
-			}
-			if (multiPV !== 1) {
-				worker.postMessage('setoption name MultiPV value ' + multiPV);
-			}
-			try {
-				return await new Promise<Analysis>((resolve, reject) => {
-					this.search = { infos: [], onInfo: opts?.onInfo, resolve, reject };
-					worker.postMessage('ucinewgame');
-					worker.postMessage('position fen ' + fen);
-					worker.postMessage(go);
-				});
-			} finally {
-				if (multiPV !== 1) {
-					worker.postMessage('setoption name MultiPV value 1');
-				}
-				if (strong) {
-					worker.postMessage('setoption name Skill Level value ' + this.skill);
-				}
-			}
+			return await withRecovery(
+				() => this.searchOnce(fen, go, opts),
+				() => this.restart(),
+				(err) => this.onStatus?.(failure(err))
+			);
 		});
 		this.queue = job.catch(() => undefined);
 		return job;
+	}
+
+	private async searchOnce(
+		fen: string,
+		go: string,
+		opts?: {
+			onInfo?: (info: EngineInfo) => void;
+			multiPV?: number;
+			strong?: boolean;
+		}
+	): Promise<Analysis> {
+		await this.init();
+		const worker = this.worker;
+		if (!worker) throw new EngineDied('Stockfish worker is gone');
+		const multiPV = Math.max(1, opts?.multiPV ?? 1);
+		const strong = opts?.strong ?? false;
+		// Every attempt sets its options on the current worker, so a restarted worker keeps the kid's level.
+		if (strong) {
+			worker.postMessage('setoption name UCI_LimitStrength value false');
+			worker.postMessage('setoption name Skill Level value 20');
+		} else {
+			worker.postMessage('setoption name Skill Level value ' + this.skill);
+		}
+		worker.postMessage('setoption name MultiPV value ' + multiPV);
+		const run = new Promise<Analysis>((resolve, reject) => {
+			this.search = { infos: [], onInfo: opts?.onInfo, resolve, reject };
+			worker.postMessage('ucinewgame');
+			worker.postMessage('position fen ' + fen);
+			worker.postMessage(go);
+		});
+		try {
+			return await watchSearch(run, SILENCE_MS, (alive, die) => {
+				if (this.search) {
+					this.search.alive = alive;
+					this.search.die = die;
+				}
+			});
+		} catch (err) {
+			this.search = null;
+			throw err;
+		}
+	}
+
+	/** Drop the worker and start a fresh one from the stored files. */
+	private async restart(): Promise<void> {
+		this.worker?.terminate();
+		this.worker = null;
+		this.ready = null;
+		await this.init();
 	}
 
 	async setDifficulty(level: number): Promise<void> {
@@ -230,6 +299,9 @@ export class StockfishEngine implements EngineController {
 	}
 
 	terminate(): void {
+		this.stopped = true;
+		for (const url of this.urls) URL.revokeObjectURL(url);
+		this.urls = [];
 		this.search?.reject(new Error('Engine stopped'));
 		this.search = null;
 		this.worker?.terminate();

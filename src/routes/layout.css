@@ -303,6 +303,7 @@ button {
 }
 
 .topbar {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -358,6 +359,7 @@ button {
 }
 
 .rail {
+	position: relative;
 	display: none;
 }
 

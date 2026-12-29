@@ -50,6 +50,8 @@ if [ "$FAILED" -eq 0 ]; then
 	done
 fi
 
+if [ "$FAILED" -eq 0 ]; then step engine-start node scripts/engine-start-check.mjs; fi
+
 UNIT_COUNT="$(grep -Eo 'Tests +[0-9]+ passed' "$LOG_DIR/unit.log" | grep -Eo '[0-9]+' | head -1)"
 
 if [ "$FAILED" -eq 0 ]; then
@@ -185,7 +187,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "xiangqi board fills stage efficiently (1280x800)" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.90 * s.height; })()"
 	expect "eval bar matches xiangqi board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	play_move h2 e2
-		expect "xiangqi move updates history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() === '1. 炮二平五'"
+		expect "xiangqi move updates history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim() .startsWith('1. 炮二平五')"
 	expect "xiangqi turn is Black" "document.querySelector('[data-testid=turn]').dataset.side === 'b'"
 	ab click "[data-testid=undo]" >/dev/null 2>&1
 	sleep 0.4

@@ -42,10 +42,12 @@ describe('i18n', () => {
 	it('translates and interpolates in the active locale', () => {
 		i18n.locale = 'vi';
 		expect(t('play.thinking')).toBe('Đang nghĩ');
-		expect(t('play.loading', { pct: 42 })).toBe('Đang tải 42%');
+		expect(t('engine.download', { loaded: 4, total: 12 })).toBe('Đang tải máy cờ: 4/12 MB');
 		i18n.locale = 'en';
 		expect(t('play.thinking')).toBe('Thinking');
-		expect(t('play.loading', { pct: 42 })).toBe('Loading 42%');
+		expect(t('engine.download', { loaded: 4, total: 12 })).toBe(
+			'Downloading the engine: 4 of 12 MB'
+		);
 		i18n.locale = 'vi';
 	});
 

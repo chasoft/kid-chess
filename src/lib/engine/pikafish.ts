@@ -1,6 +1,8 @@
 import type { PikafishEngine, AnalysisInfo } from 'pikafish-js';
 import workerUrl from 'pikafish-js/engine.worker.js?url';
 import { getLevel } from './levels.js';
+import { isAppleWebKit } from './platform.js';
+import { failWhenStalled, type StatusListener } from './status.js';
 import {
 	collectMultiPvLines,
 	type Analysis,
@@ -12,9 +14,9 @@ import {
 import { XiangqiFallbackEngine } from './xiangqi-fallback.js';
 
 const BASE = '/engines/pikafish/';
-const BOOT_TIMEOUT_MS = 15000;
+/** Longest wait without download progress. A slow download that keeps moving is fine. */
+const STALL_MS = 20000;
 
-export type LoadProgress = (fraction: number) => void;
 export type XiangqiBackend = 'pikafish-wasm' | 'js-fallback';
 
 function toScore(info: AnalysisInfo): Score | null {
@@ -30,43 +32,12 @@ function toInfo(info: AnalysisInfo): EngineInfo {
 	};
 }
 
-/**
- * Detect Safari / Apple WebKit (including iPadOS Safari, which reports Macintosh + touch points).
- * On iPadOS Safari, Pikafish's `threads-simd` build reserves 1 GB of shared WASM memory and
- * spawns nested pthread workers that frequently fail or OOM. Preferring `single-simd` (512 MB max,
- * zero nested workers) with smaller hash keeps Pikafish fast and stable on iPad.
- */
-export function isAppleWebKit(): boolean {
-	if (typeof navigator === 'undefined') return false;
-	const ua = navigator.userAgent ?? '';
-	const isIOS =
-		/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
-	const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua);
-	return isIOS || isSafari;
-}
-
 function canUseSharedWasm(): boolean {
 	return (
 		typeof WebAssembly === 'object' &&
 		globalThis.crossOriginIsolated === true &&
 		typeof SharedArrayBuffer !== 'undefined'
 	);
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-	return new Promise<T>((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error(label)), ms);
-		promise.then(
-			(val) => {
-				clearTimeout(timer);
-				resolve(val);
-			},
-			(err) => {
-				clearTimeout(timer);
-				reject(err instanceof Error ? err : new Error(String(err)));
-			}
-		);
-	});
 }
 
 /**
@@ -84,7 +55,7 @@ export class PikafishController implements EngineController {
 	private queue: Promise<unknown> = Promise.resolve();
 	backend: XiangqiBackend = 'pikafish-wasm';
 
-	constructor(private onProgress?: LoadProgress) {}
+	constructor(private onStatus?: StatusListener) {}
 
 	private activateFallback(): XiangqiFallbackEngine {
 		if (!this.fallback) {
@@ -92,7 +63,7 @@ export class PikafishController implements EngineController {
 			void this.fallback.setDifficulty(this.level);
 		}
 		this.backend = 'js-fallback';
-		this.onProgress?.(1);
+		this.onStatus?.({ phase: 'basic' });
 		return this.fallback;
 	}
 
@@ -102,6 +73,7 @@ export class PikafishController implements EngineController {
 				this.activateFallback();
 				return;
 			}
+			let abandoned = false;
 			try {
 				const { createEngine } = await import('pikafish-js');
 				const build = (name: string) => ({
@@ -110,30 +82,40 @@ export class PikafishController implements EngineController {
 				});
 				const apple = isAppleWebKit();
 				const hasCryptoSubtle = typeof globalThis.crypto?.subtle !== 'undefined';
-				const engine = await withTimeout(
-					createEngine({
-						build: apple ? 'single-simd' : 'auto',
-						builds: {
-							'threads-simd': build('threads-simd'),
-							'single-simd': build('single-simd'),
-							'single-nosimd': build('single-nosimd')
-						},
-						netUrl: BASE + 'pikafish-w256.nnue',
-						netSha256: '316da3939d66edacc730a313a1bdddb0619ad1b8158b1dc5bd8244af335c552b',
-						verifyNet: hasCryptoSubtle,
-						workerFactory: () => new Worker(workerUrl, { type: 'classic' }),
-						hashMB: apple ? 16 : 32,
-						onNetProgress: (p) => {
-							if (p.total > 0) this.onProgress?.(Math.min(1, p.loaded / p.total));
-						}
-					}),
-					BOOT_TIMEOUT_MS,
-					'Pikafish boot timed out'
+				const engine = await failWhenStalled(
+					(alive) =>
+						createEngine({
+							build: apple ? 'single-simd' : 'auto',
+							builds: {
+								'threads-simd': build('threads-simd'),
+								'single-simd': build('single-simd'),
+								'single-nosimd': build('single-nosimd')
+							},
+							netUrl: BASE + 'pikafish-w256.nnue',
+							netSha256: '316da3939d66edacc730a313a1bdddb0619ad1b8158b1dc5bd8244af335c552b',
+							verifyNet: hasCryptoSubtle,
+							workerFactory: () => new Worker(workerUrl, { type: 'classic' }),
+							hashMB: apple ? 16 : 32,
+							onNetProgress: (p) => {
+								alive();
+								this.onStatus?.(
+									p.loaded < p.total
+										? { phase: 'download', loaded: p.loaded, total: p.total }
+										: { phase: 'starting' }
+								);
+							}
+						}).then((late) => {
+							if (abandoned) late.dispose();
+							return late;
+						}),
+					STALL_MS,
+					'Pikafish start stalled'
 				);
 				this.live = engine;
 				this.backend = 'pikafish-wasm';
-				this.onProgress?.(1);
+				this.onStatus?.({ phase: 'ready' });
 			} catch (err) {
+				abandoned = true;
 				console.warn('Pikafish WASM unavailable, switching to built-in JS Xiangqi engine:', err);
 				this.live?.dispose();
 				this.live = null;

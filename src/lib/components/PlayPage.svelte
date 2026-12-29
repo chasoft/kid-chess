@@ -81,7 +81,13 @@
 		null
 	);
 
-	const gameType = $derived(config.game);
+	// While Play is hidden, other pages (the Library) may change the `game` param; keep showing
+	// the game Play had until it is visible again.
+	let shownGame = $state<GameType | null>(null);
+	$effect(() => {
+		if (active) shownGame = config.game;
+	});
+	const gameType = $derived(active || !shownGame ? config.game : shownGame);
 
 	let game = $state.raw<GameAdapter>(createGame('chess'));
 	let version = $state(0);

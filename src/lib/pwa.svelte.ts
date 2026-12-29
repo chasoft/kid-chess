@@ -10,6 +10,8 @@ export type UpdatePhase = 'success' | 'failed' | null;
 const UPDATED_FLAG = 'kid-chess-updated';
 const TOAST_MS = 4000;
 const TAKEOVER_MS = 2000;
+// Asking while the old worker still serves this page's startup files can delay the switch by 30 s.
+const SETTLE_MS = 300;
 const RELOAD_FLAG = 'kid-chess-update-reload';
 
 class PwaState {
@@ -122,8 +124,11 @@ class PwaState {
 		if (en) en.textContent = updating ? 'Updating…' : 'Loading…';
 	}
 
-	#takeOver(worker: ServiceWorker): Promise<boolean> {
+	async #takeOver(worker: ServiceWorker): Promise<boolean> {
 		this.blocked = false;
+		if (document.readyState !== 'complete')
+			await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
+		await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => finish(false), TAKEOVER_MS);
 			const onChange = () => finish(true);

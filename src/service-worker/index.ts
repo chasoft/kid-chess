@@ -73,7 +73,8 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			for (const key of await caches.keys()) {
-				if (key !== CACHE) await caches.delete(key);
+				// Library books stay cached across versions so opened books keep working offline.
+				if (key !== CACHE && key !== 'kid-chess-library') await caches.delete(key);
 			}
 			await self.clients.claim();
 		})()

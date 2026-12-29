@@ -207,6 +207,7 @@ export class BoardRenderer {
 	private spritesKey = '';
 	private textureCache = new Map<string, Texture>();
 	private xqBoardTexKey = '';
+	private boardKey = '';
 	private xqBoardTex: Texture | null = null;
 
 	private cell = 40;
@@ -329,6 +330,7 @@ export class BoardRenderer {
 		this.spritesKey = '';
 		this.xqBoardTex = null;
 		this.xqBoardTexKey = '';
+		this.boardKey = '';
 		this.layout();
 		this.redrawAll();
 	};
@@ -725,6 +727,19 @@ export class BoardRenderer {
 
 	private drawBoard(): void {
 		const s = this.state!;
+		const key = [
+			s.gameType,
+			s.flipped,
+			this.cell,
+			this.width,
+			this.height,
+			window.devicePixelRatio,
+			this.theme.id,
+			this.theme.pageBg,
+			this.xqBoardStyle
+		].join('|');
+		if (key === this.boardKey) return;
+		this.boardKey = key;
 		const g = this.boardG;
 		const { light, dark } = this.theme;
 		g.clear();

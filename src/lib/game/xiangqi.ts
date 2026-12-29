@@ -18,6 +18,8 @@ export class XiangqiGame implements GameAdapter {
 
 	private game: Game;
 	private moves: PlayedMove[] = [];
+	private statusCache: GameStatus | null = null;
+	private fromCache = new Map<string, MoveOption[]>();
 
 	constructor(fen?: string) {
 		this.game = new Game(fen);
@@ -69,7 +71,12 @@ export class XiangqiGame implements GameAdapter {
 	legalMovesFrom(square: string): MoveOption[] {
 		const from = this.coords(square);
 		if (!from || this.status().over) return [];
-		return this.game.legalMovesFrom(from).map((m) => this.option(m.from, m.to));
+		let moves = this.fromCache.get(square);
+		if (!moves) {
+			moves = this.game.legalMovesFrom(from).map((m) => this.option(m.from, m.to));
+			this.fromCache.set(square, moves);
+		}
+		return moves;
 	}
 
 	legalMoves(): MoveOption[] {
@@ -89,6 +96,7 @@ export class XiangqiGame implements GameAdapter {
 		const record = this.game.move(move);
 		const played = this.describe(record, side);
 		this.moves.push(played);
+		this.invalidate();
 		return played;
 	}
 
@@ -114,6 +122,7 @@ export class XiangqiGame implements GameAdapter {
 	undo(): PlayedMove | null {
 		if (!this.moves.length) return null;
 		this.game.undo();
+		this.invalidate();
 		return this.moves.pop() ?? null;
 	}
 
@@ -130,15 +139,22 @@ export class XiangqiGame implements GameAdapter {
 		return this.game.fen;
 	}
 
+	private invalidate(): void {
+		this.statusCache = null;
+		this.fromCache.clear();
+	}
+
 	status(): GameStatus {
+		if (this.statusCache) return this.statusCache;
 		const s = this.game.status();
 		const reason = s.reason;
-		return {
+		this.statusCache = {
 			over: s.over,
 			winner: s.result === 'red' ? 'w' : s.result === 'black' ? 'b' : s.result,
 			reason: reason === 'resign' || reason === 'timeout' ? null : reason,
 			check: s.inCheck
 		};
+		return this.statusCache;
 	}
 
 	checkedKing(): string | null {

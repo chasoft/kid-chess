@@ -253,13 +253,18 @@ export class BoardRenderer {
 			await this.app.init({ ...opts, preference: 'webgl' });
 		}
 		if (this.destroyed) {
-			this.app.destroy(true, { children: true });
+			this.app.destroy(
+				{ removeView: true },
+				{ children: true, texture: false, textureSource: false }
+			);
 			return;
 		}
 		const canvas = this.app.canvas;
 		canvas.style.display = 'block';
 		canvas.style.touchAction = 'none';
 		canvas.setAttribute('data-testid', 'board-canvas');
+		canvas.addEventListener('webglcontextlost', this.onContextLost);
+		canvas.addEventListener('webglcontextrestored', this.onContextRestored);
 		this.host.appendChild(canvas);
 
 		this.boardLayer.addChild(this.boardG);
@@ -296,18 +301,38 @@ export class BoardRenderer {
 		this.layout();
 	}
 
+	private onContextLost = (event: Event) => {
+		event.preventDefault();
+		const canvas = event.target as HTMLCanvasElement | null;
+		const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
+		const ext = gl?.getExtension('WEBGL_lose_context');
+		setTimeout(() => ext?.restoreContext(), 0);
+	};
+
+	private onContextRestored = () => {
+		if (this.destroyed || !this.app.renderer) return;
+		this.textureCache.clear();
+		this.xqBoardTex = null;
+		this.xqBoardTexKey = '';
+		this.layout();
+		this.redrawAll();
+	};
+
 	destroy(): void {
 		this.destroyed = true;
+		const canvas = this.app.canvas;
+		canvas?.removeEventListener('webglcontextlost', this.onContextLost);
+		canvas?.removeEventListener('webglcontextrestored', this.onContextRestored);
 		this.resizeObs.disconnect();
 		this.themeObs.disconnect();
-		if (this.xqBoardTex) {
-			this.xqBoardTex.destroy(true);
-			this.xqBoardTex = null;
-			this.xqBoardTexKey = '';
-		}
-		for (const tex of this.textureCache.values()) tex.destroy(true);
+		this.xqBoardTex = null;
+		this.xqBoardTexKey = '';
 		this.textureCache.clear();
-		if (this.app.renderer) this.app.destroy(true, { children: true });
+		if (this.app.renderer)
+			this.app.destroy(
+				{ removeView: true },
+				{ children: true, texture: false, textureSource: false }
+			);
 	}
 
 	setState(next: BoardState): void {
@@ -448,6 +473,8 @@ export class BoardRenderer {
 		this.rebuildPieces();
 		this.drawCaptures();
 		this.drawArrows();
+		c.dataset.pieces = String(this.state.pieces.length);
+		c.dataset.boardReady = this.state.pieces.length > 0 && this.width > 10 ? 'true' : 'false';
 	}
 
 	private getXiangqiBoardTexture(flipped: boolean): Texture | null {

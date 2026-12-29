@@ -397,7 +397,8 @@
 	}
 	.vi-modal {
 		position: relative;
-		width: min(860px, 95vw);
+		width: min(980px, 95vw);
+		height: min(90dvh, calc(100dvh - 32px));
 		max-height: 90dvh;
 	}
 	.vi-modal.resized {
@@ -449,22 +450,6 @@
 	.vi-resize-handle:hover {
 		opacity: 1;
 	}
-	.vi-modal.maximized .vi-body,
-	.vi-modal.resized .vi-body {
-		grid-template-columns: minmax(300px, 1.15fr) minmax(280px, 1fr);
-	}
-	.vi-modal.maximized .vi-board-col,
-	.vi-modal.resized .vi-board-col {
-		height: 100%;
-		justify-content: center;
-	}
-	.vi-modal.maximized .vi-board-box,
-	.vi-modal.resized .vi-board-box {
-		max-height: 100%;
-		height: 100%;
-		width: auto;
-		max-width: 100%;
-	}
 	@media (max-width: 720px) {
 		.vi-resize-handle {
 			display: none;
@@ -508,30 +493,38 @@
 	}
 	.vi-body {
 		display: grid;
-		grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
 		gap: 16px;
 		min-height: 0;
 		flex: 1;
 		overflow: hidden;
+		container-type: size;
 	}
 	.vi-board-col {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		gap: 10px;
+		min-width: 0;
 		min-height: 0;
+		height: 100%;
+		container-type: size;
 	}
 	.vi-board-box {
-		width: 100%;
+		width: min(100cqw, 100cqh);
+		height: min(100cqw, 100cqh);
+		max-width: none;
+		max-height: none;
 		aspect-ratio: 1 / 1;
-		max-height: 380px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
 	.vi-board-box.xq {
 		aspect-ratio: 9.35 / 10.35;
-		max-height: 410px;
+		width: min(100cqw, calc(100cqh * 9.35 / 10.35));
+		height: auto;
 	}
 	.vi-controls {
 		display: grid;
@@ -691,17 +684,30 @@
 		border-color: var(--accent);
 		color: #ffffff;
 	}
-	@media (max-width: 720px) {
+	@media (max-width: 720px), (orientation: portrait) {
 		.vi-body {
 			grid-template-columns: 1fr;
-			align-content: start;
+			grid-template-rows: auto minmax(0, 1fr);
+			align-content: stretch;
+			overflow: hidden;
+		}
+		.vi-board-col {
+			width: 100%;
+			height: auto;
+			container-type: inline-size;
 		}
 		.vi-board-box {
-			max-width: 300px;
+			width: min(100cqw, max(180px, calc(100cqh - 120px)));
+			height: min(100cqw, max(180px, calc(100cqh - 120px)));
 			margin: 0 auto;
 		}
+		.vi-board-box.xq {
+			width: min(100cqw, calc(max(180px, 100cqh - 120px) * 9.35 / 10.35));
+			height: auto;
+		}
 		.vi-lines-col {
-			overflow: visible;
+			overflow-y: auto;
+			min-height: 0;
 		}
 	}
 	@media (max-width: 899px) {

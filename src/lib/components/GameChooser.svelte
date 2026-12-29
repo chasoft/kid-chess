@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, chooseGame } from '#lib/url-config.svelte.js';
 	import { pieceSvg } from '#lib/board/pieces.js';
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
@@ -96,6 +97,7 @@
 			<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
 			<span>{t('chooser.remember')}</span>
 		</label>
+		<AppVersion />
 	</div>
 </section>
 
@@ -290,6 +292,21 @@
 		}
 		.tilt {
 			transform: perspective(900px) rotateX(24deg) rotateZ(-6deg) scale(1.12);
+		}
+	}
+
+	/* Phone held sideways */
+	@media (max-height: 480px) {
+		.eyebrow,
+		.lead {
+			display: none;
+		}
+		.choices {
+			grid-template-columns: 1fr 1fr;
+		}
+		.choice {
+			min-height: 0;
+			height: 46dvh;
 		}
 	}
 </style>

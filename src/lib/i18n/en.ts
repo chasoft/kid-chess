@@ -77,6 +77,7 @@ export const en = {
 	'play.you': 'You ({side})',
 	'play.passAndPlay': 'Pass & Play',
 	'play.thinking': 'Thinking',
+	'app.version': 'Version {version}',
 	'engine.download': 'Downloading the engine: {loaded} of {total} MB',
 	'engine.starting': 'Starting the engine…',
 	'engine.basic': 'Using the simple engine. The strong one did not start.',

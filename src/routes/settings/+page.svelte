@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { clearDefaultGame, readSavedGame } from '#lib/default-game.js';
 	import { app } from '#lib/app.svelte.js';
@@ -326,6 +327,7 @@
 				</div>
 			</section>
 		</div>
+		<AppVersion />
 	</div>
 </div>
 

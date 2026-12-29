@@ -103,6 +103,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "settings shows Language and Appearance pickers" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]') && ['light','dark','system'].every(m => !!document.querySelector('[data-testid=color-mode-section] [data-testid=color-mode-'+m+'] svg'))"
+	expect "settings shows the version from /version.json" "fetch('/version.json').then(r => r.json()).then(b => /^\\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(b.version) && document.querySelector('[data-testid=app-version]').textContent.endsWith(' ' + b.version))"
 	ab click "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
 	expect "switching to English updates UI text immediately" "document.documentElement.lang === 'en' && [...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|') === 'Play|Progress|Profiles|Settings' && localStorage.getItem('kid-chess-locale') === 'en'"
@@ -812,6 +813,7 @@ PY
 	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
 	sleep 0.6
 	expect "fresh / shows the game chooser" "!!document.querySelector('[data-testid=game-chooser]') && !document.querySelector('[data-testid=board-canvas]') && document.querySelector('[data-testid=choose-chess]').textContent.includes('Cờ Vua') && document.querySelector('[data-testid=choose-xiangqi]').textContent.includes('Cờ Tướng')"
+	expect "game chooser shows the app version in view" "(() => { const v=document.querySelector('[data-testid=app-version]'); return / \\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(v.textContent) && v.getBoundingClientRect().bottom <= innerHeight; })()"
 	expect "chooser has no page scrollbar at 1280x800" "document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1"
 	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1

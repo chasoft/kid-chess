@@ -78,6 +78,7 @@ export const vi: Record<MessageKey, string> = {
 	'play.you': 'Bạn ({side})',
 	'play.passAndPlay': 'Chơi thay phiên',
 	'play.thinking': 'Đang nghĩ',
+	'app.version': 'Phiên bản {version}',
 	'engine.download': 'Đang tải máy cờ: {loaded}/{total} MB',
 	'engine.starting': 'Đang khởi động máy cờ…',
 	'engine.basic': 'Đang dùng máy cờ đơn giản. Máy mạnh chưa chạy được.',

@@ -5,6 +5,7 @@
 	import type { GameType } from '#lib/types.js';
 	import BotAvatar from './BotAvatar.svelte';
 	import Icon from './Icon.svelte';
+	import { trapDialog } from '#lib/dialog.js';
 
 	type Mode = 'bot' | 'hotseat';
 	type SideChoice = Side | 'random';
@@ -63,6 +64,7 @@
 			aria-modal="true"
 			aria-label={t('opp.title')}
 			data-testid="opponent-modal"
+			use:trapDialog={onclose}
 		>
 			<div class="modal-head opp-head">
 				<div>
@@ -83,7 +85,7 @@
 					<button
 						type="button"
 						role="tab"
-						aria-pressed={tab === 'bot'}
+						aria-selected={tab === 'bot'}
 						data-testid="modal-tab-bot"
 						onclick={() => (tab = 'bot')}
 					>
@@ -93,7 +95,7 @@
 					<button
 						type="button"
 						role="tab"
-						aria-pressed={tab === 'hotseat'}
+						aria-selected={tab === 'hotseat'}
 						data-testid="modal-tab-hotseat"
 						onclick={() => (tab = 'hotseat')}
 					>

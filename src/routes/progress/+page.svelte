@@ -139,6 +139,7 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</section>
 		{:else}
+			<h1 class="sr-only">{t('progress.heading')}</h1>
 			<section class="card kpi" data-testid="progress-stats">
 				<h2>
 					<Icon name="chart" size={17} />
@@ -177,6 +178,7 @@
 						</span>
 						{#each LEVELS as l (l.level)}
 							<span
+								role="img"
 								class={['badge-lvl', { beaten: l.level <= beaten[v.type] }]}
 								title={tDynamic('level.' + l.level + '.name')}
 								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
@@ -594,10 +596,16 @@
 	}
 	.res-badge.win {
 		background: rgba(22, 163, 74, 0.14);
-		color: var(--ok);
+		color: #14532d;
 	}
 	.res-badge.loss {
 		background: rgba(220, 38, 38, 0.12);
+		color: #7f1d1d;
+	}
+	:global(html[data-resolved-mode='dark']) .res-badge.win {
+		color: var(--ok);
+	}
+	:global(html[data-resolved-mode='dark']) .res-badge.loss {
 		color: var(--danger);
 	}
 	.res-badge.draw {

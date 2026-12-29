@@ -33,6 +33,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import OpponentModal from '#lib/components/OpponentModal.svelte';
 	import Replay from '#lib/components/Replay.svelte';
+	import { trapDialog } from '#lib/dialog.js';
 	import VariantInspector from '#lib/components/VariantInspector.svelte';
 	import {
 		MOVE_QUALITIES,
@@ -771,6 +772,58 @@
 		else playSound('move', soundOn);
 	}
 
+	let liveText = $state('');
+	let announcedPlies = 0;
+
+	function pieceWords(square: string): string {
+		const piece = displayGame.pieceAt(square);
+		if (!piece) return t('board.empty');
+		const role = piece.role;
+		const chess: Record<string, string> = {
+			p: 'piece.pawn',
+			n: 'piece.knight',
+			b: 'piece.bishop',
+			r: 'piece.rook',
+			q: 'piece.queen',
+			k: 'piece.king',
+			pawn: 'piece.pawn',
+			knight: 'piece.knight',
+			bishop: 'piece.bishop',
+			rook: 'piece.rook',
+			queen: 'piece.queen',
+			king: 'piece.king'
+		};
+		const xq: Record<string, string> = {
+			k: 'xq.general',
+			a: 'xq.advisor',
+			b: 'xq.elephant',
+			n: 'xq.horse',
+			r: 'xq.chariot',
+			c: 'xq.cannon',
+			p: 'xq.soldier'
+		};
+		const key = (game.gameType === 'xiangqi' ? xq[role] : chess[role]) as 'piece.pawn' | undefined;
+		const name = key ? t(key) : role;
+		return `${sideName(piece.side)} ${name}`;
+	}
+
+	function announceCursor(square: string) {
+		liveText = t('board.cursor', { square, piece: pieceWords(square) });
+	}
+
+	$effect(() => {
+		const moves = history;
+		const n = moves.length;
+		if (n > announcedPlies) {
+			const last = moves[n - 1];
+			let text = t('board.moved', { side: sideName(last.side), move: last.label });
+			if (last.check) text += '. ' + t('board.check');
+			if (status.over) text += '. ' + banner;
+			liveText = text;
+		}
+		announcedPlies = n;
+	});
+
 	function onTap(square: string) {
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
 		if (selected && selected !== square) {
@@ -975,6 +1028,13 @@
 		return cur === ply;
 	}
 
+	function qualityLabel(ply: number | undefined): string | null {
+		if (!ply) return null;
+		const j = judgements[ply - 1] ?? null;
+		if (!j) return null;
+		return t(('quality.' + bucketQuality(j.quality)) as MessageKey);
+	}
+
 	function qualityDotColor(ply: number | undefined): string | null {
 		if (!ply) return null;
 		const j = judgements[ply - 1] ?? null;
@@ -1015,6 +1075,7 @@
 	/>
 {:else}
 	<div class="play-layout">
+		<h1 class="sr-only">{t('play.board')}</h1>
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label={t('play.board')}>
 			<div
@@ -1024,7 +1085,6 @@
 				role="button"
 				tabindex="0"
 				aria-haspopup="dialog"
-				aria-label={t('play.chooseOpponent')}
 				onclick={() => (opponentModalOpen = true)}
 				onkeydown={onStripKey}
 			>
@@ -1122,114 +1182,119 @@
 						{formatScore(evalScore)}
 					</span>
 				</div>
+				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live-region">
+					{liveText}
+				</div>
 				<div class={['board-wrap', { xq: game.gameType === 'xiangqi' }]}>
 					<Board
 						board={boardState}
 						ontap={onTap}
 						ondrop={onDrop}
 						onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
+						keyboard
+						oncursor={announceCursor}
+						oncancel={() => (selected = null)}
 					/>
 				</div>
 			</div>
 
-			<div
-				class="player-strip clickable"
-				style:width={stripWidthStyle}
-				data-testid="player-bar"
-				role="button"
-				tabindex="0"
-				aria-haspopup="dialog"
-				aria-label={t('play.choosePlayer')}
-				onclick={() => (opponentModalOpen = true)}
-				onkeydown={onStripKey}
-			>
-				<div class="strip-left">
-					<span class="strip-avatar" aria-hidden="true">
-						{#if app.active}
-							<span class="kid-badge">{app.active.avatar}</span>
-						{:else}
-							<BotAvatar variant="player" size={40} />
-						{/if}
-					</span>
-					<div class="strip-meta">
-						<div class="strip-name-row">
-							<strong class="strip-name">
-								{#if app.active}
-									{app.active.name}
-								{:else}
-									{t('play.you', { side: sideName(bottomSide) })}
-								{/if}
-							</strong>
-						</div>
-						<div class="strip-sub-row">
-							<span
-								class={[
-									'side-tag',
-									{
-										black: bottomSide === 'b',
-										red: game.gameType === 'xiangqi' && bottomSide === 'w'
-									}
-								]}
-							>
-								{sideName(bottomSide)}
-							</span>
-							{#if !app.active}
-								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a
-									class="quick-profile-link"
-									data-testid="sign-in"
-									href={keepParams(resolve('/profiles'))}
-									onclick={(e) => e.stopPropagation()}
-								>
-									{t('play.signIn')}
-								</a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<div class="player-strip-shell" style:width={stripWidthStyle}>
+				<div
+					class="player-strip clickable"
+					data-testid="player-bar"
+					role="button"
+					tabindex="0"
+					aria-haspopup="dialog"
+					onclick={() => (opponentModalOpen = true)}
+					onkeydown={onStripKey}
+				>
+					<div class="strip-left">
+						<span class="strip-avatar" aria-hidden="true">
+							{#if app.active}
+								<span class="kid-badge">{app.active.avatar}</span>
+							{:else}
+								<BotAvatar variant="player" size={40} />
 							{/if}
-							<div class="strip-caps" data-testid="captured-bottom">
-								{#each bottomCaptured as item, i (i)}
-									{#if game.gameType === 'chess'}
-										<img
-											class={['cap-piece', { stacked: item.stacked }]}
-											src={item.url}
-											alt={item.label}
-											title={item.label}
-											data-piece={item.pieceKey}
-											draggable="false"
-										/>
+						</span>
+						<div class="strip-meta">
+							<div class="strip-name-row">
+								<strong class="strip-name">
+									{#if app.active}
+										{app.active.name}
 									{:else}
-										<span
-											class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
-											aria-label={item.label}
-											title={item.label}
-										>
-											{item.glyph}
-										</span>
+										{t('play.you', { side: sideName(bottomSide) })}
 									{/if}
-								{/each}
-								{#if bottomMatLead > 0}
-									<span class="mat-plus">+{bottomMatLead}</span>
-								{/if}
+								</strong>
+							</div>
+							<div class="strip-sub-row">
+								<span
+									class={[
+										'side-tag',
+										{
+											black: bottomSide === 'b',
+											red: game.gameType === 'xiangqi' && bottomSide === 'w'
+										}
+									]}
+								>
+									{sideName(bottomSide)}
+								</span>
+								<div class="strip-caps" data-testid="captured-bottom">
+									{#each bottomCaptured as item, i (i)}
+										{#if game.gameType === 'chess'}
+											<img
+												class={['cap-piece', { stacked: item.stacked }]}
+												src={item.url}
+												alt={item.label}
+												title={item.label}
+												data-piece={item.pieceKey}
+												draggable="false"
+											/>
+										{:else}
+											<span
+												class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+												aria-label={item.label}
+												title={item.label}
+											>
+												{item.glyph}
+											</span>
+										{/if}
+									{/each}
+									{#if bottomMatLead > 0}
+										<span class="mat-plus">+{bottomMatLead}</span>
+									{/if}
+								</div>
 							</div>
 						</div>
 					</div>
+					<div
+						class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
+						data-testid="turn"
+						data-side={status.over ? undefined : turn}
+						aria-live="polite"
+					>
+						<span
+							class={[
+								'turn-dot',
+								{
+									'dark-side': turn === 'b',
+									'red-side': game.gameType === 'xiangqi' && turn === 'w'
+								}
+							]}
+						></span>
+						<span>{banner}</span>
+					</div>
 				</div>
-				<div
-					class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
-					data-testid="turn"
-					data-side={status.over ? undefined : turn}
-					aria-live="polite"
-				>
-					<span
-						class={[
-							'turn-dot',
-							{
-								'dark-side': turn === 'b',
-								'red-side': game.gameType === 'xiangqi' && turn === 'w'
-							}
-						]}
-					></span>
-					<span>{banner}</span>
-				</div>
+				{#if !app.active}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="quick-profile-link"
+						data-testid="sign-in"
+						href={keepParams(resolve('/profiles'))}
+					>
+						{t('play.signIn')}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/if}
 			</div>
 		</section>
 
@@ -1500,7 +1565,11 @@
 										onclick={() => jumpToPly(row.wPly!)}
 									>
 										<span>{row.w.label}</span>
-										{#if wDot}<span class="q-dot" style:background={wDot}></span>{/if}
+										{#if wDot}<span
+												class="q-dot"
+												style:background={wDot}
+												title={qualityLabel(row.wPly) ?? undefined}
+											></span><span class="sr-only">{qualityLabel(row.wPly)}</span>{/if}
 									</button>
 									<button
 										type="button"
@@ -1523,7 +1592,11 @@
 										onclick={() => jumpToPly(row.bPly!)}
 									>
 										<span>{row.b.label}</span>
-										{#if bDot}<span class="q-dot" style:background={bDot}></span>{/if}
+										{#if bDot}<span
+												class="q-dot"
+												style:background={bDot}
+												title={qualityLabel(row.bPly) ?? undefined}
+											></span><span class="sr-only">{qualityLabel(row.bPly)}</span>{/if}
 									</button>
 									<button
 										type="button"
@@ -1604,7 +1677,9 @@
 				class="summary-overlay card"
 				data-testid="post-game"
 				role="dialog"
+				aria-modal="true"
 				aria-label={t('play.gameSummary')}
+				use:trapDialog
 			>
 				<div class="summary-head">
 					<div class="summary-title">
@@ -1699,6 +1774,7 @@
 			aria-modal="true"
 			aria-label={t('play.choosePromotion')}
 			data-testid="promotion"
+			use:trapDialog={() => (pendingPromotion = null)}
 		>
 			<div class="modal-head promo-head">
 				<h2>{t('play.pickPiece')}</h2>
@@ -1723,6 +1799,18 @@
 {/if}
 
 <style>
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
 	.play-layout {
 		position: relative;
 		display: grid;
@@ -1744,6 +1832,13 @@
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
+	}
+
+	.player-strip-shell {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		flex-shrink: 0;
 	}
 
 	.player-strip {
@@ -2015,9 +2110,14 @@
 	}
 
 	.quick-profile-link {
+		position: absolute;
+		right: 118px;
+		top: 50%;
+		transform: translateY(-50%);
+		z-index: 1;
 		font-size: 11.5px;
 		font-weight: 700;
-		color: var(--accent);
+		color: var(--text);
 		text-decoration: none;
 		white-space: nowrap;
 		flex-shrink: 0;
@@ -2127,6 +2227,8 @@
 	.eval-num.bottom {
 		bottom: 2px;
 		color: #1c1917;
+		background: rgba(255, 255, 255, 0.88);
+		border-radius: 3px;
 	}
 
 	.eval-num.top {
@@ -2232,7 +2334,7 @@
 	.coach-btn[aria-pressed='true'] {
 		background: var(--accent-soft);
 		border-color: var(--accent);
-		color: var(--accent);
+		color: var(--text);
 	}
 
 	.coach-tip {

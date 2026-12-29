@@ -48,6 +48,8 @@ export interface BoardState {
 	/** Changes whenever a new move lands, so the renderer can animate it. */
 	ply: number;
 	over: boolean;
+	/** Keyboard cursor square, drawn only while the board has focus. */
+	cursor?: string | null;
 }
 
 export interface BoardCallbacks {
@@ -347,7 +349,8 @@ export class BoardRenderer {
 			const from = this.center(next.lastMove.from);
 			const moved = next.pieces.find((p) => p.square === next.lastMove!.to);
 			if (from && moved) {
-				this.anim = { square: moved.square, fromX: from.x, fromY: from.y, start: this.time };
+				if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+					this.anim = { square: moved.square, fromX: from.x, fromY: from.y, start: this.time };
 			}
 			const capturedHere = prev.pieces.some(
 				(p) => p.square === next.lastMove!.to && p.side !== moved?.side
@@ -360,12 +363,12 @@ export class BoardRenderer {
 							(p) =>
 								!next.pieces.some((q) => q.square === p.square) && p.square !== next.lastMove!.from
 						)?.square ?? next.lastMove.to);
-				this.burst(at, false);
+				if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.burst(at, false);
 			}
 		}
 		if (prev && !prev.over && next.over && next.checkedKing && !this.celebrated) {
 			this.celebrated = true;
-			this.confetti();
+			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.confetti();
 		}
 		if (!next.over) this.celebrated = false;
 		this.placePieces();
@@ -465,6 +468,7 @@ export class BoardRenderer {
 		c.dataset.thinkingArrow = thinkingVal;
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
+		c.dataset.cursor = this.state.cursor ?? '';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
 		c.dataset.xiangqiBoardStyle = this.xqBoardStyle;
@@ -849,6 +853,29 @@ export class BoardRenderer {
 				}
 			} else {
 				highlight(s.selected, '#fde047', 0.55);
+			}
+		}
+
+		if (s.cursor) {
+			const c = this.center(s.cursor);
+			if (c) {
+				const w = Math.max(3, this.cell * 0.07);
+				if (s.intersections) {
+					g.circle(c.x, c.y, this.cell * 0.46).stroke({ color: '#1d4ed8', width: w, alpha: 1 });
+					g.circle(c.x, c.y, this.cell * 0.46).stroke({
+						color: '#ffffff',
+						width: Math.max(1.2, w * 0.35),
+						alpha: 0.95
+					});
+				} else {
+					const inset = w;
+					g.rect(
+						c.x - this.cell / 2 + inset,
+						c.y - this.cell / 2 + inset,
+						this.cell - inset * 2,
+						this.cell - inset * 2
+					).stroke({ color: '#1d4ed8', width: w, alpha: 1 });
+				}
 			}
 		}
 

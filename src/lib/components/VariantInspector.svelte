@@ -721,7 +721,7 @@
 		gap: 10px;
 		min-height: 0;
 		overflow-y: auto;
-		padding-right: 2px;
+		padding: 4px;
 	}
 	.vi-actual {
 		display: flex;

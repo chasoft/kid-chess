@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { trapDialog } from '#lib/dialog.js';
 	import Board from '#lib/board/Board.svelte';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
@@ -75,7 +76,16 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="replay" data-testid="replay" data-ply={at} data-plies={lastPly}>
+<div
+	class="replay"
+	data-testid="replay"
+	data-ply={at}
+	data-plies={lastPly}
+	role="dialog"
+	aria-modal="true"
+	aria-label={title}
+	use:trapDialog={onclose}
+>
 	<div class="stage" data-testid="board-stage">
 		<Board {board} ontap={noop} ondrop={noop} />
 	</div>

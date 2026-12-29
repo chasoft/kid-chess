@@ -61,6 +61,12 @@ export const vi: Record<MessageKey, string> = {
 	'update.failed': 'Cập nhật thất bại',
 	'update.dismiss': 'Đóng',
 
+	'board.label': 'Bàn cờ',
+	'board.keys': 'Phím mũi tên di chuyển ô. Enter hoặc Space nhấc hoặc đặt quân. Escape hủy.',
+	'board.empty': 'trống',
+	'board.cursor': '{square}, {piece}',
+	'board.moved': '{side} đi {move}',
+	'board.check': 'Chiếu',
 	'board.failed': 'Không mở được bàn cờ. Bạn hãy tải lại trang nhé.',
 
 	'play.title': 'Chơi · Kid Chess',

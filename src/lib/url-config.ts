@@ -130,3 +130,19 @@ export function withParams(pathname: string, params: Params): string {
 	const q = params.toString();
 	return q ? pathname + '?' + q : pathname;
 }
+
+/** Always write the game, even when it equals the fallback, so the chooser stays skipped. */
+export function setGameParam(params: Params, game: string): URLSearchParams {
+	const next = new URLSearchParams(params.toString());
+	next.set('game', game);
+	next.delete('choose');
+	return next;
+}
+
+/** Drop only the game param so home shows the chooser. */
+export function dropGameParam(params: Params): URLSearchParams {
+	const next = new URLSearchParams(params.toString());
+	next.delete('game');
+	next.set('choose', '1');
+	return next;
+}

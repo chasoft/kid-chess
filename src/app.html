@@ -29,6 +29,14 @@
 			// Apply the saved theme before first paint to avoid a flash.
 			try {
 				var q = new URLSearchParams(location.search);
+				// Remembered game: open it before paint so the chooser never flashes.
+				if (location.pathname === '/' && !q.has('game') && q.get('choose') !== '1') {
+					var savedGame = localStorage.getItem('kid-chess-default-game');
+					if (savedGame === 'chess' || savedGame === 'xiangqi') {
+						q.set('game', savedGame);
+						history.replaceState(history.state, '', '/?' + q.toString());
+					}
+				}
 				var t = q.get('theme') || localStorage.getItem('kid-chess-theme');
 				var themes = [
 					'classic-wood',

@@ -7,8 +7,11 @@ import {
 	resolveConfig,
 	withParams,
 	writeConfig,
+	setGameParam,
+	dropGameParam,
 	type Config
 } from '#lib/url-config.js';
+import type { GameType } from '#lib/types.js';
 
 /** Resolved app config. The URL is the source of truth; stored/profile settings are the fallback. */
 export const config: Config = {
@@ -80,4 +83,32 @@ export function resetConfigParams(): Promise<void> {
 /** In-app link that carries the current query string along. */
 export function keepParams(href: string): string {
 	return withParams(href, page.url.searchParams);
+}
+
+/** Open a game from the chooser and keep a history entry so Back returns there. */
+export async function chooseGame(game: GameType): Promise<void> {
+	// Mark this history entry as the chooser so Back is not auto-redirected to the saved game.
+	const chooser = dropGameParam(page.url.searchParams);
+	await goto(resolve(withParams(page.url.pathname, chooser) as '/'), {
+		replaceState: true,
+		reset: false
+	});
+	const params = setGameParam(chooser, game);
+	await goto(resolve(withParams(page.url.pathname, params) as '/'), {
+		reset: false
+	});
+}
+
+/** Switch games while already on the board, always keeping the game param. */
+export function setGame(game: GameType): Promise<void> {
+	const params = setGameParam(page.url.searchParams, game);
+	return goto(resolve(withParams(page.url.pathname, params) as '/'), {
+		replaceState: true,
+		reset: false
+	});
+}
+
+/** Home link: drop the game param so the chooser shows, keep the other params. */
+export function chooserHref(): string {
+	return withParams(resolve('/'), dropGameParam(page.url.searchParams));
 }

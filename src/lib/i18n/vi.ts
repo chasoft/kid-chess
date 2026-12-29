@@ -22,6 +22,12 @@ export const vi: Record<MessageKey, string> = {
 	'game.tapForXiangqi': 'Cờ Vua · chạm để sang Cờ Tướng',
 	'game.tapForChess': 'Cờ Tướng · chạm để sang Cờ Vua',
 	'game.choose': 'Chọn trò chơi',
+	'chooser.eyebrow': 'Luyện tập để thắng ba',
+	'chooser.chessTag': 'Mã, nhập thành và chiếu hết',
+	'chooser.xiangqiTag': 'Pháo, sông và cung tướng',
+	'chooser.remember': 'Nhớ lựa chọn của tôi',
+	'settings.chooser': 'Màn hình chọn game khi mở app',
+	'settings.chooserReset': 'Hiện lại màn hình chọn',
 
 	'side.white': 'Trắng',
 	'side.black': 'Đen',

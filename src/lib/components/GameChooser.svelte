@@ -44,6 +44,7 @@
 	<div class="chooser-inner">
 		<p class="eyebrow">{t('chooser.eyebrow')}</p>
 		<h1>Kid Chess</h1>
+		<AppVersion />
 		<p class="lead">{t('game.choose')}</p>
 
 		<div class="choices">
@@ -97,7 +98,6 @@
 			<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
 			<span>{t('chooser.remember')}</span>
 		</label>
-		<AppVersion />
 	</div>
 </section>
 

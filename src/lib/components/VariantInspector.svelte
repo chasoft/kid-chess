@@ -714,13 +714,19 @@
 		:global(.modal-backdrop.vi-backdrop) {
 			padding: 0;
 		}
-		.vi-modal {
-			width: 100vw;
-			height: 100dvh;
-			max-width: 100vw;
-			max-height: 100dvh;
+		.vi-modal,
+		.vi-modal.resized,
+		.vi-modal.maximized {
+			width: 100vw !important;
+			height: 100dvh !important;
+			max-width: 100vw !important;
+			max-height: 100dvh !important;
 			border-radius: 0;
 			border: 0;
+		}
+		.vi-head-actions [data-testid='variant-maximize'],
+		.vi-resize-handle {
+			display: none;
 		}
 		.vi-head {
 			padding-top: calc(12px + env(safe-area-inset-top, 0px));

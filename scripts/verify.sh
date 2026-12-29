@@ -479,7 +479,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.5
 	expect "phone opponent row opens OpponentModal" "!!document.querySelector('[data-testid=opponent-modal]')"
-	expect "phone OpponentModal is full viewport" "(() => { const r=document.querySelector('[data-testid=opponent-modal]').getBoundingClientRect(); return r.width >= 388 && r.height >= 840 && r.left <= 1 && r.top <= 1; })()"
+	expect "phone OpponentModal is full viewport" "(() => { const r=document.querySelector('[data-testid=opponent-modal]').getBoundingClientRect(); return Math.abs(r.left) <= 1 && Math.abs(r.top) <= 1 && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - window.innerHeight) <= 1 && r.left <= 1 && r.top <= 1; })()"
 	expect "phone OpponentModal panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=opponent-modal]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
 	expect "phone OpponentModal body is the scroll container" "(() => { const b=document.querySelector('[data-testid=opponent-modal-body]'); return !!b && getComputedStyle(b).overflowY === 'auto'; })()"
 	expect "phone OpponentModal header and footer pinned" "(() => { const m=document.querySelector('[data-testid=opponent-modal]'); const h=m.querySelector('.modal-head').getBoundingClientRect(); const f=m.querySelector('.modal-foot').getBoundingClientRect(); const b=m.querySelector('.modal-body').getBoundingClientRect(); return h.top >= 0 && f.bottom <= window.innerHeight + 1 && b.top >= h.bottom - 1 && b.bottom <= f.top + 1; })()"
@@ -516,7 +516,8 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "desktop VariantInspector footer holds step controls" "(() => { const m=document.querySelector('[data-testid=variant-inspector]'); const f=m.querySelector('.modal-foot'); return !!f && !!f.querySelector('[data-testid=variant-next]') && f.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; })()"
 	ab set viewport 390 844 >/dev/null 2>&1
 	sleep 0.8
-	expect "phone VariantInspector fills viewport" "(() => { const r=document.querySelector('[data-testid=variant-inspector]')?.getBoundingClientRect(); return !!r && r.width >= 388 && r.height >= 840; })()"
+	expect "phone VariantInspector fills viewport" "(() => { const r=document.querySelector('[data-testid=variant-inspector]')?.getBoundingClientRect(); return !!r && Math.abs(r.left) <= 1 && Math.abs(r.top) <= 1 && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - window.innerHeight) <= 1; })()"
+	expect "phone VariantInspector hides maximize button and resize handle" "(() => { const vis=(el)=>!!el && getComputedStyle(el).display!=='none' && el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0; return !vis(document.querySelector('[data-testid=variant-maximize]')) && !vis(document.querySelector('[data-testid=variant-resize-handle]')); })()"
 	expect "phone VariantInspector panel has no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=variant-inspector]'); return !!p && p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; })()"
 	expect "phone VariantInspector footer pinned at bottom" "(() => { const f=document.querySelector('[data-testid=variant-inspector] .modal-foot')?.getBoundingClientRect(); return !!f && f.bottom <= window.innerHeight + 1 && f.bottom >= window.innerHeight - 40; })()"
 	ab click "[data-testid=variant-close]" >/dev/null 2>&1
@@ -594,6 +595,7 @@ if [ "$FAILED" -eq 0 ]; then
 	expect "390x844 inspector stacks board above variations at full width" "(() => { const area=document.querySelector('[data-testid=variant-inspector] .vi-board-col'); const board=document.querySelector('[data-testid=variant-board-wrap]'); const lines=document.querySelector('[data-testid=variant-inspector] .vi-lines-col'); const canvas=board?.querySelector('canvas'); const p=document.querySelector('[data-testid=variant-inspector]'); if(!area||!board||!lines||!canvas||!p) return false; const a=area.getBoundingClientRect(); const b=board.getBoundingClientRect(); const l=lines.getBoundingClientRect(); const c=canvas.getBoundingClientRect(); return b.width >= a.width*0.95 && b.bottom <= l.top + 2 && Math.abs(b.width-b.height)<=2 && Math.abs(c.width-b.width)<=2 && p.scrollHeight<=p.clientHeight+1 && p.scrollWidth<=p.clientWidth+1; })()"
 	ab set viewport 1280 800 >/dev/null 2>&1
 	sleep 0.5
+	expect "desktop VariantInspector still shows maximize button" "(() => { const el=document.querySelector('[data-testid=variant-maximize]'); if(!el) return false; const r=el.getBoundingClientRect(); return getComputedStyle(el).display!=='none' && r.width>0 && r.height>0; })()"
 	ab click "[data-testid=variant-maximize]" >/dev/null 2>&1
 	sleep 0.3
 	expect "VariantInspector restores cleanly from maximized state" "document.querySelector('[data-testid=variant-inspector]')?.dataset.maximized === 'false'"

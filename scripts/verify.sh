@@ -20,7 +20,7 @@ trap cleanup EXIT
 step() {
 	local name="$1"; shift
 	if "$@" >"$LOG_DIR/$name.log" 2>&1; then
-		RESULTS+=("PASS $name")
+		RESULTS+=("PASS $name"); echo "PASS $name"
 	else
 		RESULTS+=("FAIL $name (see below)")
 		FAILED=1
@@ -59,14 +59,24 @@ if [ "$FAILED" -eq 0 ]; then
 	BASE="http://127.0.0.1:$PORT"
 	for _ in $(seq 1 50); do curl -sf "$BASE/" >/dev/null && break; sleep 0.2; done
 
+	export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-5000}"
 	ab() { agent-browser --session "$SESSION" "$@"; }
 	expect() { # expect <label> <js expression returning truthy>
 		local got
 		got="$(ab eval "$2" 2>&1 | tail -n 1)"
-		if [ "$got" = "true" ]; then RESULTS+=("PASS browser: $1"); else
-			RESULTS+=("FAIL browser: $1 (got: $got)"); FAILED=1; fi
+		if [ "$got" = "true" ]; then RESULTS+=("PASS browser: $1"); echo "PASS browser: $1"; else
+			RESULTS+=("FAIL browser: $1 (got: $got)"); echo "FAIL browser: $1 (got: $got)"; FAILED=1; fi
 	}
-	pin() { for d in "$@"; do ab click "[data-testid=pin-$d]" >/dev/null; sleep 0.15; done; sleep 0.4; }
+	pin() {
+		for d in "$@"; do ab click "[data-testid=pin-$d]" >/dev/null; sleep 0.15; done
+		# Hidden headless tabs throttle the pad's 120ms submit timer, so wait until it clears.
+		for _ in $(seq 1 25); do
+			filled="$(ab eval "document.querySelectorAll('.pinpad .dot.filled').length" 2>&1 | tail -n 1 | tr -d '"')"
+			[ "$filled" = "0" ] && break
+			sleep 0.15
+		done
+		sleep 0.2
+	}
 
 	tap_square() { # tap_square <square> — real mouse click at the square/intersection centre
 		local js xy
@@ -83,6 +93,7 @@ if [ "$FAILED" -eq 0 ]; then
 	ab set viewport 1280 800 >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 1
+	expect "profile without a PIN loads normally and removes the boot loader" "!document.getElementById('boot-loader') && !!document.querySelector('.shell') && !document.querySelector('.lock-screen')"
 	expect "default language is Vietnamese (html lang=vi)" "document.documentElement.lang === 'vi' && localStorage.getItem('kid-chess-locale') !== 'en'"
 	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=sign-in]'); return rail === 'Chơi|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.textContent.trim() === 'Đăng nhập') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
 	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
@@ -335,6 +346,29 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=lock-profile]" >/dev/null 2>&1
 	ab wait ".lock-screen" >/dev/null 2>&1
 	expect "lock screen shown" "!!document.querySelector('.lock-screen')"
+	flash_json() {
+		local ws
+		ws="$(ab get cdp-url 2>&1 | tail -n 1)"
+		node scripts/lock-flash-check.mjs "$ws" "$1"
+	}
+	# Flash checks navigate this tab, which drops the game param and can change locale.
+	FLASH_RETURN_URL="$(ab get url 2>&1 | tail -n 1)"
+	FLASH_RETURN_LOCALE="$(ab eval "localStorage.getItem('kid-chess-locale') || ''" 2>&1 | tail -n 1 | tr -d '"')"
+	FLASH_ROOT="$(flash_json "$BASE/?lang=vi")"
+	expect "PIN reload of / shows loader before lock and never mounts app shell" "(() => { const s=$FLASH_ROOT; return s.loaderSeen && s.loaderBeforeLock && !s.shellBeforeLock && s.lockSeen && s.loaderGone && s.lock && !s.shell; })()"
+	expect "boot loader label is Vietnamese by default" "(() => { const s=$FLASH_ROOT; return s.loaderLabel === 'Đang tải…'; })()"
+	FLASH_XQ="$(flash_json "$BASE/?game=xiangqi&lang=vi")"
+	expect "PIN reload of /?game=xiangqi shows loader before lock and never mounts app shell" "(() => { const s=$FLASH_XQ; return s.loaderSeen && s.loaderBeforeLock && !s.shellBeforeLock && s.lockSeen && s.loaderGone && s.lock && !s.shell; })()"
+	FLASH_SETTINGS="$(flash_json "$BASE/settings?lang=vi")"
+	expect "PIN reload of /settings shows loader before lock and never mounts app shell" "(() => { const s=$FLASH_SETTINGS; return s.loaderSeen && s.loaderBeforeLock && !s.shellBeforeLock && s.lockSeen && s.loaderGone && s.lock && !s.shell; })()"
+	FLASH_EN="$(flash_json "$BASE/?lang=en")"
+	expect "boot loader label is English when lang=en" "(() => { const s=$FLASH_EN; return s.loaderLabel === 'Loading…' && !s.shellBeforeLock && s.lock; })()"
+	expect "flash checks leave the app tab visible" "!document.hidden && document.visibilityState === 'visible'"
+	ab eval "localStorage.setItem('kid-chess-locale', '$FLASH_RETURN_LOCALE')" >/dev/null 2>&1
+	ab open "$FLASH_RETURN_URL" >/dev/null 2>&1
+	ab wait ".lock-screen" >/dev/null 2>&1
+	expect "flash checks restore the page that was open before them" "location.href === '$FLASH_RETURN_URL' && !!document.querySelector('.lock-screen')"
+	ab set viewport 1280 800 >/dev/null 2>&1
 	pinpad_ok "lock screen desktop"
 	ab set viewport 390 844 >/dev/null 2>&1
 	sleep 0.3

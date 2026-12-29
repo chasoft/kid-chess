@@ -38,17 +38,20 @@ class AppState {
 
 	async load() {
 		if (!browser) return;
-		watchSystemColorMode(() => currentColorMode());
-		this.profiles = await listProfiles();
-		let saved: string | null = null;
 		try {
-			saved = localStorage.getItem(ACTIVE_KEY);
-		} catch {
-			saved = null;
+			watchSystemColorMode(() => currentColorMode());
+			this.profiles = await listProfiles();
+			let saved: string | null = null;
+			try {
+				saved = localStorage.getItem(ACTIVE_KEY);
+			} catch {
+				saved = null;
+			}
+			const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
+			this.activeId = pick?.id ?? null;
+		} finally {
+			this.ready = true;
 		}
-		const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
-		this.activeId = pick?.id ?? null;
-		this.ready = true;
 	}
 
 	async refresh() {

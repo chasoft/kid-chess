@@ -7,7 +7,7 @@
 
 <style>
 	p {
-		margin: 12px 0 0;
+		margin: 0;
 		color: var(--muted);
 		font-size: 13px;
 		font-variant-numeric: tabular-nums;

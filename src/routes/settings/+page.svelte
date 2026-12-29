@@ -336,7 +336,7 @@
 				</div>
 			</section>
 		</div>
-		<AppVersion />
+		<div style="margin-top: 12px"><AppVersion /></div>
 	</div>
 </div>
 

@@ -1,0 +1,59 @@
+import type { GameType } from '#lib/types.js';
+import { isAppleWebKit } from './platform.js';
+import { stockfishBuilds } from './stockfish.js';
+
+export type EngineMode = 'threads' | 'single' | 'basic';
+
+export interface EngineInfoCard {
+	game: GameType;
+	name: string;
+	package: string;
+	version: string;
+	bytes: number;
+	mode: EngineMode;
+	files: string[];
+	license: string;
+	source: string;
+}
+
+const PIKAFISH = '/engines/pikafish/';
+const NETWORK_BYTES = 12646031;
+
+/** What each engine is, and how it runs on this device. */
+export function engineCards(): EngineInfoCard[] {
+	const isolated = globalThis.crossOriginIsolated === true;
+	const chess = stockfishBuilds()[0];
+	const threads = isolated && !isAppleWebKit();
+	const xiangqi = PIKAFISH + (threads ? 'w256-threads-simd' : 'w256-single-simd') + '.pikafish';
+	return [
+		{
+			game: 'chess',
+			name: 'Stockfish 19 Lite',
+			package: 'stockfish',
+			version: __ENGINE_VERSIONS__.stockfish,
+			bytes: chess.bytes,
+			mode: threads ? 'threads' : 'single',
+			files: [chess.js, chess.wasm],
+			license: 'GPL-3.0',
+			source: 'https://github.com/official-stockfish/Stockfish'
+		},
+		{
+			game: 'xiangqi',
+			name: 'Pikafish',
+			package: 'pikafish-js',
+			version: __ENGINE_VERSIONS__.pikafish,
+			bytes: NETWORK_BYTES + 659630,
+			mode: threads ? 'threads' : isolated ? 'single' : 'basic',
+			files: [xiangqi + '.js', xiangqi + '.wasm', PIKAFISH + 'pikafish-w256.nnue'],
+			license: 'AGPL-3.0',
+			source: 'https://github.com/official-pikafish/Pikafish'
+		}
+	];
+}
+
+/** Whether every file is saved on this device, so the engine works without internet. */
+export async function savedOffline(files: string[]): Promise<boolean> {
+	if (typeof caches === 'undefined') return false;
+	const found = await Promise.all(files.map((file) => caches.match(file)));
+	return found.every(Boolean);
+}

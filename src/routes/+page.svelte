@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { config, keepParams, setConfig, setGame } from '#lib/url-config.svelte.js';
 	import GameChooser from '#lib/components/GameChooser.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
@@ -173,13 +173,19 @@
 	onMount(() => {
 		const unlock = () => unlockAudio();
 		window.addEventListener('pointerdown', unlock, { once: true });
+		return () => window.removeEventListener('pointerdown', unlock);
+	});
+
+	// Nothing starts behind the game select page: the player may want the other engine.
+	const chosen = $derived(page.url.searchParams.has('game'));
+	$effect(() => {
+		if (!chosen) return;
 		// The computer opens when the player has the second side.
-		if (game.gameType === config.game && !thinking) void maybeBotMove();
+		untrack(() => {
+			if (game.gameType === config.game && !thinking) void maybeBotMove();
+		});
 		const warm = setTimeout(warmEngine, 1000);
-		return () => {
-			clearTimeout(warm);
-			window.removeEventListener('pointerdown', unlock);
-		};
+		return () => clearTimeout(warm);
 	});
 
 	$effect(() => {

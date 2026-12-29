@@ -246,6 +246,33 @@ if [ "$FAILED" -eq 0 ]; then
 		sleep 0.4
 	done
 	expect "variant inspector shows separate board and engine lines" "!!document.querySelector('[data-testid=variant-board-wrap] [data-testid=board-canvas]') && document.querySelectorAll('[data-testid^=variant-line-]').length >= 1"
+	VI="document.querySelector('[data-testid=variant-inspector]')"
+	expect "inspector focuses the selected block when it opens" "document.activeElement?.getAttribute('data-block') === 'line-0' && document.activeElement?.getAttribute('aria-selected') === 'true'"
+	ab press ArrowDown >/dev/null 2>&1
+	sleep 0.25
+	expect "ArrowDown selects the next variation block and updates the board" "(() => { const d=$VI; return d?.dataset.selectedBlock === '1' && d?.dataset.step === '1' && document.activeElement?.getAttribute('data-block') === 'line-1' && !!document.querySelector('[data-testid=variant-line-1].active') && !!document.querySelector('[data-testid=variant-chip-1-0].active'); })()"
+	ab press ArrowRight >/dev/null 2>&1
+	sleep 0.2
+	expect "ArrowRight still steps moves after a block change" "$VI?.dataset.selectedBlock === '1' && $VI?.dataset.step === '2' && !!document.querySelector('[data-testid=variant-chip-1-1].active')"
+	ab press ArrowLeft >/dev/null 2>&1
+	sleep 0.2
+	expect "ArrowLeft still steps moves after a block change" "$VI?.dataset.selectedBlock === '1' && $VI?.dataset.step === '1' && !!document.querySelector('[data-testid=variant-chip-1-0].active')"
+	ab press ArrowUp >/dev/null 2>&1
+	sleep 0.2
+	expect "ArrowUp selects the previous variation block and updates the board" "(() => { const d=$VI; return d?.dataset.selectedBlock === '0' && document.activeElement?.getAttribute('data-block') === 'line-0' && !!document.querySelector('[data-testid=variant-line-0].active'); })()"
+	ab press ArrowUp >/dev/null 2>&1
+	sleep 0.2
+	expect "ArrowUp selects the played move block" "$VI?.dataset.selectedBlock === 'actual' && document.activeElement?.getAttribute('data-block') === 'actual' && document.querySelector('[data-testid=variant-actual-move]')?.classList.contains('active')"
+	ab press ArrowUp >/dev/null 2>&1
+	sleep 0.2
+	expect "ArrowUp stops at the first block" "$VI?.dataset.selectedBlock === 'actual' && document.activeElement?.getAttribute('data-block') === 'actual'"
+	for _ in 1 2 3 4 5; do ab press ArrowDown >/dev/null 2>&1; sleep 0.15; done
+	expect "ArrowDown stops at the last block" "(() => { const lines=document.querySelectorAll('[data-testid^=variant-line-]').length; const d=$VI; return lines >= 1 && d?.dataset.selectedBlock === String(lines - 1) && document.activeElement?.getAttribute('data-block') === 'line-' + (lines - 1); })()"
+	ab press Escape >/dev/null 2>&1
+	sleep 0.3
+	expect "Escape closes the inspector and returns focus to the opener" "!document.querySelector('[data-testid=variant-inspector]') && document.activeElement?.getAttribute('data-testid') === 'inspect-move-1'"
+	ab click "[data-testid=inspect-move-1]" >/dev/null 2>&1
+	ab wait "[data-testid=variant-inspector]" >/dev/null 2>&1
 	ab click "[data-testid=variant-close]" >/dev/null 2>&1
 	sleep 0.3
 	expect "variant inspector closes cleanly" "!document.querySelector('[data-testid=variant-inspector]')"

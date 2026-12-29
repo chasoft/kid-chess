@@ -43,6 +43,9 @@
 	let maximized = $state(false);
 	let customSize = $state<{ width: number; height: number } | null>(null);
 	let panelEl: HTMLDivElement | undefined = $state();
+	let openerEl: HTMLElement | null = null;
+	let wasOpen = false;
+	let blockEls: HTMLElement[] = [];
 	let resizing = $state(false);
 	let resizeOrigin = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -146,8 +149,23 @@
 		};
 	});
 
+	let loadedKey = '';
+
 	$effect(() => {
-		if (!open) return;
+		if (!open) {
+			loadedKey = '';
+			return;
+		}
+		const fen = baseGame.fen();
+		const key = `${gameType}:${ply}:${fen}`;
+		if (loadedKey === key) {
+			if (cachedLines && cachedLines.length > 0) {
+				lines = cachedLines;
+				loading = false;
+			}
+			return;
+		}
+		loadedKey = key;
 		selectedLine = 0;
 		step = 0;
 		showActual = false;
@@ -157,7 +175,6 @@
 			loading = false;
 			return;
 		}
-		const fen = baseGame.fen();
 		let cancelled = false;
 		loading = true;
 		lines = [];
@@ -206,12 +223,147 @@
 		step = 0;
 	}
 
+	type Block = { kind: 'actual' } | { kind: 'line'; index: number };
+
+	const blocks = $derived.by((): Block[] => {
+		const out: Block[] = [];
+		if (actualMove) out.push({ kind: 'actual' });
+		if (!loading) {
+			for (let i = 0; i < formattedLines.length; i++) out.push({ kind: 'line', index: i });
+		}
+		return out;
+	});
+
+	function blockIndex(): number {
+		if (showActual && actualMove) return blocks.findIndex((b) => b.kind === 'actual');
+		return blocks.findIndex((b) => b.kind === 'line' && b.index === selectedLine);
+	}
+
+	function focusBlock(index: number) {
+		const el = blockEls[index];
+		if (!el) {
+			panelEl?.focus();
+			return;
+		}
+		el.focus();
+		el.scrollIntoView({ block: 'nearest' });
+	}
+
+	function selectBlock(index: number, moveFocus: boolean) {
+		const block = blocks[index];
+		if (!block) return;
+		if (block.kind === 'actual') {
+			showActual = true;
+		} else {
+			showActual = false;
+			selectedLine = block.index;
+			step = formattedLines[block.index]?.steps.length ? 1 : 0;
+		}
+		if (moveFocus) queueMicrotask(() => focusBlock(index));
+	}
+
+	function moveBlock(delta: number) {
+		if (blocks.length === 0) return;
+		const current = blockIndex();
+		let next: number;
+		if (current < 0) {
+			// Selected variation is not on screen yet. Up can still reach the played move.
+			if (delta < 0 && actualMove) next = 0;
+			else next = 0;
+		} else {
+			next = Math.min(blocks.length - 1, Math.max(0, current + delta));
+		}
+		if (next === current) {
+			focusBlock(next);
+			return;
+		}
+		selectBlock(next, true);
+	}
+
+	function jumpStep(end: boolean) {
+		if (showActual) return;
+		step = end ? activeSteps.length : activeSteps.length > 0 ? 1 : 0;
+	}
+
+	function focusables(): HTMLElement[] {
+		if (!panelEl) return [];
+		return [
+			...panelEl.querySelectorAll<HTMLElement>(
+				'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+			)
+		].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+	}
+
 	function onKey(e: KeyboardEvent) {
 		if (!open) return;
-		if (e.key === 'Escape') onclose();
-		else if (e.key === 'ArrowLeft') prevStep();
-		else if (e.key === 'ArrowRight') nextStep();
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			onclose();
+			return;
+		}
+		if (e.key === 'Tab') {
+			const items = focusables();
+			if (items.length === 0) {
+				e.preventDefault();
+				panelEl?.focus();
+				return;
+			}
+			const first = items[0];
+			const last = items[items.length - 1];
+			const active = document.activeElement;
+			if (e.shiftKey && (active === first || !panelEl?.contains(active))) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && (active === last || !panelEl?.contains(active))) {
+				e.preventDefault();
+				first.focus();
+			}
+			return;
+		}
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			moveBlock(e.key === 'ArrowDown' ? 1 : -1);
+		} else if (e.key === 'ArrowLeft') {
+			e.preventDefault();
+			prevStep();
+		} else if (e.key === 'ArrowRight') {
+			e.preventDefault();
+			nextStep();
+		} else if (e.key === 'Home' || e.key === 'End') {
+			e.preventDefault();
+			jumpStep(e.key === 'End');
+		}
 	}
+
+	$effect(() => {
+		if (open && !wasOpen) {
+			openerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			wasOpen = true;
+			queueMicrotask(() => {
+				const index = blockIndex();
+				if (index >= 0) focusBlock(index);
+				else panelEl?.focus();
+			});
+		} else if (!open && wasOpen) {
+			wasOpen = false;
+			const opener = openerEl;
+			openerEl = null;
+			queueMicrotask(() => opener?.focus());
+		}
+	});
+
+	$effect(() => {
+		const count = blocks.length;
+		if (!open || count === 0) return;
+		queueMicrotask(() => {
+			if (!open || !panelEl) return;
+			const active = document.activeElement;
+			if (active && active !== document.body && active !== panelEl && panelEl.contains(active))
+				return;
+			const index = blockIndex();
+			if (index >= 0) focusBlock(index);
+		});
+	});
 
 	const moveLabel = $derived(
 		actualMove
@@ -239,6 +391,9 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label={t('vi.dialog')}
+			tabindex="-1"
+			data-selected-block={showActual ? 'actual' : String(selectedLine)}
+			data-step={String(step)}
 			data-testid="variant-inspector"
 			data-maximized={maximized ? 'true' : 'false'}
 		>
@@ -283,12 +438,18 @@
 					</div>
 				</div>
 
-				<div class="vi-lines-col">
+				<div class="vi-lines-col" role="listbox" aria-label={t('vi.dialog')}>
 					{#if actualMove}
 						<button
 							type="button"
 							class={['vi-actual', { active: showActual }]}
 							data-testid="variant-actual-move"
+							data-block="actual"
+							role="option"
+							aria-selected={showActual}
+							aria-label={`${t('vi.played')} ${moveLabel}`}
+							tabindex={showActual ? 0 : -1}
+							bind:this={blockEls[0]}
 							onclick={() => (showActual = !showActual)}
 						>
 							<span class="vi-tag">{t('vi.played')}</span>
@@ -314,12 +475,28 @@
 								<div
 									class={['vi-line-card', { active: !showActual && selectedLine === li }]}
 									data-testid={'variant-line-' + li}
+									data-block={'line-' + li}
+									role="option"
+									aria-selected={!showActual && selectedLine === li}
+									aria-label={`#${line.multipv} ${formatScore(line.firstPov)} ${line.steps[0]?.label ?? line.move}`}
+									tabindex={!showActual && selectedLine === li ? 0 : -1}
+									bind:this={blockEls[(actualMove ? 1 : 0) + li]}
+									onclick={(e) => {
+										if ((e.target as HTMLElement).closest('.vi-chip')) return;
+										pickLineStep(li, 1);
+									}}
+									onkeydown={(e) => {
+										if (e.key === 'Enter' || e.key === ' ') {
+											e.preventDefault();
+											pickLineStep(li, 1);
+										}
+									}}
 								>
-									<button type="button" class="vi-line-head" onclick={() => pickLineStep(li, 1)}>
+									<div class="vi-line-head">
 										<span class="vi-rank">#{line.multipv}</span>
 										<span class="vi-eval">{formatScore(line.firstPov)}</span>
 										<span class="vi-best">{line.steps[0]?.label ?? line.move}</span>
-									</button>
+									</div>
 									<div class="vi-pv-chips">
 										{#each line.steps as s, si (si)}
 											<button
@@ -640,6 +817,20 @@
 		padding: 0;
 		text-align: left;
 		cursor: pointer;
+	}
+	.vi-line-card:focus,
+	.vi-actual:focus {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.vi-line-card:focus:not(:focus-visible),
+	.vi-actual:focus:not(:focus-visible) {
+		outline: none;
+	}
+	.vi-line-card:focus-visible,
+	.vi-actual:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.vi-rank {
 		font-size: 11px;

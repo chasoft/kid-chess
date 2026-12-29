@@ -48,6 +48,7 @@
 		if (!app.ready) return;
 		const loader = document.getElementById('boot-loader');
 		if (!loader) return;
+		(window as Window & { __kcBootDone?: () => void }).__kcBootDone?.();
 		if (!app.locked) {
 			loader.remove();
 			return;

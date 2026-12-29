@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, chooseGame } from '#lib/url-config.svelte.js';
-	import { pieceSvg } from '#lib/board/pieces.js';
+	import { pieceSvg } from '#lib/board/piece-art.js';
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';

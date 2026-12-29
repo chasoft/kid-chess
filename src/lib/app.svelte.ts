@@ -25,16 +25,38 @@ import type { Config } from '#lib/url-config.js';
 import { normalizeTheme } from '#lib/themes.js';
 
 const ACTIVE_KEY = 'kid-chess-active-profile';
+/** '1' when the active profile has a PIN, so the next start knows before IndexedDB answers. */
+const LOCK_KEY = 'kid-chess-pin-lock';
+
+function storedLock(): boolean {
+	try {
+		return browser && localStorage.getItem(LOCK_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function rememberLock(locked: boolean) {
+	try {
+		localStorage.setItem(LOCK_KEY, locked ? '1' : '0');
+	} catch {
+		// ignore
+	}
+}
 
 class AppState {
-	ready = $state(false);
+	/** Without a PIN the shell may render before profiles load; the board shows meanwhile. */
+	ready = $state(browser && !storedLock());
+	#loaded = $state(false);
 	profiles = $state<Profile[]>([]);
 	activeId = $state<string | null>(null);
 	/** Profiles unlocked with their PIN during this session. */
 	unlocked = $state<string[]>([]);
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
-	locked = $derived(!!this.active?.pinHash && !this.unlocked.includes(this.active.id));
+	locked = $derived(
+		this.#loaded ? !!this.active?.pinHash && !this.unlocked.includes(this.active.id) : storedLock()
+	);
 
 	async load() {
 		if (!browser) return;
@@ -50,12 +72,15 @@ class AppState {
 			const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
 			this.activeId = pick?.id ?? null;
 		} finally {
+			this.#loaded = true;
 			this.ready = true;
+			rememberLock(!!this.active?.pinHash);
 		}
 	}
 
 	async refresh() {
 		this.profiles = await listProfiles();
+		rememberLock(!!this.active?.pinHash);
 		if (this.activeId && !this.profiles.some((p) => p.id === this.activeId)) {
 			this.activeId = this.profiles[0]?.id ?? null;
 		}
@@ -96,6 +121,7 @@ class AppState {
 		} catch {
 			// ignore
 		}
+		rememberLock(!!profile.pinHash);
 	}
 
 	async create(input: ProfileInput) {

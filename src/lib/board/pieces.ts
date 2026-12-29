@@ -1,10 +1,5 @@
 // International Chess piece styles. All sets come from lichess-org/lila (public/piece)
 // under licenses that allow redistribution; see each piece-sets module for credits.
-import { SVG as cburnett } from './piece-sets/cburnett.js';
-import { SVG as chessnut } from './piece-sets/chessnut.js';
-import { SVG as fantasy } from './piece-sets/fantasy.js';
-import { SVG as merida } from './piece-sets/merida.js';
-import { SVG as totoy } from './piece-sets/totoy.js';
 
 export const PIECE_KEYS = [
 	'wK',
@@ -42,28 +37,12 @@ export const PIECE_STYLES: PieceStyleInfo[] = [
 	{ id: 'fantasy', name: 'Fantasy', tagline: 'Ornate carved look' }
 ];
 
-export const PIECE_SET_SVG: Record<PieceStyleId, Record<string, string>> = {
-	cburnett,
-	merida,
-	chessnut,
-	totoy,
-	fantasy
-};
-
-/** Default Classic set, kept for callers that only need one set. */
-export const CHESS_PIECE_SVG = cburnett;
-
 export function isPieceStyleId(value: unknown): value is PieceStyleId {
 	return typeof value === 'string' && (PIECE_STYLE_IDS as readonly string[]).includes(value);
 }
 
 export function normalizePieceStyle(value: unknown): PieceStyleId {
 	return isPieceStyleId(value) ? value : DEFAULT_PIECE_STYLE;
-}
-
-/** SVG markup for a piece, falling back to the Classic set for unknown styles. */
-export function pieceSvg(style: unknown, key: string): string | undefined {
-	return PIECE_SET_SVG[normalizePieceStyle(style)][key] ?? cburnett[key];
 }
 
 export function readStoredPieceStyle(storage: Pick<Storage, 'getItem'> | undefined): PieceStyleId {

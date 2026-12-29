@@ -4,7 +4,8 @@
 	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { clearDefaultGame, readSavedGame } from '#lib/default-game.js';
 	import { app } from '#lib/app.svelte.js';
-	import { PIECE_STYLES, pieceSvg } from '#lib/board/pieces.js';
+	import { PIECE_STYLES } from '#lib/board/pieces.js';
+	import { pieceSvg } from '#lib/board/piece-art.js';
 	import {
 		XIANGQI_BOARD_STYLES,
 		XIANGQI_PIECE_STYLES,

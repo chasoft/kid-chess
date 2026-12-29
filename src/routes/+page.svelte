@@ -28,7 +28,9 @@
 		type VariationBranch
 	} from '#lib/game/variations.js';
 	import { judgeMove, type Judgement } from '#lib/engine/coach.js';
+	import { failure, type EngineStatus } from '#lib/engine/status.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
+	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import OpponentModal from '#lib/components/OpponentModal.svelte';
@@ -84,7 +86,7 @@
 
 	let thinking = $state(false);
 	let engineNote = $state(false);
-	let loadPct = $state<number | null>(null);
+	let engineStatus = $state<Partial<Record<GameType, EngineStatus>>>({});
 	let evalScore = $state<Score | null>(null);
 	const showThreats = $derived(config.threats);
 	type HintTip =
@@ -120,24 +122,35 @@
 
 	function engineFor(type: GameType): Promise<EngineController> {
 		engines[type] ??= (async () => {
-			if (type === 'xiangqi') {
-				loadPct = 0;
-				const { PikafishController } = await import('#lib/engine/pikafish.js');
-				const e = new PikafishController((f) => (loadPct = Math.round(f * 100)));
-				await e.init();
-				loadPct = null;
-				return e;
-			}
-			const { StockfishEngine } = await import('#lib/engine/stockfish.js');
-			const e = new StockfishEngine();
+			const onStatus = (status: EngineStatus) => (engineStatus[type] = status);
+			onStatus({ phase: 'starting' });
+			const e =
+				type === 'xiangqi'
+					? new (await import('#lib/engine/pikafish.js')).PikafishController(onStatus)
+					: new (await import('#lib/engine/stockfish.js')).StockfishEngine(onStatus);
 			await e.init();
 			return e;
 		})().catch((err) => {
 			delete engines[type];
-			loadPct = null;
+			if (engineStatus[type]?.phase !== 'failed') engineStatus[type] = failure(err);
 			throw err;
 		});
 		return engines[type];
+	}
+
+	/** Get the engine ready before it is needed. A failure shows in the engine status. */
+	function warmEngine() {
+		void engineFor(game.gameType).catch(() => undefined);
+	}
+
+	async function retryEngine() {
+		const type = game.gameType;
+		const old = engines[type];
+		delete engines[type];
+		(await old?.catch(() => null))?.terminate();
+		warmEngine();
+		void refreshEval();
+		if (!thinking) void maybeBotMove();
 	}
 
 	const soundOn = $derived(config.sound);
@@ -160,7 +173,13 @@
 	onMount(() => {
 		const unlock = () => unlockAudio();
 		window.addEventListener('pointerdown', unlock, { once: true });
-		return () => window.removeEventListener('pointerdown', unlock);
+		// The computer opens when the player has the second side.
+		if (game.gameType === config.game && !thinking) void maybeBotMove();
+		const warm = setTimeout(warmEngine, 1000);
+		return () => {
+			clearTimeout(warm);
+			window.removeEventListener('pointerdown', unlock);
+		};
 	});
 
 	$effect(() => {
@@ -537,6 +556,7 @@
 		inspectorPly = null;
 		cachedMultiPv = {};
 		version++;
+		warmEngine();
 		void refreshEval();
 		void maybeBotMove();
 	}
@@ -1078,91 +1098,99 @@
 		<h1 class="sr-only">{t('play.board')}</h1>
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label={t('play.board')}>
-			<div
-				class="player-strip clickable"
-				style:width={stripWidthStyle}
-				data-testid="opponent-bar"
-				role="button"
-				tabindex="0"
-				aria-haspopup="dialog"
-				onclick={() => (opponentModalOpen = true)}
-				onkeydown={onStripKey}
-			>
-				<div class="strip-left">
-					{#if mode === 'bot'}
-						<span class="strip-avatar engine" data-testid="engine-avatar" aria-hidden="true">
-							<Icon name="computer" size={22} strokeWidth={1.9} />
-						</span>
-					{:else}
-						<span class="strip-avatar" aria-hidden="true">
-							<BotAvatar variant="hotseat" size={40} />
-						</span>
-					{/if}
-					<div class="strip-meta">
-						<div class="strip-name-row">
-							<strong
-								class="strip-name"
-								data-testid="level-name"
-								data-level={mode === 'bot' ? currentBot.level : undefined}
-							>
-								{mode === 'bot'
-									? botName(currentBot.level)
-									: t('play.player2', { side: sideName(topSide) })}
-							</strong>
-						</div>
-						<div class="strip-sub-row">
-							{#if mode === 'bot'}
-								<span class="elo-chip">~{currentBot.elo}</span>
-								<span class="mini-stars" aria-label={t('play.level', { level: currentBot.level })}>
-									{#each Array.from({ length: currentBot.level }, (_v, idx) => idx) as i (i)}
-										<Icon name="star-filled" size={10} />
-									{/each}
-								</span>
-							{:else}
-								<span class="elo-chip">{t('play.passAndPlay')}</span>
-							{/if}
-							{#if thinking}
-								<span class="thinking-pill badge" data-testid="thinking-badge">
-									<span class="pulse-dot"></span>
-									{t('play.thinking')}
-								</span>
-							{:else if loadPct !== null}
-								<span class="thinking-pill">{t('play.loading', { pct: loadPct })}</span>
-							{:else if engineNote}
-								<span class="thinking-pill warn">{t('play.engineFailed')}</span>
-							{/if}
-							<div class="strip-caps" data-testid="captured">
-								{#each topCaptured as item, i (i)}
-									{#if game.gameType === 'chess'}
-										<img
-											class={['cap-piece', { stacked: item.stacked }]}
-											src={item.url}
-											alt={item.label}
-											title={item.label}
-											data-piece={item.pieceKey}
-											draggable="false"
-										/>
-									{:else}
-										<span
-											class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
-											aria-label={item.label}
-											title={item.label}
-										>
-											{item.glyph}
-										</span>
-									{/if}
-								{/each}
-								{#if topMatLead > 0}
-									<span class="mat-plus">+{topMatLead}</span>
+			<div class="opponent-wrap" style:width={stripWidthStyle}>
+				<div
+					class="player-strip clickable"
+					data-testid="opponent-bar"
+					role="button"
+					tabindex="0"
+					aria-haspopup="dialog"
+					onclick={() => (opponentModalOpen = true)}
+					onkeydown={onStripKey}
+				>
+					<div class="strip-left">
+						{#if mode === 'bot'}
+							<span class="strip-avatar engine" data-testid="engine-avatar" aria-hidden="true">
+								<Icon name="computer" size={22} strokeWidth={1.9} />
+							</span>
+						{:else}
+							<span class="strip-avatar" aria-hidden="true">
+								<BotAvatar variant="hotseat" size={40} />
+							</span>
+						{/if}
+						<div class="strip-meta">
+							<div class="strip-name-row">
+								<strong
+									class="strip-name"
+									data-testid="level-name"
+									data-level={mode === 'bot' ? currentBot.level : undefined}
+								>
+									{mode === 'bot'
+										? botName(currentBot.level)
+										: t('play.player2', { side: sideName(topSide) })}
+								</strong>
+							</div>
+							<div class="strip-sub-row">
+								{#if mode === 'bot'}
+									<span class="elo-chip">~{currentBot.elo}</span>
+									<span
+										class="mini-stars"
+										aria-label={t('play.level', { level: currentBot.level })}
+									>
+										{#each Array.from({ length: currentBot.level }, (_v, idx) => idx) as i (i)}
+											<Icon name="star-filled" size={10} />
+										{/each}
+									</span>
+								{:else}
+									<span class="elo-chip">{t('play.passAndPlay')}</span>
 								{/if}
+								{#if thinking}
+									<span class="thinking-pill badge" data-testid="thinking-badge">
+										<span class="pulse-dot"></span>
+										{t('play.thinking')}
+									</span>
+								{:else if engineNote}
+									<span class="thinking-pill warn">{t('play.engineFailed')}</span>
+								{/if}
+								<div class="strip-caps" data-testid="captured">
+									{#each topCaptured as item, i (i)}
+										{#if game.gameType === 'chess'}
+											<img
+												class={['cap-piece', { stacked: item.stacked }]}
+												src={item.url}
+												alt={item.label}
+												title={item.label}
+												data-piece={item.pieceKey}
+												draggable="false"
+											/>
+										{:else}
+											<span
+												class={['cap-xq-disc', item.victimSide === 'w' ? 'red' : 'black']}
+												aria-label={item.label}
+												title={item.label}
+											>
+												{item.glyph}
+											</span>
+										{/if}
+									{/each}
+									{#if topMatLead > 0}
+										<span class="mat-plus">+{topMatLead}</span>
+									{/if}
+								</div>
 							</div>
 						</div>
 					</div>
+					<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
+						<span>{t('play.change')}</span>
+						<Icon name="chevron-right" size={14} />
+					</span>
 				</div>
-				<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
-					<span>{t('play.change')}</span>
-					<Icon name="chevron-right" size={14} />
-				</span>
+				{#if engineStatus[game.gameType]}
+					<EngineStatusBar
+						status={engineStatus[game.gameType]!}
+						onretry={() => void retryEngine()}
+					/>
+				{/if}
 			</div>
 
 			<div class="stage-row" data-testid="board-stage">
@@ -1835,6 +1863,13 @@
 	}
 
 	.player-strip-shell {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
+	.opponent-wrap {
 		position: relative;
 		width: 100%;
 		max-width: 100%;

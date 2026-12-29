@@ -584,11 +584,73 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=variant-maximize]" >/dev/null 2>&1
 	sleep 0.4
 	expect "VariantInspector maximizes to full viewport with no outer scrollbar" "(() => { const p=document.querySelector('[data-testid=variant-inspector]'); const r=p?.getBoundingClientRect(); return !!p && p.dataset.maximized==='true' && r.width>=1278 && r.height>=798 && p.scrollHeight<=p.clientHeight+1; })()"
+	sleep 0.3
+	expect "maximized 1280x800 board fills its area" "(() => { const area=document.querySelector('[data-testid=variant-inspector] .vi-board-col'); const board=document.querySelector('[data-testid=variant-board-wrap]'); const canvas=board?.querySelector('canvas'); const p=document.querySelector('[data-testid=variant-inspector]'); if(!area||!board||!canvas||!p) return false; const a=area.getBoundingClientRect(); const b=board.getBoundingClientRect(); const c=canvas.getBoundingClientRect(); const side=Math.min(b.width,b.height); const fit=Math.min(a.width,a.height); return side >= fit*0.95 && Math.abs(c.width-b.width)<=2 && Math.abs(c.height-b.height)<=2 && p.scrollHeight<=p.clientHeight+1 && p.scrollWidth<=p.clientWidth+1; })()"
+	ab set viewport 1024 768 >/dev/null 2>&1
+	sleep 0.6
+	expect "maximized 1024x768 board fills its area" "(() => { const area=document.querySelector('[data-testid=variant-inspector] .vi-board-col'); const board=document.querySelector('[data-testid=variant-board-wrap]'); const canvas=board?.querySelector('canvas'); const p=document.querySelector('[data-testid=variant-inspector]'); if(!area||!board||!canvas||!p) return false; const a=area.getBoundingClientRect(); const b=board.getBoundingClientRect(); const c=canvas.getBoundingClientRect(); const side=Math.min(b.width,b.height); const fit=Math.min(a.width,a.height); return p.dataset.maximized==='true' && side >= fit*0.95 && Math.abs(c.width-b.width)<=2 && Math.abs(c.height-b.height)<=2 && p.scrollHeight<=p.clientHeight+1 && p.scrollWidth<=p.clientWidth+1; })()"
+	ab set viewport 390 844 >/dev/null 2>&1
+	sleep 0.6
+	expect "390x844 inspector stacks board above variations at full width" "(() => { const area=document.querySelector('[data-testid=variant-inspector] .vi-board-col'); const board=document.querySelector('[data-testid=variant-board-wrap]'); const lines=document.querySelector('[data-testid=variant-inspector] .vi-lines-col'); const canvas=board?.querySelector('canvas'); const p=document.querySelector('[data-testid=variant-inspector]'); if(!area||!board||!lines||!canvas||!p) return false; const a=area.getBoundingClientRect(); const b=board.getBoundingClientRect(); const l=lines.getBoundingClientRect(); const c=canvas.getBoundingClientRect(); return b.width >= a.width*0.95 && b.bottom <= l.top + 2 && Math.abs(b.width-b.height)<=2 && Math.abs(c.width-b.width)<=2 && p.scrollHeight<=p.clientHeight+1 && p.scrollWidth<=p.clientWidth+1; })()"
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.5
 	ab click "[data-testid=variant-maximize]" >/dev/null 2>&1
 	sleep 0.3
 	expect "VariantInspector restores cleanly from maximized state" "document.querySelector('[data-testid=variant-inspector]')?.dataset.maximized === 'false'"
 	ab click "[data-testid=variant-close]" >/dev/null 2>&1
 	sleep 0.3
+
+	# Closing the inspector must not blank the main board (shared Pixi textures)
+	ab set viewport 1280 800 >/dev/null 2>&1
+	ab eval "(() => { if (window.__kcWarnHooked) { window.__kcTexWarn = 0; return true; } window.__kcWarnHooked = true; window.__kcTexWarn = 0; const ow = console.warn.bind(console); console.warn = (...a) => { if (a.some(x => String(x).includes('destroyed while still bound'))) window.__kcTexWarn++; return ow(...a); }; return true; })()" >/dev/null 2>&1
+	board_pixels_ok() {
+		local ready shot rect
+		ready="$(ab eval "(() => { const c=[...document.querySelectorAll('[data-testid=board-canvas]')].find(x => !x.closest('[data-testid=variant-inspector]')); return !!c && c.dataset.boardReady==='true' && Number(c.dataset.pieces||0) > 0; })()" 2>&1 | tail -n 1)"
+		[ "$ready" = "true" ] || { echo false; return; }
+		rect="$(ab eval "(() => { const c=[...document.querySelectorAll('[data-testid=board-canvas]')].find(x => !x.closest('[data-testid=variant-inspector]')); const r=c.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)].join(','); })()" 2>&1 | tail -n 1 | tr -d '"')"
+		shot="$LOG_DIR/kc22-board.png"
+		ab screenshot "$shot" >/dev/null 2>&1
+		python3 - "$shot" "$rect" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+x, y, w, h = [int(v) for v in sys.argv[2].split(",")]
+crop = im.crop((x, y, x + w, y + h))
+colors = crop.getcolors(w * h) or []
+print("true" if len(colors) > 80 else "false")
+PY
+	}
+
+	inspector_cycle() { # inspector_cycle <game>
+		local game="$1"
+		ab click "[data-testid=game-$game]" >/dev/null 2>&1
+		sleep 0.6
+		ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
+		sleep 0.3
+		ab click "[data-testid=new-game]" >/dev/null 2>&1
+		sleep 0.4
+		if [ "$game" = xiangqi ]; then play_move h2 e2; else play_move e2 e4; fi
+		sleep 0.4
+		local before
+		before="$(ab eval "document.querySelectorAll('canvas').length" 2>&1 | tail -n 1)"
+		for _ in 1 2 3; do
+			ab click "[data-testid=inspect-move-1]" >/dev/null 2>&1
+			ab wait "[data-testid=variant-inspector]" >/dev/null 2>&1
+			sleep 0.7
+			ab click "[data-testid=variant-close]" >/dev/null 2>&1
+			sleep 0.5
+		done
+		local pix
+		pix="$(board_pixels_ok)"
+		if [ "$pix" = "true" ]; then expect "$game main board still renders pieces after opening and closing the inspector" "true"; else expect "$game main board still renders pieces after opening and closing the inspector" "false"; fi
+		local after warns
+		after="$(ab eval "document.querySelectorAll('canvas').length" 2>&1 | tail -n 1)"
+		if [ "$after" = "$before" ]; then expect "$game inspector open/close does not leak canvases" "true"; else expect "$game inspector open/close does not leak canvases" "false"; fi
+		warns="$(ab eval "window.__kcTexWarn || 0" 2>&1 | tail -n 1 | tr -d '\"')"
+		if [ "$warns" = "0" ]; then expect "$game inspector close logs no destroyed-while-bound texture warnings" "true"; else expect "$game inspector close logs no destroyed-while-bound texture warnings" "false"; fi
+	}
+	inspector_cycle xiangqi
+	inspector_cycle chess
 
 	# Live thinking arrow fires during bot search in Chess
 	ab click "[data-testid=mode-bot]" >/dev/null 2>&1

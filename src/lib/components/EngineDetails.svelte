@@ -41,6 +41,8 @@
 	function errorText(message: string): string {
 		if (message === 'offline' || message === 'stalled' || message === 'error')
 			return t(('engine.' + message) as MessageKey);
+		// A failed Cờ Úp start already says which step failed; show it as it is.
+		if (message.startsWith('Cờ Úp engine failed')) return message;
 		// Raw browser exceptions, often minified, mean nothing to a kid or parent.
 		if (technical(message)) return t('doctor.storageError');
 		return message;

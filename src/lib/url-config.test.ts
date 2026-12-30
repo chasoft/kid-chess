@@ -25,7 +25,8 @@ const fallback: Config = {
 	xqpieces: 'classic-wood',
 	xqboard: 'double-frame',
 	lang: 'vi',
-	mode: 'system'
+	mode: 'system',
+	updates: 'open'
 };
 
 describe('url config', () => {

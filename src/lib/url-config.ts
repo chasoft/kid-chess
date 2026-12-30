@@ -7,6 +7,7 @@ import {
 } from '#lib/board/xiangqi-styles.js';
 import { isColorMode, type ColorMode } from '#lib/color-mode.js';
 import { isLocale, type Locale } from '#lib/i18n/types.js';
+import { isUpdateMode, type UpdateMode } from '#lib/pwa.svelte.js';
 import { isGameType, isThemeId, type GameType, type ThemeId } from '#lib/types.js';
 
 export type PlayMode = 'bot' | 'local';
@@ -28,6 +29,7 @@ export interface Config {
 	xqboard: XiangqiBoardStyleId;
 	lang: Locale;
 	mode: ColorMode;
+	updates: UpdateMode;
 }
 
 export type ConfigKey = keyof Config;
@@ -46,7 +48,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'xqpieces',
 	'xqboard',
 	'lang',
-	'mode'
+	'mode',
+	'updates'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -75,7 +78,8 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	xqpieces: pick(isXiangqiPieceStyleId),
 	xqboard: pick(isXiangqiBoardStyleId),
 	lang: pick(isLocale),
-	mode: pick(isColorMode)
+	mode: pick(isColorMode),
+	updates: pick(isUpdateMode)
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { version } from '$app/env';
 	import { pwa } from '#lib/pwa.svelte.js';
+	import { config } from '#lib/url-config.svelte.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import Icon from './Icon.svelte';
 
@@ -10,9 +11,6 @@
 
 	function toggle() {
 		open = !open;
-		if (open) {
-			pwa.blocked = false;
-		}
 	}
 
 	function later() {
@@ -74,10 +72,7 @@
 					</p>
 				{/if}
 				<p>{t('update.currentVersion', { version })}</p>
-				<p>{t('update.nextOpen')}</p>
-				{#if pwa.blocked}<p class="warn" data-testid="update-blocked">
-						{t('update.closeTab')}
-					</p>{/if}
+				<p>{config.updates === 'press' ? t('update.onlyPressed') : t('update.nextOpen')}</p>
 				{#if pwa.applying}<p data-testid="update-applying">{t('update.applying')}</p>{/if}
 				<div class="actions">
 					<button type="button" data-testid="update-later" onclick={later}>
@@ -161,10 +156,6 @@
 	}
 	.title {
 		font-weight: 800;
-	}
-	.warn {
-		color: var(--danger);
-		font-weight: 700;
 	}
 	.actions {
 		display: flex;

@@ -56,6 +56,9 @@ export const config: Config = {
 	},
 	get mode() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).mode;
+	},
+	get updates() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).updates;
 	}
 };
 

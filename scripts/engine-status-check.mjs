@@ -16,9 +16,11 @@ const TYPES = {
 	png: 'image/png',
 	webp: 'image/webp'
 };
+let engineDelay = 0;
 const server = createServer(async (req, res) => {
 	const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
 	let body, type;
+	if (engineDelay && path.startsWith('/engines/')) await sleep(engineDelay);
 	try {
 		body = await readFile(join('build', path));
 		type = TYPES[path.split('.').pop()] ?? 'application/octet-stream';
@@ -166,6 +168,58 @@ for (const [w, h, mobile] of [
 			await send('Target.disposeBrowserContext', { browserContextId: t.browserContextId });
 		}
 	}
+}
+
+// Spinner while the engine starts (engine files delayed).
+for (const [w, h, mobile] of [
+	[390, 844, true],
+	[1280, 800, false]
+]) {
+	const t = await tab();
+	engineDelay = 6000;
+	await send(
+		'Emulation.setDeviceMetricsOverride',
+		{ width: w, height: h, deviceScaleFactor: 1, mobile },
+		t.sessionId
+	);
+	await send('Page.navigate', { url: base + '/?game=chess&play=bot&lang=vi' }, t.sessionId);
+	const SPIN =
+		"(() => { const bar = document.querySelector('[data-testid=engine-status]'); if (!bar) return null; const sp = bar.querySelector('.spinner'); return { phase: bar.dataset.phase, spinner: !!sp, anim: sp ? getComputedStyle(sp).animationName + ' ' + getComputedStyle(sp).animationPlayState : null, text: bar.innerText.trim() }; })()";
+	let m = null;
+	for (let i = 0; i < 80; i++) {
+		await sleep(150);
+		m = await t.ev(SPIN);
+		if (m && m.phase === 'starting') break;
+	}
+	const label = 'spinner ' + w + ' vi';
+	const shown = !!m && m.phase === 'starting' && m.spinner && /^spin running$/.test(m.anim ?? '');
+	if (shots) {
+		const shot = await send('Page.captureScreenshot', {}, t.sessionId);
+		await writeFile(
+			join(out, 'spinner-' + (w === 390 ? 'phone' : 'desktop') + '-vi.png'),
+			Buffer.from(shot.data, 'base64')
+		);
+	}
+	engineDelay = 0;
+	let gone = false;
+	for (let i = 0; i < 120; i++) {
+		await sleep(250);
+		const n = await t.ev(SPIN);
+		if (n && n.phase === 'ready') {
+			gone = !n.spinner;
+			break;
+		}
+		if (!n && (await t.ev("!document.querySelector('[data-testid=engine-status] .spinner')"))) {
+			gone = true;
+			break;
+		}
+	}
+	const ok = shown && gone;
+	if (!ok) bad++;
+	console.log(
+		(ok ? 'PASS ' : 'FAIL ') + label + ' ' + JSON.stringify({ starting: m, goneWhenReady: gone })
+	);
+	await send('Target.disposeBrowserContext', { browserContextId: t.browserContextId });
 }
 console.log(bad ? 'FAILED ' + bad : 'ALL PASS');
 ws.close();

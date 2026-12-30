@@ -35,7 +35,9 @@
 		<div class="line">
 			<span role="status">{busy ? '' : text}</span>
 			{#if busy}
-				<span>{text}</span>
+				<span>
+					{text}{#if status.phase === 'starting'}<i class="spinner" aria-hidden="true"></i>{/if}
+				</span>
 				{#if status.phase === 'download'}<b>{Math.floor(share * 100)}%</b>{/if}
 			{:else}
 				<div class="actions">
@@ -116,6 +118,25 @@
 
 	.line span:empty {
 		display: none;
+	}
+
+	/* Only transform animates, so it keeps turning while the main thread is busy. */
+	.spinner {
+		display: inline-block;
+		width: 14px;
+		height: 14px;
+		margin-left: 8px;
+		vertical-align: -2px;
+		border: 2px solid var(--border-strong);
+		border-top-color: var(--accent);
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.actions {

@@ -120,7 +120,7 @@
 
 	<div class="page-scroll" bind:this={body}>
 		<div
-			class={['page-inner', { wide: tab === 'appearance' }]}
+			class={['page-inner', { wide: tab === 'appearance' || tab === 'engines' }]}
 			role="tabpanel"
 			id="settings-panel"
 			aria-labelledby="settings-tab-{tab}"

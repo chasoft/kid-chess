@@ -98,6 +98,7 @@ class AppState {
 			side: 'w',
 			flip: false,
 			threats: false,
+			annotate: false,
 			think: true,
 			sound: p?.soundEnabled ?? true,
 			theme: p ? normalizeTheme(p.theme) : readStoredTheme(store),

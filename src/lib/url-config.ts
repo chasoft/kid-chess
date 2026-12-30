@@ -30,6 +30,7 @@ export interface Config {
 	lang: Locale;
 	mode: ColorMode;
 	updates: UpdateMode;
+	annotate: boolean;
 }
 
 export type ConfigKey = keyof Config;
@@ -49,7 +50,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'xqboard',
 	'lang',
 	'mode',
-	'updates'
+	'updates',
+	'annotate'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -79,7 +81,8 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	xqboard: pick(isXiangqiBoardStyleId),
 	lang: pick(isLocale),
 	mode: pick(isColorMode),
-	updates: pick(isUpdateMode)
+	updates: pick(isUpdateMode),
+	annotate: bool
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

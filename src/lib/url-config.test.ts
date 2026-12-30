@@ -18,6 +18,7 @@ const fallback: Config = {
 	side: 'w',
 	flip: false,
 	threats: false,
+	annotate: false,
 	think: true,
 	sound: true,
 	theme: 'classic-wood',

@@ -9,20 +9,41 @@
 		xiangqiPieceDataUrl
 	} from './xiangqi-styles.js';
 	import type { PieceView } from '#lib/game/types.js';
+	import type { Mark, Note, NoteColor } from '#lib/annotate/model.js';
 
 	let {
 		board: view,
 		ontap,
 		ondrop,
 		onresize,
-		active = true
+		active = true,
+		notes,
+		annotate = false,
+		noteColor = 'green',
+		noteMark = null,
+		onnotearrow,
+		onnotemark
 	}: {
-		active?: boolean;
 		board: BoardState;
 		ontap: BoardCallbacks['onTap'];
 		ondrop: BoardCallbacks['onDrop'];
 		onresize?: BoardCallbacks['onResize'];
+		active?: boolean;
+		/** Annotations of the shown position; the drawing layer loads only when there are some. */
+		notes?: readonly Note[];
+		annotate?: boolean;
+		noteColor?: NoteColor;
+		noteMark?: Mark | null;
+		onnotearrow?: (from: string, to: string) => void;
+		onnotemark?: (square: string, mark: Mark) => void;
 	} = $props();
+
+	const loadLayer = () => import('#lib/annotate/AnnotateLayer.svelte');
+	let Layer = $state.raw<Awaited<ReturnType<typeof loadLayer>>['default'] | null>(null);
+	const wantsLayer = $derived(annotate || !!notes?.length);
+	$effect(() => {
+		if (wantsLayer && !Layer) void loadLayer().then((m) => (Layer = m.default));
+	});
 
 	const FILES = 'abcdefghi';
 	let art = $state.raw<typeof import('./piece-art.js') | null>(null);
@@ -279,6 +300,17 @@
 				{/each}
 			{/if}
 		</div>
+	{/if}
+	{#if Layer && wantsLayer}
+		<Layer
+			{host}
+			notes={notes ?? []}
+			active={annotate}
+			color={noteColor}
+			mark={noteMark}
+			onarrow={(from: string, to: string) => onnotearrow?.(from, to)}
+			onmark={(square: string, mark: Mark) => onnotemark?.(square, mark)}
+		/>
 	{/if}
 	{#if failed}
 		<p class="notice">{t('board.failed')}</p>

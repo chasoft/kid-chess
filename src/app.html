@@ -32,7 +32,7 @@
 				// Remembered game: open it before paint so the chooser never flashes.
 				if (location.pathname === '/' && !q.has('game') && q.get('choose') !== '1') {
 					var savedGame = localStorage.getItem('kid-chess-default-game');
-					if (savedGame === 'chess' || savedGame === 'xiangqi') {
+					if (savedGame === 'chess' || savedGame === 'xiangqi' || savedGame === 'jieqi') {
 						q.set('game', savedGame);
 						history.replaceState(history.state, '', '/?' + q.toString());
 					}

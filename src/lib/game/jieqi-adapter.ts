@@ -1,0 +1,178 @@
+import type { GameType } from '#lib/types.js';
+import {
+	JieqiGame,
+	coords,
+	engineFen,
+	randomSetup,
+	squareName,
+	type JieqiPublicView,
+	type JieqiRole,
+	type JieqiSetup
+} from './jieqi.js';
+import type { GameAdapter, GameStatus, MoveOption, PieceView, PlayedMove, Side } from './types.js';
+
+/** Jieqi roles as the xiangqi board's piece letters. */
+export const JIEQI_LETTER: Record<JieqiRole, string> = {
+	king: 'k',
+	advisor: 'a',
+	elephant: 'b',
+	horse: 'n',
+	rook: 'r',
+	cannon: 'c',
+	pawn: 'p'
+};
+
+/** Role of a face-down piece on the board. */
+export const FACE_DOWN = 'x';
+
+/** Saved hidden setup is well formed: 32 pieces, both generals face-up squares included. */
+export function isJieqiSetup(value: unknown): value is JieqiSetup {
+	if (!value || typeof value !== 'object') return false;
+	const pieces = (value as JieqiSetup).pieces;
+	if (!pieces || typeof pieces !== 'object') return false;
+	const entries = Object.entries(pieces);
+	return (
+		entries.length === 32 &&
+		entries.every(
+			([sq, p]) =>
+				coords(sq) !== null &&
+				!!p &&
+				(p.side === 'w' || p.side === 'b') &&
+				typeof p.role === 'string' &&
+				p.role in JIEQI_LETTER
+		)
+	);
+}
+
+/**
+ * Cờ Úp as a board game. Everything the board and panels read comes from the public view:
+ * face-down pieces have role `x` and never carry their identity.
+ */
+export class JieqiAdapter implements GameAdapter {
+	readonly gameType: GameType = 'jieqi';
+	readonly files = 9;
+	readonly ranks = 10;
+	readonly intersections = true;
+	private game: JieqiGame;
+	private moves: PlayedMove[] = [];
+
+	constructor(setup: JieqiSetup = randomSetup()) {
+		this.game = new JieqiGame(setup);
+	}
+
+	/** Hidden setup, saved with the ongoing game so a reload keeps the same shuffle. */
+	get setup(): JieqiSetup {
+		return this.game.setup;
+	}
+
+	publicView(): JieqiPublicView {
+		return this.game.publicView();
+	}
+
+	turn(): Side {
+		return this.game.turn();
+	}
+
+	pieces(): PieceView[] {
+		return this.game.publicView().pieces.map((p) => ({
+			square: p.square,
+			side: p.side,
+			role: p.faceDown ? FACE_DOWN : JIEQI_LETTER[p.role!],
+			faceDown: p.faceDown
+		}));
+	}
+
+	pieceAt(square: string): PieceView | null {
+		return this.pieces().find((p) => p.square === square) ?? null;
+	}
+
+	coords(square: string) {
+		return coords(square);
+	}
+
+	squareAt(file: number, rank: number): string {
+		return squareName(file, rank);
+	}
+
+	private options(moves: { uci: string; from: string; to: string }[]): MoveOption[] {
+		return moves.map((m) => ({ ...m, capture: this.game.pieceAt(m.to) !== null }));
+	}
+
+	legalMovesFrom(square: string): MoveOption[] {
+		return this.options(this.game.legalMovesFrom(square));
+	}
+
+	legalMoves(): MoveOption[] {
+		return this.options(this.game.legalMoves());
+	}
+
+	needsPromotion(): boolean {
+		return false;
+	}
+
+	play(uci: string): PlayedMove | null {
+		const m = this.game.play(uci);
+		if (!m) return null;
+		const played: PlayedMove = {
+			uci: m.uci,
+			from: m.from,
+			to: m.to,
+			label: m.uci + (m.revealed ? '=' + JIEQI_LETTER[m.revealed] : ''),
+			side: m.side,
+			captured: m.captured
+				? {
+						square: m.to,
+						side: m.captured.side,
+						role: m.captured.role ? JIEQI_LETTER[m.captured.role] : FACE_DOWN,
+						faceDown: m.captured.faceDown
+					}
+				: null,
+			castle: false,
+			check: m.check,
+			revealed: m.revealed ? JIEQI_LETTER[m.revealed] : null
+		};
+		this.moves.push(played);
+		return played;
+	}
+
+	undo(): PlayedMove | null {
+		if (!this.game.undo()) return null;
+		return this.moves.pop() ?? null;
+	}
+
+	history(): PlayedMove[] {
+		return this.moves;
+	}
+
+	lastMove() {
+		const last = this.moves.at(-1);
+		return last ? { from: last.from, to: last.to } : null;
+	}
+
+	/** Public jieqi FEN: the engine input. */
+	fen(): string {
+		return engineFen(this.game.publicView());
+	}
+
+	status(): GameStatus {
+		const s = this.game.status();
+		return {
+			over: s.over,
+			winner: s.winner,
+			reason: s.over ? (s.check ? 'checkmate' : 'stalemate') : null,
+			check: s.check
+		};
+	}
+
+	checkedKing(): string | null {
+		if (!this.game.inCheckNow()) return null;
+		const side = this.game.turn();
+		return this.pieces().find((p) => p.side === side && p.role === 'k')?.square ?? null;
+	}
+
+	captured(): Record<Side, string[]> {
+		const out: Record<Side, string[]> = { w: [], b: [] };
+		for (const m of this.moves) if (m.captured) out[m.side].push(m.captured.role);
+		return out;
+	}
+}

@@ -208,7 +208,9 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	expect "phone game toggle switches Chess and Xiangqi" "document.querySelector('[data-testid=board-canvas]').dataset.game !== '$G0'"
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 	sleep 0.9
-	expect "phone game toggle switches back" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
+	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+	sleep 0.9
+	expect "phone game toggle cycles through all three games and back" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1

@@ -288,7 +288,18 @@
 					</g>
 					{#each view.pieces as piece (piece.square)}
 						{@const p = xqPlaceholderPiece(piece)}
-						<image href={p.href} x={p.x} y={p.y} width={XQ_CELL * 1.18} height={XQ_CELL * 1.18} />
+						{#if piece.faceDown}
+							<circle
+								cx={p.x + XQ_CELL * 0.59}
+								cy={p.y + XQ_CELL * 0.56}
+								r={XQ_CELL * 0.5}
+								fill={piece.side === 'w' ? '#9e2b24' : '#1d262e'}
+								stroke="#fff6e0"
+								stroke-width="3"
+							/>
+						{:else}
+							<image href={p.href} x={p.x} y={p.y} width={XQ_CELL * 1.18} height={XQ_CELL * 1.18} />
+						{/if}
 					{/each}
 				</svg>
 			{:else}

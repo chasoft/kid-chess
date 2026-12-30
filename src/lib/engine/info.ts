@@ -1,6 +1,6 @@
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { stockfishPacks } from './packs.js';
+import { jieqiPack, stockfishPacks } from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -47,6 +47,17 @@ export function engineCards(): EngineInfoCard[] {
 			files: [xiangqi + '.js', xiangqi + '.wasm', PIKAFISH + 'pikafish-w256.nnue'],
 			license: 'AGPL-3.0',
 			source: 'https://github.com/official-pikafish/Pikafish'
+		},
+		{
+			game: 'jieqi',
+			name: 'PikaJieQi',
+			package: 'pikafish-jieqi-wasm',
+			version: 'mistboard-2026-09-20',
+			bytes: jieqiPack().files.reduce((n, f) => n + f.size, 0),
+			mode: 'threads',
+			files: jieqiPack().files.map((f) => f.url),
+			license: 'GPL-3.0',
+			source: 'https://github.com/brianhliou/pikafish-jieqi-wasm'
 		}
 	];
 }

@@ -54,7 +54,9 @@
 	const game = $derived<GameType>(
 		params.get('game') === 'chess' || params.get('game') === 'xiangqi'
 			? (params.get('game') as GameType)
-			: config.game
+			: config.game === 'chess'
+				? 'chess'
+				: 'xiangqi'
 	);
 	const shelf = $derived<ShelfId | null>(
 		SHELVES.includes(params.get('shelf') as ShelfId) ? (params.get('shelf') as ShelfId) : null

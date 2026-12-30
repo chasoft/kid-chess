@@ -40,6 +40,8 @@ export interface OngoingGame {
 	updatedAt: string;
 	/** Board annotations per position. */
 	notes?: NoteBook;
+	/** Cờ Úp: the hidden starting shuffle, so a reload keeps the same pieces. */
+	setup?: unknown;
 }
 
 export const db = new KidChessDB();

@@ -62,7 +62,7 @@
 			files: Number(d.files),
 			ranks: Number(d.ranks),
 			flipped: d.flipped === 'true',
-			xq: d.game === 'xiangqi'
+			xq: d.game !== 'chess'
 		};
 	}
 

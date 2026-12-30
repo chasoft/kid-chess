@@ -31,6 +31,21 @@
 		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'r'), x: 8, y: 42, s: 20 }
 	]);
 
+	const upPieces = $derived([
+		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'k'), x: 40, y: 2, s: 20 },
+		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k'), x: 44, y: 50, s: 22 },
+		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'n'), x: 70, y: 34, s: 20 }
+	]);
+	const downPieces: { side: 'red' | 'black'; x: number; y: number; s: number }[] = [
+		{ side: 'black', x: 8, y: 4, s: 20 },
+		{ side: 'black', x: 68, y: 0, s: 21 },
+		{ side: 'black', x: 20, y: 20, s: 19 },
+		{ side: 'black', x: 56, y: 18, s: 19 },
+		{ side: 'red', x: 10, y: 46, s: 21 },
+		{ side: 'red', x: 26, y: 34, s: 19 },
+		{ side: 'red', x: 72, y: 52, s: 20 }
+	];
+
 	let remember = $state(readRememberChoice());
 
 	function pick(game: GameType) {
@@ -94,6 +109,30 @@
 				<span class="copy">
 					<strong>{t('game.xiangqi')}</strong>
 					<span>{t('chooser.xiangqiTag')}</span>
+				</span>
+			</button>
+
+			<button
+				type="button"
+				class="choice jieqi"
+				data-testid="choose-jieqi"
+				onclick={() => pick('jieqi')}
+			>
+				<span class="scene" aria-hidden="true">
+					<span class="tilt xq-board">
+						{#each upPieces as p, i (i)}
+							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;width:{p.s}%" />
+						{/each}
+						{#each downPieces as p, i (i)}
+							<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;width:{p.s}%"></span>
+						{/each}
+					</span>
+					<span class="river"><span>楚河</span><span>漢界</span></span>
+				</span>
+				<span class="shade"></span>
+				<span class="copy">
+					<strong>{t('game.jieqi')}</strong>
+					<span>{t('chooser.jieqiTag')}</span>
 				</span>
 			</button>
 		</div>
@@ -182,7 +221,7 @@
 		width: 100%;
 		flex: 0 1 auto;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(3, 1fr);
 		gap: clamp(12px, 1.6vw, 24px);
 	}
 	.choice {
@@ -263,6 +302,22 @@
 		opacity: 0.78;
 		letter-spacing: 0.2em;
 	}
+	.tilt .down {
+		position: absolute;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		box-sizing: border-box;
+		border: 2px solid rgba(255, 248, 230, 0.75);
+		box-shadow:
+			inset 0 0 0 3px rgba(255, 248, 230, 0.35),
+			0 8px 6px rgba(30, 16, 4, 0.35);
+	}
+	.tilt .down.red {
+		background: radial-gradient(circle at 38% 32%, #d9564a, #9e2b24 70%);
+	}
+	.tilt .down.black {
+		background: radial-gradient(circle at 38% 32%, #4a5560, #1d262e 70%);
+	}
 	.tilt img {
 		position: absolute;
 		height: auto;
@@ -323,7 +378,7 @@
 		}
 		.choices {
 			grid-template-columns: 1fr;
-			gap: 12px;
+			gap: 10px;
 		}
 		.choice {
 			height: auto;
@@ -334,7 +389,7 @@
 			flex: 1 1 auto;
 			min-height: 0;
 			max-height: 760px;
-			grid-template-rows: 1fr 1fr;
+			grid-template-rows: repeat(3, 1fr);
 		}
 		.tilt {
 			transform: perspective(900px) rotateX(24deg) rotateZ(-6deg) scale(1.12);
@@ -351,7 +406,7 @@
 			display: none; /* the top bar already says aChess */
 		}
 		.choices {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: repeat(3, 1fr);
 		}
 		.choice {
 			min-height: 0;

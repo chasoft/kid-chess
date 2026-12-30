@@ -42,7 +42,7 @@
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { db, type OngoingGame } from '#lib/db.js';
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
-	import { createGame } from '#lib/game/index.js';
+	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
 	import type { GameAdapter, PlayedMove, Side } from '#lib/game/types.js';
 	import {
 		addVariationMove,
@@ -68,7 +68,7 @@
 		emptyCounts,
 		type EvalPoint
 	} from '#lib/analytics/analytics.js';
-	import type { Game, GameType } from '#lib/types.js';
+	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
 	import { getLevel } from '#lib/engine/levels.js';
 	import { hangingPieces } from '#lib/engine/threats.js';
 	import {
@@ -219,6 +219,9 @@
 	let cachedMultiPv = $state<Record<number, EngineLine[]>>({});
 
 	const engineFor = (type: GameType) => engineManager.engineFor(type);
+	/** Cờ Úp: no coach review, eval bar or threat view yet; hints and the bot stay. */
+	const jieqi = $derived(game.gameType === 'jieqi');
+	const xiangqiLike = $derived(game.gameType !== 'chess');
 
 	/** Get the engine ready before it is needed. A failure shows in the engine status. */
 	function warmEngine() {
@@ -233,7 +236,7 @@
 
 	$effect(() => {
 		const sync = () => {
-			for (const g of ['chess', 'xiangqi'] as GameType[]) {
+			for (const g of GAME_TYPES) {
 				const st = engineManager.records[g].status;
 				if (st) engineStatus[g] = st;
 			}
@@ -248,7 +251,8 @@
 	$effect(() => {
 		playHeader.active = active;
 		playHeader.gameType = gameType;
-		playHeader.toggleGame = () => void choose(gameType === 'chess' ? 'xiangqi' : 'chess');
+		playHeader.toggleGame = () =>
+			void choose(GAME_TYPES[(GAME_TYPES.indexOf(gameType) + 1) % GAME_TYPES.length]);
 		return () => (playHeader.active = false);
 	});
 
@@ -340,7 +344,7 @@
 		}
 		const saved = await loadOngoing(pid, gt).catch(() => null);
 		if (key !== slotKey) return;
-		game = createGame(gt, saved?.startFen);
+		game = createGame(gt, saved?.startFen, saved?.setup);
 		for (const uci of saved?.moves ?? []) game.play(uci);
 		resetRound();
 		if (saved) restoreOngoing(saved);
@@ -416,7 +420,8 @@
 					level,
 					side: kidSide,
 					updatedAt: new Date().toISOString(),
-					notes: storeNotes(noteState.book)
+					notes: storeNotes(noteState.book),
+					setup: jieqiSetupOf(game)
 				});
 		} catch {
 			// Storage unavailable: the game stays in memory.
@@ -483,7 +488,8 @@
 			history,
 			viewPly ?? history.length,
 			activeBranch,
-			activeBranchStep
+			activeBranchStep,
+			jieqiSetupOf(game)
 		);
 	});
 
@@ -498,7 +504,7 @@
 	});
 
 	const sideName = (side: Side) =>
-		game.gameType === 'xiangqi'
+		xiangqiLike
 			? side === 'w'
 				? t('side.red')
 				: t('side.black')
@@ -534,7 +540,7 @@
 		p: 'xq.soldier'
 	};
 	function capturedLabel(victimSide: Side, role: string): string {
-		const xq = game.gameType === 'xiangqi';
+		const xq = xiangqiLike;
 		const side = xq ? (victimSide === 'w' ? t('side.red') : t('side.black')) : sideName(victimSide);
 		const key = (xq ? XQ_KEYS : PIECE_KEYS)[role];
 		return t('captured.label', { side, piece: key ? t(key) : role });
@@ -610,7 +616,7 @@
 			flipped,
 			hintArrow,
 			thinkingArrow: showThinkingArrow ? thinkingArrow : null,
-			threats: showThreats ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
+			threats: showThreats && !jieqi ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
 			ply: g.history().length,
 			over: !viewingHistory && st.over && st.reason === 'checkmate'
 		};
@@ -732,7 +738,8 @@
 			history,
 			parentPly,
 			activeBranch,
-			activeBranch ? activeBranchStep : 0
+			activeBranch ? activeBranchStep : 0,
+			jieqiSetupOf(game)
 		);
 		const played = clone.play(uci);
 		if (!played) return;
@@ -826,6 +833,7 @@
 	}
 
 	function refreshEval() {
+		if (game.gameType === 'jieqi') return;
 		pending.push(runRefreshEval());
 	}
 
@@ -858,6 +866,7 @@
 	}
 
 	function reviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
+		if (game.gameType === 'jieqi') return;
 		pending.push(runReviewMove(beforeFen, played, mover));
 	}
 
@@ -983,7 +992,8 @@
 				targetType,
 				targetMoves,
 				a.pv.length ? a.pv : [a.bestMove],
-				4
+				4,
+				jieqiSetupOf(game)
 			);
 			const first = pvSteps[0]?.label ?? a.bestMove;
 			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
@@ -1211,7 +1221,8 @@
 			updatedAt: stamp,
 			notes: storeNotes(noteState.book)
 		};
-		if (app.active) {
+		// Cờ Úp games are not saved to progress until saved games and stats support them.
+		if (app.active && game.gameType !== 'jieqi') {
 			await db.games.add(record);
 			savedId = record.id;
 		}
@@ -1401,7 +1412,7 @@
 								{/if}
 								<div class="strip-caps" data-testid="captured">
 									{#each topCaptured as item, i (i)}
-										{#if game.gameType === 'chess'}
+										{#if !xiangqiLike}
 											<img
 												class={['cap-piece', { stacked: item.stacked }]}
 												src={item.url}
@@ -1442,26 +1453,26 @@
 			</div>
 
 			<div class="stage-row" data-testid="board-stage">
-				<div
-					class="evalbar"
-					style:height={boardSize.height ? boardSize.height + 'px' : undefined}
-					data-testid="eval-bar"
-					data-score={formatScore(evalScore)}
-					role="img"
-					aria-label={t('play.evaluation')}
-				>
-					<div
-						class={['eval-fill', { red: game.gameType === 'xiangqi' }]}
-						style:transform={'scaleY(' + evalPct / 100 + ')'}
-					></div>
-					<span class={['eval-num', whiteAhead ? 'bottom' : 'top']} data-testid="eval-score">
-						{formatScore(evalScore)}
-					</span>
-				</div>
+				{#if !jieqi}<div
+						class="evalbar"
+						style:height={boardSize.height ? boardSize.height + 'px' : undefined}
+						data-testid="eval-bar"
+						data-score={formatScore(evalScore)}
+						role="img"
+						aria-label={t('play.evaluation')}
+					>
+						<div
+							class={['eval-fill', { red: game.gameType === 'xiangqi' }]}
+							style:transform={'scaleY(' + evalPct / 100 + ')'}
+						></div>
+						<span class={['eval-num', whiteAhead ? 'bottom' : 'top']} data-testid="eval-score">
+							{formatScore(evalScore)}
+						</span>
+					</div>{/if}
 				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live-region">
 					{liveText}
 				</div>
-				<div class={['board-wrap', { xq: game.gameType === 'xiangqi' }]}>
+				<div class={['board-wrap', { xq: xiangqiLike }]}>
 					{#if restored}<Board
 							{active}
 							board={boardState}
@@ -1512,7 +1523,7 @@
 										'side-tag',
 										{
 											black: bottomSide === 'b',
-											red: game.gameType === 'xiangqi' && bottomSide === 'w'
+											red: xiangqiLike && bottomSide === 'w'
 										}
 									]}
 								>
@@ -1520,7 +1531,7 @@
 								</span>
 								<div class="strip-caps" data-testid="captured-bottom">
 									{#each bottomCaptured as item, i (i)}
-										{#if game.gameType === 'chess'}
+										{#if !xiangqiLike}
 											<img
 												class={['cap-piece', { stacked: item.stacked }]}
 												src={item.url}
@@ -1557,7 +1568,7 @@
 								'turn-dot',
 								{
 									'dark-side': turn === 'b',
-									'red-side': game.gameType === 'xiangqi' && turn === 'w'
+									'red-side': xiangqiLike && turn === 'w'
 								}
 							]}
 						></span>
@@ -1599,6 +1610,15 @@
 				>
 					<Icon name="xiangqi" size={15} />
 					<span>{t('game.xiangqiLong')}</span>
+				</button>
+				<button
+					type="button"
+					aria-pressed={gameType === 'jieqi'}
+					data-testid="game-jieqi"
+					onclick={() => choose('jieqi')}
+				>
+					<Icon name="jieqi" size={15} />
+					<span>{t('game.jieqi')}</span>
 				</button>
 			</div>
 
@@ -1683,16 +1703,16 @@
 						<Icon name="hint" size={15} />
 						<span>{t('play.hint')}</span>
 					</button>
-					<button
-						type="button"
-						class="btn coach-btn"
-						data-testid="threats"
-						aria-pressed={showThreats}
-						onclick={() => void setConfig({ threats: !showThreats })}
-					>
-						<Icon name="shield" size={15} />
-						<span>{t('play.threats')}</span>
-					</button>
+					{#if !jieqi}<button
+							type="button"
+							class="btn coach-btn"
+							data-testid="threats"
+							aria-pressed={showThreats}
+							onclick={() => void setConfig({ threats: !showThreats })}
+						>
+							<Icon name="shield" size={15} />
+							<span>{t('play.threats')}</span>
+						</button>{/if}
 					<button
 						type="button"
 						class="btn coach-btn"
@@ -1711,13 +1731,13 @@
 				<div class="coach-tip" data-testid="move-badge">
 					{#if hintTip}
 						<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
-					{:else}
+					{:else if !jieqi}
 						{latestBadge}
 					{/if}
 				</div>
 			</div>
 
-			{#if game.gameType === 'xiangqi'}
+			{#if game.gameType !== 'chess'}
 				<details class="xq-guide" data-testid="xiangqi-legend">
 					<summary>
 						<Icon name="book" size={14} />
@@ -1862,16 +1882,16 @@
 												title={qualityLabel(row.wPly) ?? undefined}
 											></span><span class="sr-only">{qualityLabel(row.wPly)}</span>{/if}
 									</button>
-									<button
-										type="button"
-										class="inspect-btn"
-										data-testid={'inspect-move-' + row.wPly}
-										aria-label={t('play.inspect', { move: row.w.label })}
-										title={t('play.inspectTitle')}
-										onclick={() => (inspectorPly = row.wPly!)}
-									>
-										<Icon name="branch" size={12} />
-									</button>
+									{#if !jieqi}<button
+											type="button"
+											class="inspect-btn"
+											data-testid={'inspect-move-' + row.wPly}
+											aria-label={t('play.inspect', { move: row.w.label })}
+											title={t('play.inspectTitle')}
+											onclick={() => (inspectorPly = row.wPly!)}
+										>
+											<Icon name="branch" size={12} />
+										</button>{/if}
 								{/if}
 							</span>
 							<span class="move-cell">
@@ -1889,16 +1909,16 @@
 												title={qualityLabel(row.bPly) ?? undefined}
 											></span><span class="sr-only">{qualityLabel(row.bPly)}</span>{/if}
 									</button>
-									<button
-										type="button"
-										class="inspect-btn"
-										data-testid={'inspect-move-' + row.bPly}
-										aria-label={t('play.inspect', { move: row.b.label })}
-										title={t('play.inspectTitle')}
-										onclick={() => (inspectorPly = row.bPly!)}
-									>
-										<Icon name="branch" size={12} />
-									</button>
+									{#if !jieqi}<button
+											type="button"
+											class="inspect-btn"
+											data-testid={'inspect-move-' + row.bPly}
+											aria-label={t('play.inspect', { move: row.b.label })}
+											title={t('play.inspectTitle')}
+											onclick={() => (inspectorPly = row.bPly!)}
+										>
+											<Icon name="branch" size={12} />
+										</button>{/if}
 								{/if}
 							</span>
 						</li>
@@ -1997,46 +2017,47 @@
 						<Icon name="close" size={15} />
 					</button>
 				</div>
-				<div class="summary-line">
-					<span class="acc" data-testid="post-game-accuracy">
-						<Icon name="target" size={14} />
-						{t('play.accuracy', {
-							value: finished.accuracy === null ? '–' : finished.accuracy + '%'
-						})}
-					</span>
-					<div class="q-pills">
-						{#each MOVE_QUALITIES as q (q)}
-							<span
-								class="q-pill"
-								style:--c={QUALITY_INFO[q].color}
-								title={t(('quality.' + q) as MessageKey)}
-							>
-								<span class="q-pill-dot"></span>
-								<span>{summaryCounts[q]}</span>
-							</span>
-						{/each}
+				{#if !jieqi}<div class="summary-line">
+						<span class="acc" data-testid="post-game-accuracy">
+							<Icon name="target" size={14} />
+							{t('play.accuracy', {
+								value: finished.accuracy === null ? '–' : finished.accuracy + '%'
+							})}
+						</span>
+						<div class="q-pills">
+							{#each MOVE_QUALITIES as q (q)}
+								<span
+									class="q-pill"
+									style:--c={QUALITY_INFO[q].color}
+									title={t(('quality.' + q) as MessageKey)}
+								>
+									<span class="q-pill-dot"></span>
+									<span>{summaryCounts[q]}</span>
+								</span>
+							{/each}
+						</div>
 					</div>
-				</div>
-				<div class="summary-graph">
-					<EvalGraph
-						evals={finished.evals}
-						plies={history.length}
-						red={finished.gameType === 'xiangqi'}
-					/>
-				</div>
+				{/if}{#if !jieqi}<div class="summary-graph">
+						<EvalGraph
+							evals={finished.evals}
+							plies={history.length}
+							red={finished.gameType === 'xiangqi'}
+						/>
+					</div>
+				{/if}
 				<div class="summary-actions">
-					<button
-						type="button"
-						class="btn btn-primary"
-						data-testid="review-game"
-						onclick={() => {
-							if (finished) finished = { ...finished, notes: storeNotes(noteState.book) };
-							reviewing = true;
-						}}
-					>
-						<Icon name="search" size={15} />
-						<span>{t('play.reviewGame')}</span>
-					</button>
+					{#if !jieqi}<button
+							type="button"
+							class="btn btn-primary"
+							data-testid="review-game"
+							onclick={() => {
+								if (finished) finished = { ...finished, notes: storeNotes(noteState.book) };
+								reviewing = true;
+							}}
+						>
+							<Icon name="search" size={15} />
+							<span>{t('play.reviewGame')}</span>
+						</button>{/if}
 					<button type="button" class="btn" data-testid="summary-new" onclick={newGame}>
 						<Icon name="refresh" size={15} />
 						<span>{t('play.newGame')}</span>

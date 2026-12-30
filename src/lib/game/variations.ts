@@ -24,9 +24,10 @@ export function replayToPly(
 	mainMoves: readonly PlayedMove[],
 	ply: number,
 	branch?: VariationBranch | null,
-	branchStep = 0
+	branchStep = 0,
+	setup?: unknown
 ): GameAdapter {
-	const g = createGame(gameType);
+	const g = createGame(gameType, undefined, setup);
 	const limit = branch
 		? Math.min(branch.parentPly, mainMoves.length)
 		: Math.min(ply, mainMoves.length);
@@ -47,9 +48,10 @@ export function formatPvFromMoves(
 	gameType: GameType,
 	baseMoves: readonly PlayedMove[],
 	pvUci: readonly string[],
-	maxPlies = 6
+	maxPlies = 6,
+	setup?: unknown
 ): PvStep[] {
-	const g = createGame(gameType);
+	const g = createGame(gameType, undefined, setup);
 	for (const m of baseMoves) {
 		if (!g.play(m.uci)) break;
 	}

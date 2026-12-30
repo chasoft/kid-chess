@@ -56,7 +56,7 @@
 			<h3>
 				<span class="eng-title">
 					<span class="eng-icon" data-game={engine.game}>
-						<Icon name={engine.game === 'xiangqi' ? 'xiangqi' : 'chess'} size={20} />
+						<Icon name={engine.game} size={20} />
 					</span>{engine.name}
 				</span> <span>{t(('game.' + engine.game) as MessageKey)}</span>
 			</h3>

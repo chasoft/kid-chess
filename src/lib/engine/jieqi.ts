@@ -1,4 +1,5 @@
 import { getLevel } from './levels.js';
+import { EngineDied, SILENCE_MS, watchSearch, withRecovery } from './recovery.js';
 import { failure, type StatusListener } from './status.js';
 import { jieqiPack, type Pack } from './packs.js';
 import { engineRoot, ensureStored } from './store.js';
@@ -23,6 +24,7 @@ export class JieqiEngine implements EngineController {
 	private urls: string[] = [];
 	private listeners = new Set<(line: string) => void>();
 	private queue: Promise<unknown> = Promise.resolve();
+	private current: { reject: (err: Error) => void } | null = null;
 	private depth = 6;
 	private movetime = 800;
 	source: 'stored' | 'network' = 'network';
@@ -101,46 +103,76 @@ export class JieqiEngine implements EngineController {
 	}
 
 	private search(fen: string, go: string, onInfo?: (info: EngineInfo) => void): Promise<Analysis> {
-		const job = this.queue
-			.then(async () => {
-				await this.init();
-				return await new Promise<Analysis>((resolve, reject) => {
-					const infos: EngineInfo[] = [];
-					const onLine = (line: string) => {
-						const info = parseInfo(line);
-						if (info) {
-							infos.push(info);
-							onInfo?.(info);
-						}
-						const best = parseBestMove(line);
-						if (best !== undefined) {
-							this.listeners.delete(onLine);
-							const last = infos.at(-1) ?? null;
-							resolve({
-								bestMove: best,
-								score: last?.score ?? null,
-								pv: last?.pv ?? [],
-								lines: best
-									? [{ multipv: 1, move: best, score: last?.score ?? null, pv: last?.pv ?? [] }]
-									: []
-							});
-						}
-					};
-					this.listeners.add(onLine);
-					this.worker!.onerror = () => {
-						this.listeners.delete(onLine);
-						reject(new Error('Cờ Úp engine worker failed'));
-					};
-					this.send('position fen ' + fen);
-					this.send(go);
-				});
-			})
-			.catch((err) => {
-				this.onStatus?.(failure(err));
-				throw err;
-			});
+		const job = this.queue.then(async () => {
+			await this.init();
+			return await withRecovery(
+				() => this.searchOnce(fen, go, onInfo),
+				() => this.restart(),
+				(err) => this.onStatus?.(failure(err))
+			);
+		});
 		this.queue = job.catch(() => undefined);
 		return job;
+	}
+
+	private async searchOnce(
+		fen: string,
+		go: string,
+		onInfo?: (info: EngineInfo) => void
+	): Promise<Analysis> {
+		await this.init();
+		const worker = this.worker;
+		if (!worker) throw new EngineDied('Cờ Úp engine worker is gone');
+		let alive = () => {};
+		let die: (e: Error) => void = () => {};
+		const run = new Promise<Analysis>((resolve, reject) => {
+			this.current = { reject };
+			const infos: EngineInfo[] = [];
+			const onLine = (line: string) => {
+				alive();
+				const info = parseInfo(line);
+				if (info) {
+					infos.push(info);
+					onInfo?.(info);
+				}
+				const best = parseBestMove(line);
+				if (best !== undefined) {
+					this.listeners.delete(onLine);
+					this.current = null;
+					const last = infos.at(-1) ?? null;
+					resolve({
+						bestMove: best,
+						score: last?.score ?? null,
+						pv: last?.pv ?? [],
+						lines: best
+							? [{ multipv: 1, move: best, score: last?.score ?? null, pv: last?.pv ?? [] }]
+							: []
+					});
+				}
+			};
+			this.listeners.add(onLine);
+			worker.onerror = () => {
+				this.listeners.delete(onLine);
+				die(new Error('Cờ Úp engine worker failed'));
+			};
+			this.send('position fen ' + fen);
+			this.send(go);
+		});
+		try {
+			return await watchSearch(run, SILENCE_MS, (a, d) => {
+				alive = a;
+				die = d;
+			});
+		} catch (err) {
+			this.current = null;
+			throw err;
+		}
+	}
+
+	/** Drop the worker and start a fresh one from the stored files. */
+	private async restart(): Promise<void> {
+		this.terminate();
+		await this.init();
 	}
 
 	setDifficulty(level: number): Promise<void> {
@@ -169,7 +201,10 @@ export class JieqiEngine implements EngineController {
 	}
 
 	stop(): void {
+		if (!this.current) return;
 		this.send('stop');
+		this.current.reject(new Error('Engine stopped'));
+		this.current = null;
 	}
 
 	terminate(): void {

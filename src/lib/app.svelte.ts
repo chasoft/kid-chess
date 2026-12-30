@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { storedUpdateMode } from '#lib/pwa.svelte.js';
 import {
 	clearProfilePin,
 	createProfile,
@@ -108,7 +109,8 @@ class AppState {
 				p ? p.xiangqiBoardStyle : readStoredXiangqiBoardStyle(store)
 			),
 			lang: p?.locale ?? readStoredLocale(store),
-			mode: p?.colorMode ?? readStoredColorMode(store)
+			mode: p?.colorMode ?? readStoredColorMode(store),
+			updates: storedUpdateMode()
 		};
 	}
 

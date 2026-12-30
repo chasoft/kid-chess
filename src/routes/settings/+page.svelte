@@ -16,7 +16,7 @@
 	} from '#lib/board/xiangqi-styles.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
-	import { pwa } from '#lib/pwa.svelte.js';
+	import { pwa, storeUpdateMode } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
 	import { LOCALES_INFO, t, tDynamic } from '#lib/i18n/index.svelte.js';
 	import { COLOR_MODES } from '#lib/color-mode.js';
@@ -169,6 +169,35 @@
 							</p>
 						{/if}
 					</section>
+					<section class="card" data-testid="updates-setting">
+						<h2>
+							<Icon name="download" size={17} />
+							<span>{t('settings.updates')}</span>
+						</h2>
+						<div class="choice-row" role="group" aria-label={t('settings.updates')}>
+							{#each ['open', 'press'] as const as mode (mode)}
+								<button
+									type="button"
+									class="choice-btn"
+									aria-pressed={config.updates === mode}
+									data-testid="updates-{mode}"
+									onclick={() => {
+										void setConfig({ updates: mode });
+										storeUpdateMode(mode);
+									}}
+								>
+									<span>
+										{mode === 'open' ? t('settings.updatesOpen') : t('settings.updatesPress')}
+									</span>
+									{#if config.updates === mode}<Icon
+											name="check"
+											size={15}
+											strokeWidth={2.8}
+										/>{/if}
+								</button>
+							{/each}
+						</div>
+					</section>
 					<section class="card" data-testid="chooser-setting">
 						<h2>
 							<Icon name="chess" size={17} />
@@ -242,15 +271,11 @@
 								type="button"
 								class="btn btn-primary"
 								data-testid="settings-update-now"
-								disabled={pwa.applying}
 								onclick={() => void pwa.updateNow()}
 							>
 								{t('update.now')}
 							</button>
 						</div>
-						{#if pwa.blocked}<p class="update-warn" data-testid="settings-update-blocked">
-								{t('update.closeTab')}
-							</p>{/if}
 					{/if}
 				</div>
 			{:else if tab === 'appearance'}
@@ -484,11 +509,6 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-weight: 700;
-	}
-	.update-warn {
-		margin: 0;
-		color: var(--danger);
 		font-weight: 700;
 	}
 	.choice-btn {

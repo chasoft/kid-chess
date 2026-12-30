@@ -61,7 +61,7 @@ describe('starting the chess engine', () => {
 			browser(DESKTOP, 0);
 			behave = (url) => (url.includes('single') ? 'ok' : mode);
 			const ready = new StockfishEngine().init();
-			await vi.advanceTimersByTimeAsync(30000);
+			await vi.advanceTimersByTimeAsync(60000);
 			await ready;
 			expect(started).toHaveLength(2);
 		}
@@ -79,7 +79,7 @@ describe('starting the chess engine', () => {
 		behave = () => 'silent';
 		const seen: EngineStatus[] = [];
 		const ready = new StockfishEngine((s) => seen.push(s)).init().catch(() => undefined);
-		await vi.advanceTimersByTimeAsync(30000);
+		await vi.advanceTimersByTimeAsync(60000);
 		await ready;
 		expect(seen.at(-1)).toEqual({ phase: 'failed', reason: 'stalled' });
 	});

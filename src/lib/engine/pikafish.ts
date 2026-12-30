@@ -6,6 +6,7 @@ import { failure, failWhenStalled, type StatusListener } from './status.js';
 import { EngineDied, SILENCE_MS, isStopped, watchSearch, withRecovery } from './recovery.js';
 import { pikafishPackForDevice, type Pack, type PikafishBuild } from './packs.js';
 import { engineRoot, ensureStored, removeStored, verifyStored } from './store.js';
+import { memoryUrl } from './blob-url.js';
 import {
 	collectMultiPvLines,
 	type Analysis,
@@ -19,7 +20,7 @@ import { XiangqiFallbackEngine } from './xiangqi-fallback.js';
 const BASE = '/engines/pikafish/';
 const NET_SHA = '316da3939d66edacc730a313a1bdddb0619ad1b8158b1dc5bd8244af335c552b';
 /** Longest wait without download progress. A slow download that keeps moving is fine. */
-const STALL_MS = 20000;
+const STALL_MS = 60000;
 
 export type XiangqiBackend = 'pikafish-wasm' | 'js-fallback';
 
@@ -88,8 +89,8 @@ export class PikafishController implements EngineController {
 			});
 			this.source = 'stored';
 			const make = async () => {
-				const js = URL.createObjectURL(new Blob([files[0]], { type: 'text/javascript' }));
-				const wasm = URL.createObjectURL(files[1]);
+				const js = await memoryUrl(files[0], 'text/javascript');
+				const wasm = await memoryUrl(files[1], 'application/wasm');
 				this.urls.push(js, wasm);
 				return {
 					build: pack.id.replace('pikafish-', '') as PikafishBuild,

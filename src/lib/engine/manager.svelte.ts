@@ -14,16 +14,15 @@ import {
 	verifyStored
 } from './store.js';
 
-export type DoctorAction = 'restart' | 'check' | 'redownload' | 'update';
+export type DoctorAction = 'check' | 'redownload' | 'update';
 
 export interface DoctorState {
 	busy: DoctorAction | null;
 	progress: { loaded: number; total: number } | null;
 	/** Result of the last action, as a message key suffix. */
-	result: 'ok' | 'bad' | 'failed' | null;
+	result: 'saved' | 'checked' | 'bad' | 'failed' | null;
 	checkedAt: number | null;
 	verified: boolean | null;
-	testMove: string | null;
 }
 
 export interface EngineRecord {
@@ -53,18 +52,11 @@ function blank(): EngineRecord {
 			progress: null,
 			result: null,
 			checkedAt: null,
-			verified: null,
-			testMove: null
+			verified: null
 		}
 	};
 }
 
-const START_FEN: Record<EngineId, string> = {
-	jieqi:
-		'xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w R2A2C2P5N2B2r2a2c2p5n2b2 0 1',
-	chess: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-	xiangqi: 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1'
-};
 
 type Listener = () => void;
 
@@ -76,9 +68,6 @@ class EngineManager {
 		jieqi: blank()
 	});
 	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
-	private instances: Partial<
-		Record<EngineId, EngineController & { source?: 'stored' | 'network' }>
-	> = {};
 	private listeners = new Set<Listener>();
 	version = 0;
 
@@ -115,7 +104,6 @@ class EngineManager {
 					: game === 'xiangqi'
 						? new (await import('./pikafish.js')).PikafishController(onStatus)
 						: new (await import('./stockfish.js')).StockfishEngine(onStatus);
-			this.instances[game] = e;
 			await e.init();
 			const rec = this.records[game];
 			rec.source = e.source;
@@ -157,16 +145,15 @@ class EngineManager {
 		await this.engineFor(game);
 	}
 
+	/** Doctor actions only touch stored files. No doctor action starts an engine. */
 	async run(game: EngineId, action: DoctorAction): Promise<void> {
 		const rec = this.records[game];
 		if (rec.doctor.busy) return;
 		rec.doctor = { ...rec.doctor, busy: action, progress: null, result: null };
 		this.changed();
 		try {
-			if (action === 'restart') {
-				await this.restart(game);
-			} else if (action === 'redownload' || action === 'update') {
-				const root = await engineRoot();
+			const root = await engineRoot();
+			if (action === 'redownload' || action === 'update') {
 				if (!root) throw new Error('OPFS is not available');
 				await ensureStored(this.pack(game), {
 					fresh: action === 'redownload',
@@ -176,7 +163,6 @@ class EngineManager {
 					}
 				});
 				await this.refreshStored(game);
-				// Downloaded and verified, but not stored: say so instead of restarting and calling it damaged.
 				if (rec.opfs && !rec.stored) {
 					rec.doctor.result = 'failed';
 					rec.lastError = {
@@ -185,33 +171,24 @@ class EngineManager {
 					};
 					return;
 				}
-				await this.restart(game);
+				// A running engine keeps its old files; stop it so the next game loads the new ones.
+				await this.stop(game);
 			}
-			if (action === 'check' || action === 'redownload' || action === 'update') {
-				const verified = (await engineRoot()) ? await verifyStored(this.pack(game)) : null;
-				rec.doctor.verified = verified;
-				rec.doctor.checkedAt = Date.now();
-				if (verified === false) {
-					await this.refreshStored(game);
-					// Nothing usable stored is a storage failure, not a damaged engine.
-					if (!rec.stored) {
-						rec.doctor.result = 'failed';
-						const why = storageWriteError();
-						if (why) rec.lastError = { message: why, at: Date.now() };
-						return;
-					}
-					rec.doctor.result = 'bad';
+			const verified = root ? await verifyStored(this.pack(game)) : null;
+			rec.doctor.verified = verified;
+			rec.doctor.checkedAt = Date.now();
+			if (verified === false) {
+				await this.refreshStored(game);
+				if (!rec.stored) {
+					rec.doctor.result = 'failed';
+					const why = storageWriteError();
+					if (why) rec.lastError = { message: why, at: Date.now() };
 					return;
 				}
+				rec.doctor.result = 'bad';
+				return;
 			}
-			const engine = await this.engineFor(game);
-			if (action !== 'restart') {
-				const move = await engine.bestMove(START_FEN[game], 500);
-				rec.doctor.testMove = move;
-				rec.doctor.result = move ? 'ok' : 'failed';
-			} else {
-				rec.doctor.result = 'ok';
-			}
+			rec.doctor.result = action === 'check' ? 'checked' : 'saved';
 		} catch (err) {
 			rec.doctor.result = 'failed';
 			rec.lastError = { message: err instanceof Error ? err.message : String(err), at: Date.now() };
@@ -220,6 +197,17 @@ class EngineManager {
 			await this.refreshStored(game);
 		}
 	}
+
+	/** Stop a running engine without starting one. */
+	private async stop(game: EngineId) {
+		const old = this.engines[game];
+		if (!old) return;
+		delete this.engines[game];
+		(await old.catch(() => null))?.terminate();
+		this.records[game].status = null;
+		this.changed();
+	}
+
 }
 
 export const engineManager = new EngineManager();

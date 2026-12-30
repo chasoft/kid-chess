@@ -3,6 +3,7 @@ import { EngineDied, SILENCE_MS, watchSearch, withRecovery } from './recovery.js
 import { failure, type StatusListener } from './status.js';
 import { jieqiPack, type Pack } from './packs.js';
 import { engineRoot, ensureStored } from './store.js';
+import { memoryUrl } from './blob-url.js';
 import {
 	parseBestMove,
 	parseInfo,
@@ -52,16 +53,13 @@ export class JieqiEngine implements EngineController {
 					)
 			});
 			this.source = 'stored';
-			const blob = (b: Blob, type?: string) => {
-				const url = URL.createObjectURL(type ? new Blob([b], { type }) : b);
-				this.urls.push(url);
-				return url;
-			};
-			return {
-				worker: blob(files[0], 'text/javascript'),
-				js: blob(files[1], 'text/javascript'),
-				wasm: blob(files[2])
-			};
+			const urls = await Promise.all([
+				memoryUrl(files[0], 'text/javascript'),
+				memoryUrl(files[1], 'text/javascript'),
+				memoryUrl(files[2], 'application/wasm')
+			]);
+			this.urls.push(...urls);
+			return { worker: urls[0], js: urls[1], wasm: urls[2] };
 		} catch (err) {
 			if ((err as { reason?: string }).reason !== 'unavailable') throw err;
 			return net;
@@ -75,8 +73,28 @@ export class JieqiEngine implements EngineController {
 		const f = await this.files();
 		const worker = new Worker(f.worker);
 		this.worker = worker;
+		const lines: string[] = [];
+		const waiters: ((line: string) => void)[] = [];
+		const onLine = (line: string) => {
+			const waiter = waiters.shift();
+			if (waiter) waiter(line);
+			else lines.push(line);
+		};
+		const nextLine = (ms: number) =>
+			new Promise<string>((resolve, reject) => {
+				const queued = lines.shift();
+				if (queued !== undefined) return resolve(queued);
+				const timer = setTimeout(() => reject(new Error('Cờ Úp engine did not answer')), ms);
+				waiters.push((line) => {
+					clearTimeout(timer);
+					resolve(line);
+				});
+			});
+		const waitFor = async (want: string) => {
+			for (;;) if ((await nextLine(60000)).trim() === want) return;
+		};
 		await new Promise<void>((resolve, reject) => {
-			const timer = setTimeout(() => reject(new Error('Cờ Úp engine start timed out')), 20000);
+			const timer = setTimeout(() => reject(new Error('Cờ Úp engine start timed out')), 60000);
 			worker.onmessage = (e: MessageEvent<{ type: string; line?: string; error?: string }>) => {
 				if (e.data.type === 'ready') {
 					clearTimeout(timer);
@@ -85,7 +103,7 @@ export class JieqiEngine implements EngineController {
 					clearTimeout(timer);
 					reject(new Error(e.data.error ?? 'Cờ Úp engine failed'));
 				} else if (e.data.line !== undefined) {
-					for (const fn of this.listeners) fn(e.data.line);
+					onLine(e.data.line);
 				}
 			};
 			worker.onerror = (e) => {
@@ -94,7 +112,19 @@ export class JieqiEngine implements EngineController {
 			};
 			worker.postMessage({ type: 'init', jsUrl: f.js, wasmUrl: f.wasm });
 		});
+		// Full handshake, one thread: the pthread build can hang on iPad when it starts more.
 		this.send('uci');
+		await waitFor('uciok');
+		this.send('setoption name Threads value 1');
+		this.send('isready');
+		await waitFor('readyok');
+		worker.onmessage = (e: MessageEvent<{ type: string; line?: string; error?: string }>) => {
+			if (e.data.line !== undefined) {
+				for (const fn of this.listeners) fn(e.data.line);
+			} else if (e.data.type === 'error') {
+				this.current?.reject(new Error(e.data.error ?? 'Cờ Úp engine failed'));
+			}
+		};
 		this.onStatus?.({ phase: 'ready' });
 	}
 

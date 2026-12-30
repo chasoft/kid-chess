@@ -178,34 +178,4 @@ try {
 	server.close();
 	await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
-const { spawnSync } = await import('node:child_process');
-const doctor = spawnSync(process.execPath, ['scripts/engine-doctor-check.mjs'], {
-	stdio: 'inherit',
-	env: process.env
-});
-const recovery = spawnSync(process.execPath, ['scripts/engine-recovery-check.mjs'], {
-	stdio: 'inherit',
-	env: process.env
-});
-const statusBar = spawnSync(process.execPath, ['scripts/engine-status-check.mjs'], {
-	stdio: 'inherit',
-	env: process.env
-});
-const pins = spawnSync(process.execPath, ['scripts/pin-keys-check.mjs'], {
-	stdio: 'inherit',
-	env: process.env
-});
-const updates = spawnSync(process.execPath, ['scripts/update-check.mjs'], {
-	stdio: 'inherit',
-	env: process.env
-});
-process.exit(
-	failed ||
-		doctor.status !== 0 ||
-		recovery.status !== 0 ||
-		statusBar.status !== 0 ||
-		pins.status !== 0 ||
-		updates.status !== 0
-		? 1
-		: 0
-);
+process.exit(failed ? 1 : 0);

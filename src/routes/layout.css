@@ -1107,6 +1107,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		align-items: stretch;
 		background: var(--rail);
 		/* The right divider is drawn in segments so it can stop at the active tab's corners. */
+		border-right: 0;
 		padding-right: 1px;
 		gap: 8px;
 	}
@@ -1155,8 +1156,12 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		z-index: 3;
 	}
 	.rail-item::after {
-		top: -2px;
-		bottom: -2px;
+		top: -3px;
+		bottom: -3px;
+	}
+	/* The nav is taller than its items; the last item carries the divider down to the nav end. */
+	.rail-nav > .rail-item:last-child:not([aria-current='page'])::after {
+		bottom: -100vh;
 	}
 	.rail-nav {
 		position: relative;

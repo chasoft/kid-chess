@@ -1219,10 +1219,10 @@
 			moveCounts: judged.length ? countQualities(judged) : emptyCounts(),
 			createdAt: stamp,
 			updatedAt: stamp,
-			notes: storeNotes(noteState.book)
+			notes: storeNotes(noteState.book),
+			setup: jieqiSetupOf(game)
 		};
-		// Cờ Úp games are not saved to progress until saved games and stats support them.
-		if (app.active && game.gameType !== 'jieqi') {
+		if (app.active) {
 			await db.games.add(record);
 			savedId = record.id;
 		}
@@ -1609,7 +1609,7 @@
 					onclick={() => choose('xiangqi')}
 				>
 					<Icon name="xiangqi" size={15} />
-					<span>{t('game.xiangqiLong')}</span>
+					<span>{t('game.xiangqi')}</span>
 				</button>
 				<button
 					type="button"
@@ -1728,13 +1728,13 @@
 						<span>{t('play.think')}</span>
 					</button>
 				</div>
-				<div class="coach-tip" data-testid="move-badge">
-					{#if hintTip}
-						<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
-					{:else if !jieqi}
-						{latestBadge}
-					{/if}
-				</div>
+				{#if !jieqi || hintTip}<div class="coach-tip" data-testid="move-badge">
+						{#if hintTip}
+							<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
+						{:else if !jieqi}
+							{latestBadge}
+						{/if}
+					</div>{/if}
 			</div>
 
 			{#if game.gameType !== 'chess'}

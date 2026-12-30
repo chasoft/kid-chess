@@ -34,16 +34,16 @@
 	const upPieces = $derived([
 		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'k'), x: 40, y: 2, s: 20 },
 		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k'), x: 44, y: 50, s: 22 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'n'), x: 70, y: 34, s: 20 }
+		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'n'), x: 72, y: 46, s: 18 }
 	]);
 	const downPieces: { side: 'red' | 'black'; x: number; y: number; s: number }[] = [
-		{ side: 'black', x: 8, y: 4, s: 20 },
-		{ side: 'black', x: 68, y: 0, s: 21 },
-		{ side: 'black', x: 20, y: 20, s: 19 },
-		{ side: 'black', x: 56, y: 18, s: 19 },
-		{ side: 'red', x: 10, y: 46, s: 21 },
-		{ side: 'red', x: 26, y: 34, s: 19 },
-		{ side: 'red', x: 72, y: 52, s: 20 }
+		{ side: 'black', x: 8, y: 4, s: 18 },
+		{ side: 'black', x: 68, y: 0, s: 18 },
+		{ side: 'black', x: 22, y: 16, s: 17 },
+		{ side: 'black', x: 56, y: 14, s: 17 },
+		{ side: 'red', x: 8, y: 50, s: 18 },
+		{ side: 'red', x: 30, y: 48, s: 17 },
+		{ side: 'red', x: 56, y: 54, s: 18 }
 	];
 
 	let remember = $state(readRememberChoice());
@@ -79,7 +79,7 @@
 							<img
 								src={p.src}
 								alt=""
-								style="left:{p.x}%;top:{p.y}%;width:{p.s}%;transform:rotate({p.r}deg)"
+								style="left:{p.x}%;top:{p.y}%;--s:{p.s};transform:rotate({p.r}deg)"
 							/>
 						{/each}
 					</span>
@@ -100,7 +100,7 @@
 				<span class="scene" aria-hidden="true">
 					<span class="tilt xq-board">
 						{#each xqPieces as p, i (i)}
-							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;width:{p.s}%" />
+							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
 						{/each}
 					</span>
 					<span class="river"><span>楚河</span><span>漢界</span></span>
@@ -121,10 +121,10 @@
 				<span class="scene" aria-hidden="true">
 					<span class="tilt xq-board">
 						{#each upPieces as p, i (i)}
-							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;width:{p.s}%" />
+							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
 						{/each}
 						{#each downPieces as p, i (i)}
-							<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;width:{p.s}%"></span>
+							<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;--s:{p.s}"></span>
 						{/each}
 					</span>
 					<span class="river"><span>楚河</span><span>漢界</span></span>
@@ -254,6 +254,7 @@
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
+		container-type: size;
 	}
 	.tilt {
 		position: absolute;
@@ -317,6 +318,11 @@
 	}
 	.tilt .down.black {
 		background: radial-gradient(circle at 38% 32%, #4a5560, #1d262e 70%);
+	}
+	/* Piece size follows the card width, capped by its height so wide, short cards keep sensible pieces. */
+	.tilt img,
+	.tilt .down {
+		width: min(calc(var(--s) * 1%), calc(var(--s) * 1.35cqh));
 	}
 	.tilt img {
 		position: absolute;

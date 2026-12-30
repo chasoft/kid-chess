@@ -15,7 +15,6 @@ export const en = {
 
 	'game.chess': 'Chess',
 	'game.xiangqi': 'Xiangqi',
-	'game.xiangqiLong': 'Xiangqi 象棋',
 	'game.switchToXiangqi': 'Chess, switch to Xiangqi',
 	'game.switchToChess': 'Xiangqi, switch to Chess',
 	'game.tapForXiangqi': 'Chess · tap for Xiangqi',

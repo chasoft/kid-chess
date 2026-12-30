@@ -3,6 +3,7 @@ import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
 import { isPieceStyleId } from '#lib/board/pieces.js';
 import { isXiangqiBoardStyleId, isXiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
 import { isColorMode } from '#lib/color-mode.js';
+import { isJieqiSetup } from '#lib/game/jieqi-adapter.js';
 import { isLocale } from '#lib/i18n/types.js';
 import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
 
@@ -127,7 +128,9 @@ function isGame(v: unknown): v is Game {
 		g.evals.every(isEvalPoint) &&
 		isMoveCounts(g.moveCounts) &&
 		isDate(g.createdAt) &&
-		isDate(g.updatedAt)
+		isDate(g.updatedAt) &&
+		// Cờ Úp replays need the hidden shuffle.
+		(g.gameType !== 'jieqi' || isJieqiSetup(g.setup))
 	);
 }
 

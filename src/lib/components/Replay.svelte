@@ -39,6 +39,7 @@
 		flipped = false,
 		gameId = undefined,
 		notes: savedNotes = undefined,
+		setup = undefined,
 		onclose,
 		closeLabel = undefined
 	}: {
@@ -52,11 +53,13 @@
 		/** Saved game id, so drawings made here are stored with it. */
 		gameId?: string;
 		notes?: NoteBook;
+		/** Cờ Úp hidden starting shuffle. */
+		setup?: unknown;
 		onclose: () => void;
 		closeLabel?: string;
 	} = $props();
 
-	const built = $derived(replayFrames(gameType, moves));
+	const built = $derived(replayFrames(gameType, moves, setup));
 	const lastPly = $derived(built.frames.length - 1);
 	let ply = $state(0);
 	const at = $derived(Math.min(ply, lastPly));
@@ -152,28 +155,34 @@
 			</button>
 		</div>
 
-		<div class="summary-line">
-			<span class="acc" data-testid="replay-accuracy">
-				<Icon name="target" size={14} />
-				{accuracy === null ? '–' : accuracy + '%'}
-			</span>
-			<div class="q-pills">
-				{#each MOVE_QUALITIES as q (q)}
-					<span
-						class="q-pill"
-						title={t(('quality.' + q) as MessageKey)}
-						style:--c={QUALITY_INFO[q].color}
-					>
-						<span class="q-pill-dot"></span>
-						<span>{moveCounts[q]}</span>
-					</span>
-				{/each}
-			</div>
-		</div>
+		{#if gameType !== 'jieqi'}<div class="summary-line">
+				<span class="acc" data-testid="replay-accuracy">
+					<Icon name="target" size={14} />
+					{accuracy === null ? '–' : accuracy + '%'}
+				</span>
+				<div class="q-pills">
+					{#each MOVE_QUALITIES as q (q)}
+						<span
+							class="q-pill"
+							title={t(('quality.' + q) as MessageKey)}
+							style:--c={QUALITY_INFO[q].color}
+						>
+							<span class="q-pill-dot"></span>
+							<span>{moveCounts[q]}</span>
+						</span>
+					{/each}
+				</div>
+			</div>{/if}
 
-		<div class="graph-box">
-			<EvalGraph {evals} plies={lastPly} current={at} onselect={go} red={gameType === 'xiangqi'} />
-		</div>
+		{#if gameType !== 'jieqi'}<div class="graph-box">
+				<EvalGraph
+					{evals}
+					plies={lastPly}
+					current={at}
+					onselect={go}
+					red={gameType === 'xiangqi'}
+				/>
+			</div>{/if}
 
 		<p class="now" data-testid="replay-move">
 			{#if at === 0}

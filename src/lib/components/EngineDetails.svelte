@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Icon from '#lib/components/Icon.svelte';
+	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import { engineCards } from '#lib/engine/info.js';
 	import { engineManager, type DoctorAction } from '#lib/engine/manager.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
@@ -53,6 +53,31 @@
 		);
 	}
 
+	type Tone = 'ok' | 'busy' | 'bad' | 'neutral';
+
+	function statusLook(game: (typeof cards)[number]['game']): { tone: Tone; icon: IconName } {
+		void tick;
+		const s = engineManager.records[game].status;
+		if (!s) return { tone: 'neutral', icon: 'computer' };
+		if (s.phase === 'ready') return { tone: 'ok', icon: 'check' };
+		if (s.phase === 'download') return { tone: 'busy', icon: 'download' };
+		if (s.phase === 'starting') return { tone: 'busy', icon: 'refresh' };
+		if (s.phase === 'basic') return { tone: 'neutral', icon: 'computer' };
+		return { tone: 'bad', icon: s.reason === 'offline' ? 'wifi-off' : 'close' };
+	}
+
+	function storedLook(game: (typeof cards)[number]['game']): { tone: Tone; icon: IconName } {
+		void tick;
+		const r = engineManager.records[game];
+		if (!r.opfs) return { tone: 'neutral', icon: 'wifi' };
+		if (!r.stored)
+			return r.storedVersion
+				? { tone: 'busy', icon: 'refresh' }
+				: { tone: 'neutral', icon: 'download' };
+		if (r.doctor.verified === false) return { tone: 'bad', icon: 'close' };
+		return { tone: 'ok', icon: 'check' };
+	}
+
 	const actions: DoctorAction[] = ['restart', 'check', 'redownload', 'update'];
 </script>
 
@@ -73,57 +98,85 @@
 				<div class="row">
 					<dt>{t('doctor.status')}</dt>
 					<span class="leader" aria-hidden="true"></span>
-					<dd data-testid="doctor-status-{engine.game}">{statusText(engine.game)}</dd>
+					<dd data-testid="doctor-status-{engine.game}">
+						<span class="badge" data-tone={statusLook(engine.game).tone}>
+							<Icon name={statusLook(engine.game).icon} size={13} />{statusText(engine.game)}
+						</span>
+					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('engine.version')}</dt>
 					<span class="leader" aria-hidden="true"></span>
-					<dd>{engine.version} ({engine.package})</dd>
+					<dd class="version">
+						<span class="chip">{engine.version}</span>
+						<span class="pkg">{engine.package}</span>
+					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('engine.size')}</dt>
 					<span class="leader" aria-hidden="true"></span>
-					<dd>{mb(rec.bytes || engine.bytes)} MB</dd>
+					<dd class="muted-icon inline">
+						<Icon name="download" size={13} /><span class="num">
+							{mb(rec.bytes || engine.bytes)} MB
+						</span>
+					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('doctor.storage')}</dt>
 					<span class="leader" aria-hidden="true"></span>
 					<dd data-testid="doctor-stored-{engine.game}" data-saved={rec.stored}>
-						{storedText(engine.game)}
+						<span class="badge" data-tone={storedLook(engine.game).tone}>
+							<Icon name={storedLook(engine.game).icon} size={13} />{storedText(engine.game)}
+						</span>
 					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('engine.mode')}</dt>
 					<span class="leader" aria-hidden="true"></span>
-					<dd data-mode={engine.mode}>{t(('engine.mode.' + engine.mode) as MessageKey)}</dd>
+					<dd class="muted-icon inline" data-mode={engine.mode}>
+						<Icon name={engine.mode === 'threads' ? 'branch' : 'computer'} size={13} />{t(
+							('engine.mode.' + engine.mode) as MessageKey
+						)}
+					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('doctor.lastError')}</dt>
 					<span class="leader" aria-hidden="true"></span>
 					<dd>
 						{#if rec.lastError}
-							{errorText(rec.lastError.message)}
-							· {time(rec.lastError.at)}
+							<span class="bad inline">
+								<Icon name="close" size={13} />{errorText(rec.lastError.message)}
+							</span>
+							<span class="pkg">· {time(rec.lastError.at)}</span>
 							{#if technical(rec.lastError.message)}
 								<small class="error-detail">{rec.lastError.message}</small>
 							{/if}
 						{:else}
-							{t('doctor.none')}
+							<span class="none inline"><Icon name="check" size={13} />{t('doctor.none')}</span>
 						{/if}
 					</dd>
 				</div>
 				<div class="row">
 					<dt>{t('engine.license')}</dt>
 					<span class="leader" aria-hidden="true"></span>
-					<dd>
-						{engine.license} ·
+					<dd class="license">
+						<span class="badge" data-tone="neutral">
+							<Icon name="shield" size={13} />{engine.license}
+						</span>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external site -->
-						<a href={engine.source} target="_blank" rel="noreferrer">{t('engine.source')}</a>
+						<a href={engine.source} target="_blank" rel="noreferrer">
+							{t('engine.source')}<Icon name="arrow-right" size={12} />
+						</a>
 					</dd>
 				</div>
 			</dl>
 
-			<div class="result" role="status" data-testid="doctor-result-{engine.game}">
+			<div
+				class="result"
+				class:shown={!!rec.doctor.busy || !!rec.doctor.result}
+				role="status"
+				data-testid="doctor-result-{engine.game}"
+			>
 				{#if rec.doctor.busy}
 					{#if rec.doctor.progress && rec.doctor.progress.total}
 						{t('engine.download', {
@@ -165,7 +218,7 @@
 <style>
 	.engines {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
 		gap: 12px;
 	}
 	article {
@@ -203,6 +256,7 @@
 	}
 	dt {
 		color: var(--muted);
+		white-space: nowrap;
 	}
 	.leader {
 		flex: 1 1 12px;
@@ -213,12 +267,104 @@
 	dd {
 		margin: 0;
 		font-weight: 600;
-		max-width: 65%;
+		max-width: 70%;
 		text-align: right;
 		overflow-wrap: anywhere;
 	}
+	.badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 1px 6px;
+		border-radius: 5px;
+		font-size: 12.5px;
+		line-height: 1.45;
+		text-align: left;
+		color: var(--text);
+		background: color-mix(in srgb, var(--text) 8%, transparent);
+	}
+	.badge[data-tone='ok'] {
+		color: #166534;
+		background: #dcfce7;
+	}
+	.badge[data-tone='busy'] {
+		color: #92400e;
+		background: #fef3c7;
+	}
+	.badge[data-tone='bad'] {
+		color: #b91c1c;
+		background: #fee2e2;
+	}
+	:global(html[data-resolved-mode='dark']) .badge[data-tone='ok'] {
+		color: #86efac;
+		background: rgba(22, 163, 74, 0.22);
+	}
+	:global(html[data-resolved-mode='dark']) .badge[data-tone='busy'] {
+		color: #fcd34d;
+		background: rgba(217, 119, 6, 0.25);
+	}
+	:global(html[data-resolved-mode='dark']) .badge[data-tone='bad'] {
+		color: #fca5a5;
+		background: rgba(220, 38, 38, 0.25);
+	}
+	.inline,
+	.version,
+	.license {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.muted-icon :global(svg) {
+		color: var(--muted);
+	}
+	.num {
+		font-variant-numeric: tabular-nums;
+	}
+	.chip {
+		padding: 0 6px;
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		background: var(--surface);
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12.5px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.pkg {
+		color: var(--muted);
+		font-size: 12px;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	.none {
+		color: var(--muted);
+		font-weight: 500;
+	}
+	.bad {
+		color: #b91c1c;
+	}
+	:global(html[data-resolved-mode='dark']) .bad {
+		color: #fca5a5;
+	}
+	.error-detail {
+		display: block;
+		color: var(--muted);
+		font-size: 11.5px;
+		font-weight: 500;
+	}
 	a {
-		color: inherit;
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		color: var(--accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		white-space: nowrap;
+	}
+	a :global(svg) {
+		transform: rotate(-45deg);
 	}
 	.actions {
 		display: flex;
@@ -246,13 +392,15 @@
 		outline-offset: 2px;
 	}
 	.result {
-		display: flex;
+		display: none;
 		align-items: center;
 		gap: 4px;
-		min-height: 22px;
 		margin-top: 8px;
 		font-size: 13.5px;
 		font-weight: 600;
+	}
+	.result.shown {
+		display: flex;
 	}
 
 	.eng-title {

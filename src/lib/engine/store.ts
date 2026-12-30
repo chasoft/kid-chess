@@ -3,13 +3,18 @@
  *
  * kid-chess-engines/<pack id>/<version>/<file>   verified files
  * kid-chess-engines/<pack id>/<version>/<file>.part   download in progress
+ * kid-chess-engines/<pack id>/<version>/installed   written last, after every file
  *
- * A file becomes current only after its size and SHA-256 match the build manifest,
- * so a half or broken file is never used. Older versions go only after the new one is verified.
+ * Every file is downloaded and verified in memory before anything is written.
+ * Files are written after the marker is removed and the marker is written last.
+ * Every write truncates first, so a half file is smaller than its real size and the
+ * size check never accepts it, with or without the marker.
+ * Older versions go only after the new one is verified.
  */
 import type { Pack, PackFile } from './packs.js';
 
 const ROOT = 'kid-chess-engines';
+const MARKER = 'installed';
 
 export class StoreError extends Error {
 	constructor(
@@ -67,13 +72,6 @@ async function fileOf(dir: FileSystemDirectoryHandle, name: string): Promise<Fil
 	}
 }
 
-async function writeFile(dir: FileSystemDirectoryHandle, name: string, data: Blob | BufferSource) {
-	const handle = await dir.getFileHandle(name, { create: true });
-	const writable = await handle.createWritable();
-	await writable.write(data);
-	await writable.close();
-}
-
 async function remove(dir: FileSystemDirectoryHandle, name: string) {
 	await dir.removeEntry(name, { recursive: true }).catch(() => undefined);
 }
@@ -82,6 +80,56 @@ async function names(dir: FileSystemDirectoryHandle): Promise<string[]> {
 	const out: string[] = [];
 	for await (const name of dir.keys()) out.push(name);
 	return out;
+}
+
+// Writes go through one worker, one at a time, so two sync access handles never collide.
+let writer: Worker | null = null;
+let writeQueue: Promise<unknown> = Promise.resolve();
+let nextWrite = 0;
+const pendingWrites = new Map<number, { resolve: () => void; reject: (err: Error) => void }>();
+
+function storageWriter(): Worker {
+	if (writer) return writer;
+	const worker = new Worker(new URL('./store-worker.ts', import.meta.url), { type: 'module' });
+	worker.onmessage = (e: MessageEvent<{ id: number; ok: boolean; message?: string }>) => {
+		const pending = pendingWrites.get(e.data.id);
+		if (!pending) return;
+		pendingWrites.delete(e.data.id);
+		if (e.data.ok) pending.resolve();
+		else pending.reject(new StoreError(e.data.message ?? 'Storage write failed'));
+	};
+	worker.onerror = () => {
+		const err = new StoreError('Storage worker failed');
+		for (const pending of pendingWrites.values()) pending.reject(err);
+		pendingWrites.clear();
+		worker.terminate();
+		if (writer === worker) writer = null;
+	};
+	writer = worker;
+	return worker;
+}
+
+async function writeOnce(dir: FileSystemDirectoryHandle, name: string, data: Blob | BufferSource) {
+	const handle = await dir.getFileHandle(name, { create: true });
+	const bytes =
+		data instanceof Blob
+			? await data.arrayBuffer()
+			: ArrayBuffer.isView(data)
+				? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice().buffer
+				: data.slice(0);
+	const worker = storageWriter();
+	const id = ++nextWrite;
+	await new Promise<void>((resolve, reject) => {
+		pendingWrites.set(id, { resolve, reject });
+		// bytes is a copy, so the caller can still read its own data.
+		worker.postMessage({ id, handle, data: bytes });
+	});
+}
+
+function writeFile(dir: FileSystemDirectoryHandle, name: string, data: Blob | BufferSource) {
+	const job = writeQueue.then(() => writeOnce(dir, name, data));
+	writeQueue = job.catch(() => undefined);
+	return job;
 }
 
 let hasher: Worker | null | undefined;
@@ -114,7 +162,7 @@ async function hashOnce(data: ArrayBuffer): Promise<string> {
 	});
 }
 
-async function hashFile(file: File): Promise<string> {
+async function hashFile(file: Blob): Promise<string> {
 	return sha256(await file.arrayBuffer());
 }
 
@@ -131,12 +179,12 @@ export interface StoredInfo {
 	bytes: number;
 }
 
-/** What is stored for this pack, without hashing. */
+/** What is stored for this pack, without hashing. Leftover download folders do not count. */
 export async function storedInfo(pack: Pack): Promise<StoredInfo> {
 	const root = await engineRoot();
 	const packDir = root && (await dir(root, pack.id, false));
 	if (!packDir) return { version: null, stored: false, bytes: 0 };
-	const versions = await names(packDir);
+	const versions = (await names(packDir)).filter((v) => !v.endsWith('-next'));
 	let bytes = 0;
 	for (const v of versions) {
 		const vd = await dir(packDir, v, false);
@@ -150,22 +198,8 @@ export async function storedInfo(pack: Pack): Promise<StoredInfo> {
 	return { version: stored ? pack.version : other, stored, bytes };
 }
 
-/** Full check: size and SHA-256 of every stored file of the current version. */
-export async function verifyStored(pack: Pack): Promise<boolean> {
-	const root = await engineRoot();
-	const packDir = root && (await dir(root, pack.id, false));
-	const current = packDir && (await dir(packDir, pack.version, false));
-	if (!current) return false;
-	for (const f of pack.files) {
-		const file = await fileOf(current, f.name);
-		if (!file || file.size !== f.size) return false;
-		if ((await hashFile(file)) !== f.sha256) return false;
-	}
-	return true;
-}
-
-/** Files of the stored current version, or null. */
-export async function readStored(pack: Pack): Promise<File[] | null> {
+/** Files of the current version, only when every file has the right size. */
+async function completeFiles(pack: Pack): Promise<File[] | null> {
 	const root = await engineRoot();
 	const packDir = root && (await dir(root, pack.id, false));
 	const current = packDir && (await dir(packDir, pack.version, false));
@@ -177,6 +211,21 @@ export async function readStored(pack: Pack): Promise<File[] | null> {
 		files.push(file);
 	}
 	return files;
+}
+
+/** Full check: size and SHA-256 of every stored file of the current version. */
+export async function verifyStored(pack: Pack): Promise<boolean> {
+	const files = await completeFiles(pack);
+	if (!files) return false;
+	for (let i = 0; i < files.length; i++) {
+		if ((await hashFile(files[i])) !== pack.files[i].sha256) return false;
+	}
+	return true;
+}
+
+/** Files of the stored current version, or null. */
+export async function readStored(pack: Pack): Promise<File[] | null> {
+	return completeFiles(pack);
 }
 
 async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
@@ -246,9 +295,43 @@ export interface EnsureOptions {
 	fresh?: boolean;
 }
 
+function asFiles(pack: Pack, blobs: Blob[]): File[] {
+	return blobs.map((b, i) => (b instanceof File ? b : new File([b], pack.files[i].name)));
+}
+
+/** Leftover folders from interrupted installs: old -next staging and .tmp copies. */
+async function cleanLeftovers(packDir: FileSystemDirectoryHandle) {
+	for (const v of await names(packDir)) {
+		if (v.endsWith('-next')) {
+			await remove(packDir, v);
+			continue;
+		}
+		const vd = await dir(packDir, v, false);
+		if (!vd) continue;
+		for (const n of await names(vd)) {
+			if (n.endsWith('.tmp')) await remove(vd, n);
+		}
+	}
+}
+
+/**
+ * Write every verified file, then the marker last.
+ * The marker goes first thing before the files change, so a crash in between is never seen as installed.
+ */
+async function commit(target: FileSystemDirectoryHandle, pack: Pack, blobs: Blob[]) {
+	await remove(target, MARKER);
+	if (await fileOf(target, MARKER)) throw new StoreError('Could not clear the install marker');
+	for (let i = 0; i < pack.files.length; i++) {
+		await writeFile(target, pack.files[i].name, blobs[i]);
+		await remove(target, pack.files[i].name + '.part');
+	}
+	await writeFile(target, MARKER, new Blob(['ok']));
+}
+
 /**
  * Make sure the current version of this pack is stored and verified.
- * Resolves with the stored files. Throws StoreError.
+ * Resolves with the files to run. If only storing fails, the verified bytes are returned anyway.
+ * Throws StoreError when the download fails or is damaged, or OPFS is missing.
  */
 export async function ensureStored(pack: Pack, opts: EnsureOptions = {}): Promise<File[]> {
 	const root = await engineRoot();
@@ -256,70 +339,72 @@ export async function ensureStored(pack: Pack, opts: EnsureOptions = {}): Promis
 	return withLock('kid-chess-engine-' + pack.id, async () => {
 		const packDir = await dir(root, pack.id, true);
 		if (!packDir) throw new StoreError('OPFS folder failed', 'unavailable');
+		await cleanLeftovers(packDir);
 		if (!opts.fresh) {
 			const have = await readStored(pack);
 			if (have) return have;
 		}
-		const staging = await dir(packDir, opts.fresh ? pack.version + '-next' : pack.version, true);
-		if (!staging) throw new StoreError('OPFS folder failed', 'unavailable');
+		const folder = await dir(packDir, pack.version, true);
+		if (!folder) throw new StoreError('OPFS folder failed', 'unavailable');
+
 		const total = pack.files.reduce((n, f) => n + f.size, 0);
+		const blobs: Blob[] = [];
 		let before = 0;
 		for (const f of pack.files) {
-			const done = !opts.fresh && (await sizeOk(staging, f));
-			if (done) {
-				const file = (await fileOf(staging, f.name))!;
+			if (!opts.fresh && (await sizeOk(folder, f))) {
+				const file = (await fileOf(folder, f.name))!;
 				if ((await hashFile(file)) === f.sha256) {
+					blobs.push(file);
 					before += f.size;
 					opts.onProgress?.({ loaded: before, total });
 					continue;
 				}
-				await remove(staging, f.name);
+				// Same size but wrong content: do not leave it where a size check would accept it.
+				await remove(folder, f.name);
 			}
-			const part = await fileOf(staging, f.name + '.part');
+			const part = opts.fresh ? null : await fileOf(folder, f.name + '.part');
 			const base = before;
 			let blob: Blob;
 			try {
-				blob = await fetchPart(f, opts.fresh ? null : part, (n) =>
+				blob = await fetchPart(f, part, (n) =>
 					opts.onProgress?.({ loaded: Math.min(base + n, total), total })
 				);
 			} catch (err) {
 				const partial = (err as { partial?: Blob }).partial;
 				if (partial && !opts.fresh)
-					await writeFile(staging, f.name + '.part', partial).catch(() => undefined);
+					await writeFile(folder, f.name + '.part', partial).catch(() => undefined);
+				// Keep files already verified in this attempt, without marking the install done.
+				if (!opts.fresh) {
+					for (let i = 0; i < blobs.length; i++) {
+						if (!(blobs[i] instanceof File))
+							await writeFile(folder, pack.files[i].name, blobs[i]).catch(() => undefined);
+					}
+				}
 				throw err;
 			}
 			const ok = blob.size === f.size && (await sha256(await blob.arrayBuffer())) === f.sha256;
 			if (!ok) {
-				await remove(staging, f.name + '.part');
+				await remove(folder, f.name + '.part');
 				throw new StoreError(`${f.name}: the download is damaged`, 'corrupt');
 			}
-			// Temp name first, then the real name, so a crash never leaves a half file under the real name.
-			await writeFile(staging, f.name + '.tmp', blob);
-			const tmp = (await fileOf(staging, f.name + '.tmp'))!;
-			await writeFile(staging, f.name, tmp);
-			await remove(staging, f.name + '.tmp');
-			await remove(staging, f.name + '.part');
+			blobs.push(blob);
 			before += f.size;
 		}
-		if (opts.fresh) {
-			const target = await dir(packDir, pack.version, true);
-			if (!target) throw new StoreError('OPFS folder failed', 'unavailable');
-			for (const f of pack.files) {
-				const file = (await fileOf(staging, f.name))!;
-				await writeFile(target, f.name + '.tmp', file);
-				await writeFile(target, f.name, (await fileOf(target, f.name + '.tmp'))!);
-				await remove(target, f.name + '.tmp');
+
+		// Fresh download of a damaged copy must not replace a good stored copy: already checked above.
+		try {
+			await commit(folder, pack, blobs);
+			for (const v of await names(packDir)) {
+				if (v !== pack.version) await remove(packDir, v);
 			}
-			await remove(packDir, pack.version + '-next');
-		}
-		for (const v of await names(packDir)) {
-			if (v !== pack.version) await remove(packDir, v);
+		} catch {
+			// Verified bytes are in hand: the engine can run from memory even if storing failed.
+			return asFiles(pack, blobs);
 		}
 		void askPersist();
 		void dropDuplicateCaches();
 		const stored = await readStored(pack);
-		if (!stored) throw new StoreError('Stored engine is incomplete', 'corrupt');
-		return stored;
+		return stored ?? asFiles(pack, blobs);
 	});
 }
 

@@ -419,6 +419,7 @@ export const vi: Record<MessageKey, string> = {
 	'doctor.working': 'Đang làm…',
 	'doctor.ok': 'Xong. Máy cờ đã sẵn sàng.',
 	'doctor.okMove': 'Ổn. Lần tìm thử ra nước {move}.',
+	'doctor.storageError': 'Chưa lưu được máy cờ trên máy này.',
 	'doctor.failed': 'Chưa làm được. Bạn thử lại nhé.',
 	'doctor.open': 'Bác sĩ máy cờ',
 	'app.loadFailed': 'Chưa tải được phần này. Bạn thử lại nhé.',

@@ -41,6 +41,9 @@
 	function errorText(message: string): string {
 		if (message === 'offline' || message === 'stalled' || message === 'error')
 			return t(('engine.' + message) as MessageKey);
+		// Raw browser exceptions, often minified, mean nothing to a kid or parent.
+		if (/is not a function|undefined|null|TypeError|not a function/i.test(message))
+			return t('doctor.storageError');
 		return message;
 	}
 

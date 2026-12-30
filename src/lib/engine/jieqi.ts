@@ -2,6 +2,7 @@ import { getLevel } from './levels.js';
 import { EngineDied, SILENCE_MS, watchSearch, withRecovery } from './recovery.js';
 import { failure, type StatusListener } from './status.js';
 import { jieqiPack, type Pack } from './packs.js';
+import { JIEQI_HOST_SOURCE } from './jieqi-host.js';
 import { engineRoot, ensureStored } from './store.js';
 import { memoryUrl } from './blob-url.js';
 import {
@@ -14,8 +15,8 @@ import {
 } from './types.js';
 
 const BASE = '/engines/jieqi/';
-/** Our host worker: same protocol as the engine's worker.js, with a 512 MB shared-memory cap. */
-const HOST = '/jieqi-host.js';
+/** Blob URL of our host worker, made once. */
+let hostUrl: string | null = null;
 
 /**
  * PikaJieQi (Pikafish jieqi_old) for Cờ Úp. The build uses pthreads, so it needs a
@@ -81,7 +82,8 @@ export class JieqiEngine implements EngineController {
 		try {
 			const f = await this.files();
 			step = 'loading the engine worker';
-			worker = new Worker(HOST);
+			hostUrl ??= URL.createObjectURL(new Blob([JIEQI_HOST_SOURCE], { type: 'text/javascript' }));
+			worker = new Worker(hostUrl);
 			this.worker = worker;
 			const w = worker;
 			const lines: string[] = [];

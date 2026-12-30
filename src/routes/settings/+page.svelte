@@ -486,8 +486,13 @@
 		border-radius: 8px;
 		background: var(--surface-2);
 	}
-	.tab {
+	/* Overrides the bottom-nav .tab rule in layout.css, which stacks icon over text. */
+	.tabs .tab {
 		display: inline-flex;
+		flex-direction: row;
+		flex: 1 1 0;
+		justify-content: center;
+		white-space: nowrap;
 		align-items: center;
 		gap: 7px;
 		min-height: 44px;
@@ -500,12 +505,12 @@
 		font-weight: 700;
 		cursor: pointer;
 	}
-	.tab[aria-selected='true'] {
+	.tabs .tab[aria-selected='true'] {
 		border-color: var(--accent);
 		background: var(--surface);
 		color: var(--text);
 	}
-	.tab:focus-visible {
+	.tabs .tab:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 1px;
 	}
@@ -681,6 +686,11 @@
 		}
 	}
 	@media (max-width: 560px) {
+		.tabs .tab {
+			gap: 5px;
+			padding: 0 6px;
+			font-size: 13px;
+		}
 		.appearance-grid :global(.theme-grid),
 		.appearance-grid .piece-style-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));

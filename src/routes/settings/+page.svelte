@@ -396,9 +396,9 @@
 											app.update(id, { xiangqiPieceStyle: style.id })
 										)}
 								>
-									<span class="piece-preview xq-preview" aria-hidden="true">
+									<span class="xq-strip" aria-hidden="true">
 										{#each previewPieces as [side, role] (side + role)}
-											<span class="piece-cell">
+											<span class="xq-spot">
 												<img src={xiangqiPieceDataUrl(style.id, side, role)} alt="" />
 											</span>
 										{/each}
@@ -423,7 +423,7 @@
 							{#each XIANGQI_BOARD_STYLES as style (style.id)}
 								<button
 									type="button"
-									class="theme-card piece-style-card"
+									class="theme-card piece-style-card board-style-card"
 									aria-pressed={config.xqboard === style.id}
 									data-testid="xiangqi-board-style-{style.id}"
 									onclick={() =>
@@ -578,14 +578,62 @@
 		width: 88%;
 		height: 88%;
 	}
-	.xq-preview {
-		grid-template-columns: repeat(2, 1fr);
-		width: 96px;
-		max-width: 100%;
-		margin: 0 auto;
-	}
-	.xq-preview .piece-cell {
+	/* One continuous board strip: a horizontal line and one vertical line per piece, so pieces sit on intersections. */
+	.xq-strip {
+		--xq-line-color: var(--xq-line, #3e2513);
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		align-items: center;
+		padding: 6px 0;
+		border: 1px solid var(--border);
+		border-radius: 6px;
 		background: var(--xq-board, #f2dcb2);
+		overflow: hidden;
+	}
+	.xq-strip::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		border-top: 1px solid var(--xq-line-color);
+		opacity: 0.7;
+	}
+	.xq-spot {
+		position: relative;
+		display: flex;
+		justify-content: center;
+	}
+	.xq-spot::before {
+		content: '';
+		position: absolute;
+		top: -6px;
+		bottom: -6px;
+		left: 50%;
+		border-left: 1px solid var(--xq-line-color);
+		opacity: 0.7;
+	}
+	.xq-spot img {
+		position: relative;
+		display: block;
+		width: 100%;
+		max-width: 52px;
+		height: auto;
+		aspect-ratio: 1;
+	}
+	.board-style-card {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		column-gap: 12px;
+	}
+	.board-style-card .board-preview {
+		grid-row: span 2;
+		width: 140px;
+	}
+	.board-style-card .theme-tag {
+		align-self: start;
 	}
 	.board-style-grid {
 		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -627,15 +675,6 @@
 		.appearance-grid .board-style-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
-		.appearance-grid .board-preview {
-			height: 96px;
-			display: flex;
-			justify-content: center;
-		}
-		.appearance-grid .board-preview :global(svg) {
-			height: 100%;
-			width: auto;
-		}
 	}
 	@media (max-width: 560px) {
 		.appearance-grid :global(.theme-grid),
@@ -643,14 +682,8 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 8px;
 		}
-		.appearance-grid .board-preview {
-			height: 120px;
-			display: flex;
-			justify-content: center;
-		}
-		.appearance-grid .board-preview :global(svg) {
-			height: 100%;
-			width: auto;
+		.appearance-grid .board-style-grid {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 

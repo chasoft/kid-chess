@@ -19,6 +19,7 @@
 	import Board from '#lib/board/Board.svelte';
 	import {
 		clearNotes,
+		removeNote,
 		emptyNotes,
 		hasNotes,
 		mainKey,
@@ -29,6 +30,7 @@
 		undoNote,
 		variationKey,
 		type Mark,
+		type Note,
 		type NoteState
 	} from '#lib/annotate/model.js';
 	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
@@ -138,6 +140,10 @@
 			mark,
 			color: noteTool.color
 		});
+		notesChanged();
+	}
+	function noteRemove(note: Note, afterFirstTap: boolean) {
+		noteState = removeNote(noteState, noteKey, note, afterFirstTap);
 		notesChanged();
 	}
 	function noteUndo() {
@@ -1484,6 +1490,7 @@
 							noteMark={noteTool.mark}
 							onnotearrow={noteArrow}
 							onnotemark={noteMark}
+							onnoteremove={noteRemove}
 							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
 						/>{/if}
 				</div>

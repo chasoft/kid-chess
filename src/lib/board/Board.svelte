@@ -22,7 +22,8 @@
 		noteColor = 'green',
 		noteMark = null,
 		onnotearrow,
-		onnotemark
+		onnotemark,
+		onnoteremove
 	}: {
 		board: BoardState;
 		ontap: BoardCallbacks['onTap'];
@@ -36,6 +37,7 @@
 		noteMark?: Mark | null;
 		onnotearrow?: (from: string, to: string) => void;
 		onnotemark?: (square: string, mark: Mark) => void;
+		onnoteremove?: (note: Note, afterFirstTap: boolean) => void;
 	} = $props();
 
 	const loadLayer = () => import('#lib/annotate/AnnotateLayer.svelte');
@@ -321,6 +323,7 @@
 			mark={noteMark}
 			onarrow={(from: string, to: string) => onnotearrow?.(from, to)}
 			onmark={(square: string, mark: Mark) => onnotemark?.(square, mark)}
+			onremove={(note: Note, afterFirstTap: boolean) => onnoteremove?.(note, afterFirstTap)}
 		/>
 	{/if}
 	{#if failed}

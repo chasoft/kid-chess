@@ -75,6 +75,35 @@ export function toggleNote(state: NoteState, key: string, note: Note): NoteState
 	return replace(state, key, next);
 }
 
+/**
+ * Remove exactly one note. When the first tap of a double click already edited the notes,
+ * drop that edit too, so the whole double click is one undo step.
+ */
+export function removeNote(
+	state: NoteState,
+	key: string,
+	note: Note,
+	afterFirstTap = false
+): NoteState {
+	let base = state;
+	if (afterFirstTap) {
+		const last = state.undo.at(-1);
+		if (!last || last.key !== key) return state;
+		base = {
+			book: { ...state.book, [key]: last.before },
+			undo: state.undo.slice(0, -1)
+		};
+	}
+	const list = base.book[key] ?? [];
+	const i = list.findIndex((n) => sameSpot(n, note));
+	if (i < 0) return state;
+	return replace(
+		base,
+		key,
+		list.filter((_, j) => j !== i)
+	);
+}
+
 /** Remove every note on one position. */
 export function clearNotes(state: NoteState, key: string): NoteState {
 	return replace(state, key, []);

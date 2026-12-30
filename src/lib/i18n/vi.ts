@@ -165,6 +165,8 @@ export const vi: Record<MessageKey, string> = {
 	'note.mark.3': 'Số 3',
 	'note.undo': 'Hoàn tác nét vẽ',
 	'note.clear': 'Xóa hết',
+	'note.shortcuts':
+		'Bấm chuột phải lên bàn cờ để đổi màu. Bấm đúp hoặc chạm hai lần vào biểu tượng hay mũi tên để xóa.',
 	'play.new': 'Ván mới',
 	'play.gameSummary': 'Tổng kết ván đấu',
 	'play.hideSummary': 'Ẩn tổng kết',

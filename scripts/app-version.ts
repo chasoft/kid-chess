@@ -45,7 +45,7 @@ export function buildInfo(now = new Date()) {
 	const [year, month] = date.split('-');
 	const { commitsThisMonth, ...commit } = commitInfo(`${year}-${month}-01T00:00:00+07:00`);
 	return {
-		name: 'Kid Chess',
+		name: 'aChess',
 		version: `${year}.${month}.${commitsThisMonth}-${time.slice(0, 5)}`,
 		builtAt: `${date}T${time}+07:00`,
 		...commit,

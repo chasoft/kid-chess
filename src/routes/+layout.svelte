@@ -6,7 +6,9 @@
 	import { resolve } from '$app/paths';
 	import { app } from '#lib/app.svelte.js';
 	import { pwa } from '#lib/pwa.svelte.js';
-	import Icon, { type IconName } from '#lib/components/Icon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import NavIcon from '#lib/components/NavIcon.svelte';
+	import BgArt from '#lib/components/BgArt.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import UpdateNotice from '#lib/components/UpdateNotice.svelte';
@@ -26,14 +28,38 @@
 	const tabs: readonly {
 		href: '/' | '/library' | '/progress' | '/profiles' | '/settings';
 		label: 'nav.play' | 'nav.library' | 'nav.progress' | 'nav.profiles' | 'nav.settings';
-		icon: IconName;
+		icon: 'play' | 'library' | 'progress' | 'profiles' | 'settings';
 	}[] = [
-		{ href: '/', label: 'nav.play', icon: 'chess' },
-		{ href: '/library', label: 'nav.library', icon: 'book' },
-		{ href: '/progress', label: 'nav.progress', icon: 'chart' },
-		{ href: '/profiles', label: 'nav.profiles', icon: 'users' },
+		{ href: '/', label: 'nav.play', icon: 'play' },
+		{ href: '/library', label: 'nav.library', icon: 'library' },
+		{ href: '/progress', label: 'nav.progress', icon: 'progress' },
+		{ href: '/profiles', label: 'nav.profiles', icon: 'profiles' },
 		{ href: '/settings', label: 'nav.settings', icon: 'settings' }
 	];
+
+	const AVATAR_COLORS = [
+		'#ea580c',
+		'#475569',
+		'#ca8a04',
+		'#16a34a',
+		'#7c3aed',
+		'#d97706',
+		'#0284c7',
+		'#db2777',
+		'#4f46e5',
+		'#0891b2'
+	];
+	const AVATAR_LIST = ['🦊', '🐼', '🦁', '🐸', '🦄', '🐯', '🐧', '🐙', '🤖', '🚀'];
+	const profileColor = $derived(
+		AVATAR_COLORS[Math.max(0, AVATAR_LIST.indexOf(app.active?.avatar ?? ''))]
+	);
+	const artGame = $derived(
+		page.url.pathname === '/' && !page.url.searchParams.has('game')
+			? 'both'
+			: config.game === 'xiangqi'
+				? 'xiangqi'
+				: 'chess'
+	);
 
 	let pinError = $state('');
 
@@ -183,13 +209,14 @@
 <svelte:head>
 	<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
 	{#if app.locked}
-		<title>Kid Chess</title>
+		<title>aChess</title>
 	{/if}
 </svelte:head>
 
 {#if !app.ready}
 	<!-- Boot loader in app.html stays until the lock state is known. -->
 {:else if app.locked && app.active}
+	<BgArt game={config.game === 'xiangqi' ? 'xiangqi' : 'chess'} />
 	<div
 		class="lock-screen"
 		role="main"
@@ -202,29 +229,32 @@
 				title={t('lock.greeting', { name: app.active.name })}
 				error={pinError}
 				oncomplete={unlock}
+				avatar={app.active.avatar}
+				color={profileColor}
 			/>
 		</div>
 	</div>
 {:else}
+	<BgArt game={artGame} />
 	<div class="shell">
 		<UpdateBanner />
 
 		<!-- Desktop / iPad Landscape Left Navigation Rail -->
 		<aside class="rail" aria-label={t('nav.main')}>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a class="rail-brand" href={chooserHref()} aria-label={t('nav.home')} title="Kid Chess">
-				<Icon name="crown" size={22} strokeWidth={2.2} />
+			<a class="rail-brand" href={chooserHref()} aria-label={t('nav.home')} title="aChess">
+				<img class="brand-logo" src="/icons/icon.svg" alt="" width="40" height="40" />
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			<nav class="rail-nav">
 				{#each tabs as tab (tab.href)}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="rail-item"
+						class="rail-item nav-{tab.icon}"
 						href={navHref(resolve(tab.href))}
 						aria-current={isCurrent(tab.href) ? 'page' : undefined}
 					>
-						<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
+						<NavIcon name={tab.icon} size={32} />
 						<span>{t(tab.label)}</span>
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -254,9 +284,9 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a class="brand" href={chooserHref()} aria-label={t('nav.home')}>
 				<span class="brand-mark">
-					<Icon name="crown" size={17} strokeWidth={2.3} />
+					<img class="brand-logo" src="/icons/icon.svg" alt="" width="28" height="28" />
 				</span>
-				<span>Kid Chess</span>
+				<span>aChess</span>
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
@@ -328,11 +358,11 @@
 			{#each tabs as tab (tab.href)}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
-					class="tab"
+					class="tab nav-{tab.icon}"
 					href={navHref(resolve(tab.href))}
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
-					<Icon name={tab.icon} size={20} strokeWidth={isCurrent(tab.href) ? 2.3 : 1.9} />
+					<NavIcon name={tab.icon} size={30} />
 					<span>{t(tab.label)}</span>
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->

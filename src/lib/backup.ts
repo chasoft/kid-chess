@@ -137,14 +137,14 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 	try {
 		data = JSON.parse(text);
 	} catch {
-		throw new BackupError('This file is not a Kid Chess backup (invalid JSON).', 'invalidJson');
+		throw new BackupError('This file is not an aChess backup (invalid JSON).', 'invalidJson');
 	}
 	if (typeof data !== 'object' || data === null) {
-		throw new BackupError('This file is not a Kid Chess backup.', 'notBackup');
+		throw new BackupError('This file is not an aChess backup.', 'notBackup');
 	}
 	const d = data as Record<string, unknown>;
 	if (d.format !== BACKUP_FORMAT) {
-		throw new BackupError('This file is not a Kid Chess backup.', 'notBackup');
+		throw new BackupError('This file is not an aChess backup.', 'notBackup');
 	}
 	if (d.version !== BACKUP_VERSION) {
 		throw new BackupError(

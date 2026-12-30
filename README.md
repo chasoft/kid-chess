@@ -1,8 +1,8 @@
-# Kid Chess
+# aChess
 
-**Practice chess to beat your dad.**
+**Chess for Everyone.**
 
-Kid Chess is a free, open-source web app that helps kids play and learn chess — both International Chess (8×8) and Chinese Chess (Xiangqi, 9×10). It runs entirely in the browser, works offline, and can be installed as an app (PWA). No login, no server.
+aChess is a free, open-source web app that helps kids play and learn chess — both International Chess (8×8) and Chinese Chess (Xiangqi, 9×10). It runs entirely in the browser, works offline, and can be installed as an app (PWA). No login, no server.
 
 ## Features (in progress)
 

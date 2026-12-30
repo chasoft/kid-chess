@@ -2,7 +2,7 @@ import type { MessageKey } from './en.js';
 
 /** Vietnamese messages — warm and kid-friendly, with standard Cờ Vua / Cờ Tướng terms. */
 export const vi: Record<MessageKey, string> = {
-	'app.name': 'Kid Chess',
+	'app.name': 'aChess',
 
 	'nav.play': 'Chơi',
 	'nav.library': 'Thư viện',
@@ -10,7 +10,7 @@ export const vi: Record<MessageKey, string> = {
 	'nav.profiles': 'Hồ sơ',
 	'nav.settings': 'Cài đặt',
 	'nav.main': 'Điều hướng chính',
-	'nav.home': 'Trang chủ Kid Chess',
+	'nav.home': 'Trang chủ aChess',
 	'nav.createProfile': 'Tạo hồ sơ',
 	'nav.player': 'Bạn',
 	'nav.newPlayer': 'Người chơi mới',
@@ -23,7 +23,7 @@ export const vi: Record<MessageKey, string> = {
 	'game.tapForXiangqi': 'Cờ Vua · chạm để sang Cờ Tướng',
 	'game.tapForChess': 'Cờ Tướng · chạm để sang Cờ Vua',
 	'game.choose': 'Chọn trò chơi',
-	'chooser.eyebrow': 'Luyện tập để thắng ba',
+	'chooser.eyebrow': 'Cờ cho mọi người',
 	'chooser.chessTag': 'Mã, nhập thành và chiếu hết',
 	'chooser.xiangqiTag': 'Pháo, sông và cung tướng',
 	'chooser.remember': 'Nhớ lựa chọn của tôi',
@@ -57,7 +57,7 @@ export const vi: Record<MessageKey, string> = {
 	'pin.delete': 'Xóa',
 	'pin.digits': '{count} trên {total} chữ số',
 
-	'update.updated': 'Đã cập nhật Kid Chess!',
+	'update.updated': 'Đã cập nhật aChess!',
 	'update.failed': 'Cập nhật thất bại',
 	'update.dismiss': 'Đóng',
 	'update.available': 'Có bản mới',
@@ -77,7 +77,7 @@ export const vi: Record<MessageKey, string> = {
 	'board.check': 'Chiếu',
 	'board.failed': 'Không mở được bàn cờ. Bạn hãy tải lại trang nhé.',
 
-	'play.title': 'Chơi · Kid Chess',
+	'play.title': 'Chơi · aChess',
 	'play.board': 'Bàn cờ',
 	'play.controls': 'Điều khiển ván đấu',
 	'play.chooseOpponent': 'Chọn đối thủ',
@@ -237,7 +237,7 @@ export const vi: Record<MessageKey, string> = {
 
 	'graph.label': 'Biểu đồ đánh giá',
 
-	'progress.title': 'Tiến bộ · Kid Chess',
+	'progress.title': 'Tiến bộ · aChess',
 	'progress.heading': 'Tiến bộ',
 	'progress.needProfile':
 		'Tạo hồ sơ người chơi để theo dõi độ chính xác, các ván đấu và huy hiệu Thắng Ba.',
@@ -259,13 +259,15 @@ export const vi: Record<MessageKey, string> = {
 	'progress.filter': 'Lọc ván đấu',
 	'progress.all': 'Tất cả',
 	'progress.noGames': 'Chưa có ván nào được lưu. Chơi xong một ván ở mục Chơi để xem lại tại đây!',
+	'progress.firstGame': 'Chơi ván đầu tiên nhé!',
+	'progress.drawShort': 'Hòa',
 	'progress.playGame': 'Chơi một ván',
 	'progress.replay': 'Xem lại',
 	'progress.levelBot': 'Máy cấp {level}',
 	'result.win': 'Thắng',
 	'result.loss': 'Thua',
 
-	'profiles.title': 'Hồ sơ · Kid Chess',
+	'profiles.title': 'Hồ sơ · aChess',
 	'profiles.heading': 'Hồ sơ người chơi',
 	'profiles.new': 'Hồ sơ mới',
 	'profiles.create': 'Tạo hồ sơ',
@@ -304,13 +306,13 @@ export const vi: Record<MessageKey, string> = {
 	'profiles.choosePin': 'Chọn mã PIN 4 chữ số cho {name}',
 	'profiles.confirmPin': 'Nhập lại mã PIN để xác nhận',
 	'profiles.pinMismatch': 'Hai mã PIN không khớp. Thử lại nhé.',
-	'backup.invalidJson': 'Tệp này không phải bản sao lưu Kid Chess (JSON không hợp lệ).',
-	'backup.notBackup': 'Tệp này không phải bản sao lưu Kid Chess.',
+	'backup.invalidJson': 'Tệp này không phải bản sao lưu aChess (JSON không hợp lệ).',
+	'backup.notBackup': 'Tệp này không phải bản sao lưu aChess.',
 	'backup.version': 'Phiên bản sao lưu không được hỗ trợ: {version}.',
 	'backup.missing': 'Bản sao lưu này thiếu hồ sơ hoặc ván đấu.',
 	'backup.empty': 'Bản sao lưu này không có hồ sơ hay ván đấu hợp lệ.',
 
-	'settings.title': 'Cài đặt · Kid Chess',
+	'settings.title': 'Cài đặt · aChess',
 	'settings.heading': 'Cài đặt',
 	'settings.tab.general': 'Chung',
 	'settings.tab.appearance': 'Giao diện',
@@ -335,8 +337,8 @@ export const vi: Record<MessageKey, string> = {
 	'settings.preparingOffline': 'Đang chuẩn bị bộ nhớ ngoại tuyến…',
 	'settings.online': 'Trực tuyến',
 	'settings.offline': 'Ngoại tuyến',
-	'settings.installed': 'Kid Chess đã được cài trên máy này.',
-	'settings.installButton': 'Cài Kid Chess',
+	'settings.installed': 'aChess đã được cài trên máy này.',
+	'settings.installButton': 'Cài aChess',
 	'settings.iosTip': 'Trên iPad hoặc iPhone: chạm Chia sẻ rồi Thêm vào MH chính.',
 	'settings.browserTip': 'Mở menu trình duyệt và chọn Cài đặt ứng dụng hoặc Thêm vào MH chính.',
 

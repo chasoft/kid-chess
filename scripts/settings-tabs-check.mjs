@@ -148,7 +148,26 @@ try {
 			`${w}x${h}: tabs are at least 44px tall`,
 			r.tabs.every((t) => t >= 44)
 		);
-		if (w === 1024) check('1024x768: Appearance fits without scrolling', r.over <= 0);
+		if (w === 1024) {
+			const a = await ev(`(() => {
+				const ids = ['xiangqi-piece-style-section', 'xiangqi-board-style-section'];
+				const grid = document.querySelector('.appearance-grid');
+				const g = grid.getBoundingClientRect();
+				const [p, b] = ids.map((id) => document.querySelector('[data-testid=' + id + ']').getBoundingClientRect());
+				const sc = document.querySelector('.page-scroll');
+				return { separate: b.top >= p.bottom - 1, fill: [p, b].every((r) => r.width >= g.width - 2), bodyScrolls: sc.scrollHeight > sc.clientHeight, page: document.documentElement.scrollHeight - innerHeight };
+			})()`);
+			check(
+				'1024x768: xiangqi piece and board styles are separate full-width rows',
+				a.separate && a.fill,
+				JSON.stringify(a)
+			);
+			check(
+				'1024x768: settings body scrolls, no outer page scrollbar',
+				a.bodyScrolls && a.page <= 0,
+				JSON.stringify(a)
+			);
+		}
 	}
 
 	await open('/settings?lang=vi&tab=engines&mode=dark');

@@ -53,7 +53,13 @@
 		{@const pack = engineManager.pack(engine.game)}
 		{@const updateReady = rec.opfs && !!rec.storedVersion && rec.storedVersion !== pack.version}
 		<article data-testid="engine-info-{engine.game}" id="engine-{engine.game}">
-			<h3>{engine.name} <span>{t(('game.' + engine.game) as MessageKey)}</span></h3>
+			<h3>
+				<span class="eng-title">
+					<span class="eng-icon" data-game={engine.game}>
+						<Icon name={engine.game === 'xiangqi' ? 'xiangqi' : 'chess'} size={20} />
+					</span>{engine.name}
+				</span> <span>{t(('game.' + engine.game) as MessageKey)}</span>
+			</h3>
 			<dl>
 				<dt>{t('doctor.status')}</dt>
 				<dd data-testid="doctor-status-{engine.game}">{statusText(engine.game)}</dd>
@@ -198,5 +204,32 @@
 		margin-top: 8px;
 		font-size: 13.5px;
 		font-weight: 600;
+	}
+
+	.eng-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.eng-icon {
+		display: inline-grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 6px;
+		color: #1d4ed8;
+		background: #dbeafe;
+	}
+	.eng-icon[data-game='xiangqi'] {
+		color: #b91c1c;
+		background: #fee2e2;
+	}
+	:global(html[data-resolved-mode='dark']) .eng-icon {
+		color: #93c5fd;
+		background: rgba(37, 99, 235, 0.25);
+	}
+	:global(html[data-resolved-mode='dark']) .eng-icon[data-game='xiangqi'] {
+		color: #fca5a5;
+		background: rgba(220, 38, 38, 0.25);
 	}
 </style>

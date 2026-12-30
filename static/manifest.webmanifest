@@ -1,6 +1,6 @@
 {
-	"name": "Kid Chess — Practice chess to beat your dad",
-	"short_name": "Kid Chess",
+	"name": "aChess — Chess for Everyone",
+	"short_name": "aChess",
 	"description": "Practice chess and xiangqi, learn from engines, and track your progress.",
 	"start_url": "/",
 	"scope": "/",

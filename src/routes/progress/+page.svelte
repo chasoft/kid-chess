@@ -175,16 +175,15 @@
 						</div>
 						<div class="kpi-item tone-green" data-testid="kpi-record">
 							<span class="kpi-icon"><Icon name="trophy" size={24} /></span>
-							<b class="wdl">
-								<span class="w">{stats.wins}</span><i>/</i><span class="d">{stats.draws}</span><i>
-									/
-								</i><span class="l">{stats.losses}</span>
-							</b>
-							<span class="kpi-label wdl-words">
-								<span class="w">{t('result.win')}</span> · <span class="d">{t('result.draw')}</span>
-								·
-								<span class="l">{t('result.loss')}</span>
-							</span>
+							<div class="wdl-stack">
+								<span><b class="w">{stats.wins}</b> <span class="w">{t('result.win')}</span></span>
+								<span>
+									<b class="d">{stats.draws}</b> <span class="d">{t('result.draw')}</span>
+								</span>
+								<span>
+									<b class="l">{stats.losses}</b> <span class="l">{t('result.loss')}</span>
+								</span>
+							</div>
 						</div>
 						<div class="kpi-item tone-purple">
 							<span
@@ -460,7 +459,7 @@
 		line-height: 1.2;
 	}
 	.kpi-label {
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--muted);
 		font-weight: 600;
 	}
@@ -558,11 +557,18 @@
 	:global(html[data-resolved-mode='dark']) .l {
 		color: #fca5a5;
 	}
-	.wdl-words {
-		display: block;
-		max-width: 100%;
-		font-size: 10px;
+	.wdl-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		font-size: 12px;
+		font-weight: 700;
 		line-height: 1.25;
+	}
+	.wdl-stack b {
+		font-size: 16px;
+		font-weight: 800;
+		margin-right: 3px;
 	}
 	.ring {
 		position: relative;

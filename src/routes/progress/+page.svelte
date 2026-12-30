@@ -37,6 +37,7 @@
 	});
 
 	const stats = $derived(summarize(games));
+	const ringDash = $derived(((stats.avgAccuracy ?? 0) / 100) * 94.25 + ' 94.25');
 	const beaten = $derived(levelsBeaten(games));
 	const newest = $derived(sortNewest(games));
 
@@ -152,32 +153,74 @@
 			<h1 class="sr-only">{t('progress.heading')}</h1>
 			<section class="card kpi" data-testid="progress-stats">
 				<h2>
-					<Icon name="chart" size={17} />
+					<span class="sec-icon tone-blue"><Icon name="chart" size={22} /></span>
 					<span>{t('progress.training', { name: app.active.name })}</span>
 				</h2>
-				<div class="kpis">
-					<div class="kpi-item"><b>{stats.played}</b><span>{t('progress.games')}</span></div>
-					<div class="kpi-item" data-testid="kpi-record">
-						<b>{stats.wins}/{stats.draws}/{stats.losses}</b><span>{t('progress.wdl')}</span>
+				{#if stats.played === 0}
+					<div class="first-game" data-testid="progress-first-game">
+						<span class="first-art" aria-hidden="true">♟️</span>
+						<p>{t('progress.firstGame')}</p>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a class="btn btn-primary" href={keepParams(resolve('/'))}>
+							<Icon name="play" size={14} />
+							<span>{t('progress.playGame')}</span>
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
-					<div class="kpi-item">
-						<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy + '%'}</b><span>
-							{t('progress.avgAccuracy')}
-						</span>
+				{:else}
+					<div class="kpis">
+						<div class="kpi-item tone-blue">
+							<span class="kpi-icon"><Icon name="chess" size={24} /></span>
+							<b>{stats.played}</b><span class="kpi-label">{t('progress.games')}</span>
+						</div>
+						<div class="kpi-item tone-green" data-testid="kpi-record">
+							<span class="kpi-icon"><Icon name="trophy" size={24} /></span>
+							<b class="wdl">
+								<span class="w">{stats.wins}</span><i>/</i><span class="d">{stats.draws}</span><i>
+									/
+								</i><span class="l">{stats.losses}</span>
+							</b>
+							<span class="kpi-label wdl-words">
+								<span class="w">{t('result.win')}</span> · <span class="d">{t('result.draw')}</span>
+								·
+								<span class="l">{t('result.loss')}</span>
+							</span>
+						</div>
+						<div class="kpi-item tone-purple">
+							<span
+								class="ring"
+								role="img"
+								aria-label={t('progress.avgAccuracy') + ': ' + (stats.avgAccuracy ?? 0) + '%'}
+							>
+								<svg viewBox="0 0 36 36" aria-hidden="true">
+									<circle cx="18" cy="18" r="15" class="ring-bg" />
+									<circle
+										cx="18"
+										cy="18"
+										r="15"
+										class="ring-fg"
+										stroke-dasharray={ringDash}
+										transform="rotate(-90 18 18)"
+									/>
+								</svg>
+								<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy}</b>
+							</span>
+							<span class="kpi-label">{t('progress.avgAccuracy')}</span>
+						</div>
+						<div class="kpi-item tone-orange" data-testid="kpi-streak">
+							<span class="kpi-icon flame" style:--flame={Math.min(1.6, 1 + stats.streak * 0.12)}>
+								<Icon name="flame" size={26} />
+							</span>
+							<b>{stats.streak}</b>
+							<span class="kpi-label">{t('progress.winStreak')}</span>
+						</div>
 					</div>
-					<div class="kpi-item" data-testid="kpi-streak">
-						<b style="display: inline-flex; align-items: center; gap: 4px">
-							<Icon name="flame" size={16} />
-							{stats.streak}
-						</b>
-						<span>{t('progress.winStreak')}</span>
-					</div>
-				</div>
+				{/if}
 			</section>
 
 			<section class="card ladder-card" data-testid="beat-dad">
 				<h2>
-					<Icon name="trophy" size={17} />
+					<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
 					<span>{t('progress.ladder')}</span>
 				</h2>
 				{#each VARIANTS as v (v.type)}
@@ -189,11 +232,17 @@
 						{#each LEVELS as l (l.level)}
 							<span
 								role="img"
-								class={['badge-lvl', { beaten: l.level <= beaten[v.type] }]}
+								class={[
+									'badge-lvl',
+									{
+										beaten: l.level <= beaten[v.type],
+										target: l.level === beaten[v.type] + 1
+									}
+								]}
 								title={tDynamic('level.' + l.level + '.name')}
 								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
 							>
-								<BotAvatar variant={l.icon} size={26} />
+								<BotAvatar variant={l.icon} size={40} />
 								{#if l.level <= beaten[v.type]}
 									<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
 								{/if}
@@ -240,7 +289,7 @@
 					</div>
 				{:else}
 					<h2>
-						<Icon name="target" size={17} />
+						<span class="sec-icon tone-green"><Icon name="target" size={22} /></span>
 						<span>{t('progress.accuracyTrend')}</span>
 					</h2>
 					<div class="chart-box">
@@ -271,7 +320,10 @@
 
 			<section class="card games" data-testid="saved-games">
 				<div class="games-head">
-					<h2>{t('progress.recent', { count: listed.length })}</h2>
+					<h2>
+						<span class="sec-icon tone-purple"><Icon name="book" size={22} /></span>
+						{t('progress.recent', { count: listed.length })}
+					</h2>
 					<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
 						{#each ['all', 'chess', 'xiangqi'] as const as f (f)}
 							<button
@@ -407,11 +459,160 @@
 		font-weight: 800;
 		line-height: 1.2;
 	}
-	.kpi-item span {
+	.kpi-label {
 		font-size: 11px;
 		color: var(--muted);
 		font-weight: 600;
 	}
+	.kpi-item {
+		align-items: flex-start;
+		gap: 2px;
+	}
+	.tone-blue {
+		--tone: #1d4ed8;
+		--tone-bg: rgba(29, 78, 216, 0.1);
+	}
+	.tone-green {
+		--tone: #15803d;
+		--tone-bg: rgba(21, 128, 61, 0.1);
+	}
+	.tone-purple {
+		--tone: #6d28d9;
+		--tone-bg: rgba(109, 40, 217, 0.1);
+	}
+	.tone-orange {
+		--tone: #c2410c;
+		--tone-bg: rgba(234, 88, 12, 0.12);
+	}
+	:global(html[data-resolved-mode='dark']) .tone-blue {
+		--tone: #93c5fd;
+		--tone-bg: rgba(147, 197, 253, 0.14);
+	}
+	:global(html[data-resolved-mode='dark']) .tone-green {
+		--tone: #86efac;
+		--tone-bg: rgba(134, 239, 172, 0.14);
+	}
+	:global(html[data-resolved-mode='dark']) .tone-purple {
+		--tone: #d8b4fe;
+		--tone-bg: rgba(216, 180, 254, 0.14);
+	}
+	:global(html[data-resolved-mode='dark']) .tone-orange {
+		--tone: #fdba74;
+		--tone-bg: rgba(253, 186, 116, 0.14);
+	}
+	.kpi-item.tone-blue,
+	.kpi-item.tone-green,
+	.kpi-item.tone-purple,
+	.kpi-item.tone-orange {
+		background: var(--tone-bg);
+		border-color: color-mix(in srgb, var(--tone) 30%, transparent);
+	}
+	.kpi-icon {
+		color: var(--tone);
+		display: inline-flex;
+		margin-bottom: 2px;
+	}
+	.flame {
+		transform: scale(var(--flame, 1));
+		transform-origin: left bottom;
+		color: #ea580c;
+	}
+	:global(html[data-resolved-mode='dark']) .flame {
+		color: #fb923c;
+	}
+	.sec-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 6px;
+		display: inline-grid;
+		place-items: center;
+		color: var(--tone);
+		background: var(--tone-bg);
+		flex-shrink: 0;
+	}
+	.wdl {
+		display: inline-flex;
+		gap: 3px;
+		align-items: baseline;
+	}
+	.wdl i {
+		font-style: normal;
+		color: var(--muted);
+		font-weight: 600;
+	}
+	.w {
+		color: #15803d;
+	}
+	.d {
+		color: #475569;
+	}
+	.l {
+		color: #dc6b6b;
+	}
+	:global(html[data-resolved-mode='dark']) .w {
+		color: #86efac;
+	}
+	:global(html[data-resolved-mode='dark']) .d {
+		color: #cbd5e1;
+	}
+	:global(html[data-resolved-mode='dark']) .l {
+		color: #fca5a5;
+	}
+	.wdl-words {
+		display: block;
+		max-width: 100%;
+		font-size: 10px;
+		line-height: 1.25;
+	}
+	.ring {
+		position: relative;
+		width: 46px;
+		height: 46px;
+		display: grid;
+		place-items: center;
+	}
+	.ring svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.ring b {
+		font-size: 13px;
+		position: relative;
+	}
+	.ring-bg {
+		fill: none;
+		stroke: color-mix(in srgb, var(--tone) 22%, transparent);
+		stroke-width: 4;
+	}
+	.ring-fg {
+		fill: none;
+		stroke: var(--tone);
+		stroke-width: 4;
+		stroke-linecap: butt;
+	}
+	.first-game {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 8px 4px;
+		text-align: center;
+	}
+	.first-art {
+		font-size: 40px;
+		line-height: 1;
+	}
+	.first-game p {
+		margin: 0;
+		font-weight: 800;
+		font-size: 16px;
+	}
+	.ladder-row {
+		flex-wrap: wrap;
+	}
+
 	.ladder-row {
 		display: flex;
 		align-items: center;
@@ -429,15 +630,22 @@
 	}
 	.badge-lvl {
 		position: relative;
-		width: 34px;
-		height: 34px;
+		width: 46px;
+		height: 46px;
 		border-radius: 6px;
 		background: var(--surface-2);
 		border: 1.5px solid var(--border);
 		display: grid;
 		place-items: center;
-		opacity: 0.45;
-		filter: grayscale(0.7);
+		opacity: 0.82;
+		filter: saturate(0.55);
+	}
+	.badge-lvl.target {
+		opacity: 1;
+		filter: none;
+		border-color: #f59e0b;
+		background: rgba(245, 158, 11, 0.16);
+		box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
 	}
 	.badge-lvl.beaten {
 		opacity: 1;
@@ -661,6 +869,14 @@
 		}
 		.kpi-item b {
 			font-size: 15px;
+		}
+	}
+	@media (max-width: 520px) {
+		.ladder-row {
+			gap: 6px;
+		}
+		.variant {
+			width: 100%;
 		}
 	}
 </style>

@@ -227,7 +227,7 @@
 		HEADERS.map((k) => [k, headers[k] ?? ''] as const).filter(([, v]) => /[^?.*\s-]/.test(v));
 </script>
 
-<svelte:head><title>{t('library.title')} · Kid Chess</title></svelte:head>
+<svelte:head><title>{t('library.title')} · aChess</title></svelte:head>
 
 <div class="library" data-testid="library-page">
 	{#if book && gameIndex !== null}

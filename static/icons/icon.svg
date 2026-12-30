@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#3d8b2f"/>
-  <circle cx="256" cy="256" r="196" fill="#fff8dc"/>
-  <g fill="#1d3310">
-    <path d="M176 392h160v-34H176z"/>
-    <path d="M196 350c0-52 18-78 44-96-34-8-58-34-58-70 0-44 36-80 84-80 40 0 72 24 80 60l34 22-30 18c4 12 4 26 0 38l-26 8c-10 36-26 66-26 100z"/>
-  </g>
-  <circle cx="262" cy="176" r="12" fill="#fff8dc"/>
-  <path d="M150 150l14 30 32 4-24 22 6 32-28-16-28 16 6-32-24-22 32-4z" fill="#f5b700"/>
+  <rect width="512" height="512" rx="104" fill="#2f7d4a"/>
+  <rect x="28" y="28" width="456" height="456" rx="84" fill="#3f9a55"/>
+  <!-- bold lowercase a -->
+  <path fill="#fff8ec" fill-rule="evenodd" d="M150 214c22-30 62-46 104-46 62 0 100 34 100 96v128h-62v-26c-18 22-44 34-76 34-48 0-80-28-80-70 0-44 34-68 92-72l64-4v-6c0-22-14-34-40-34-22 0-40 8-54 24zm142 84-48 4c-26 2-40 12-40 30 0 16 12 26 32 26 32 0 56-22 56-52z"/>
+  <!-- xiangqi disc -->
+  <circle cx="372" cy="372" r="92" fill="#fff8ec"/>
+  <circle cx="372" cy="372" r="74" fill="none" stroke="#b51d1d" stroke-width="12"/>
+  <text x="372" y="376" text-anchor="middle" dominant-baseline="central" font-family="Noto Serif CJK SC, Noto Serif SC, serif" font-size="92" font-weight="700" fill="#b51d1d">帥</text>
 </svg>

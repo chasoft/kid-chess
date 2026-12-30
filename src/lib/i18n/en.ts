@@ -1,6 +1,6 @@
 /** English messages. Every other locale must define exactly these keys. */
 export const en = {
-	'app.name': 'Kid Chess',
+	'app.name': 'aChess',
 
 	'nav.play': 'Play',
 	'nav.library': 'Library',
@@ -8,7 +8,7 @@ export const en = {
 	'nav.profiles': 'Profiles',
 	'nav.settings': 'Settings',
 	'nav.main': 'Main navigation',
-	'nav.home': 'Kid Chess home',
+	'nav.home': 'aChess home',
 	'nav.createProfile': 'Create profile',
 	'nav.player': 'Player',
 	'nav.newPlayer': 'New player',
@@ -21,7 +21,7 @@ export const en = {
 	'game.tapForXiangqi': 'Chess · tap for Xiangqi',
 	'game.tapForChess': 'Xiangqi · tap for Chess',
 	'game.choose': 'Choose a game',
-	'chooser.eyebrow': 'Practice to beat your dad',
+	'chooser.eyebrow': 'Chess for Everyone',
 	'chooser.chessTag': 'Knights, castling, and checkmate',
 	'chooser.xiangqiTag': 'Cannons, the river, and the palace',
 	'chooser.remember': 'Remember my choice',
@@ -55,7 +55,7 @@ export const en = {
 	'pin.delete': 'Delete',
 	'pin.digits': '{count} of {total} digits',
 
-	'update.updated': 'Kid Chess updated!',
+	'update.updated': 'aChess updated!',
 	'update.failed': 'Update failed',
 	'update.dismiss': 'Dismiss',
 	'update.available': 'New version',
@@ -75,7 +75,7 @@ export const en = {
 	'board.check': 'Check',
 	'board.failed': 'The board could not start. Please reload the page.',
 
-	'play.title': 'Play · Kid Chess',
+	'play.title': 'Play · aChess',
 	'play.board': 'Chess board',
 	'play.controls': 'Game controls',
 	'play.chooseOpponent': 'Choose opponent',
@@ -235,7 +235,7 @@ export const en = {
 
 	'graph.label': 'Evaluation graph',
 
-	'progress.title': 'Progress · Kid Chess',
+	'progress.title': 'Progress · aChess',
 	'progress.heading': 'Progress',
 	'progress.needProfile':
 		'Create a player profile to start tracking accuracy, games, and Beat Dad badges.',
@@ -257,13 +257,14 @@ export const en = {
 	'progress.filter': 'Filter games',
 	'progress.all': 'All',
 	'progress.noGames': 'No saved games yet. Finish a game on Play to review it here!',
+	'progress.firstGame': 'Play your first game!',
 	'progress.playGame': 'Play a Game',
 	'progress.replay': 'Replay',
 	'progress.levelBot': 'Level {level} Bot',
 	'result.win': 'Win',
 	'result.loss': 'Loss',
 
-	'profiles.title': 'Profiles · Kid Chess',
+	'profiles.title': 'Profiles · aChess',
 	'profiles.heading': 'Player Profiles',
 	'profiles.new': 'New Profile',
 	'profiles.create': 'Create Profile',
@@ -302,13 +303,13 @@ export const en = {
 	'profiles.choosePin': 'Choose a 4-digit PIN for {name}',
 	'profiles.confirmPin': 'Enter the PIN again to confirm',
 	'profiles.pinMismatch': 'PINs did not match. Try again.',
-	'backup.invalidJson': 'This file is not a Kid Chess backup (invalid JSON).',
-	'backup.notBackup': 'This file is not a Kid Chess backup.',
+	'backup.invalidJson': 'This file is not an aChess backup (invalid JSON).',
+	'backup.notBackup': 'This file is not an aChess backup.',
 	'backup.version': 'Unsupported backup version: {version}.',
 	'backup.missing': 'This backup is missing profiles or games.',
 	'backup.empty': 'This backup has no valid profiles or games.',
 
-	'settings.title': 'Settings · Kid Chess',
+	'settings.title': 'Settings · aChess',
 	'settings.heading': 'Settings',
 	'settings.tab.general': 'General',
 	'settings.tab.appearance': 'Appearance',
@@ -333,8 +334,8 @@ export const en = {
 	'settings.preparingOffline': 'Preparing offline cache…',
 	'settings.online': 'Online',
 	'settings.offline': 'Offline',
-	'settings.installed': 'Kid Chess is installed on this device.',
-	'settings.installButton': 'Install Kid Chess',
+	'settings.installed': 'aChess is installed on this device.',
+	'settings.installButton': 'Install aChess',
 	'settings.iosTip': 'On iPad or iPhone: tap Share then Add to Home Screen.',
 	'settings.browserTip': "Use your browser's menu and choose Install app or Add to Home Screen.",
 

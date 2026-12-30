@@ -43,7 +43,7 @@
 <section class="chooser" data-testid="game-chooser">
 	<div class="chooser-inner">
 		<p class="eyebrow">{t('chooser.eyebrow')}</p>
-		<h1>Kid Chess</h1>
+		<h1>aChess</h1>
 		<AppVersion />
 		<p class="lead">{t('game.choose')}</p>
 
@@ -303,7 +303,7 @@
 		.eyebrow,
 		.lead,
 		h1 {
-			display: none; /* the top bar already says Kid Chess */
+			display: none; /* the top bar already says aChess */
 		}
 		.choices {
 			grid-template-columns: 1fr 1fr;

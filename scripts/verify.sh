@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify Kid Chess: typecheck, lint, unit tests, build, then a headless browser smoke test.
+# Verify aChess: typecheck, lint, unit tests, build, then a headless browser smoke test.
 # Safe to re-run. Prints a short PASS/FAIL summary; exits non-zero on failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -524,9 +524,9 @@ if [ "$FAILED" -eq 0 ]; then
 	ab click "[data-testid=replay-close]" >/dev/null 2>&1; sleep 0.4
 	expect "closing replay returns to the dashboard" "!!document.querySelector('[data-testid=saved-games]')"
 
-	expect "manifest is valid" "(async () => await fetch('/manifest.webmanifest').then(r => r.json()).then(m => m.name.includes('Kid Chess') && m.display === 'standalone' && m.icons.length >= 3))()"
+	expect "manifest is valid" "(async () => await fetch('/manifest.webmanifest').then(r => r.json()).then(m => m.name.includes('aChess') && m.display === 'standalone' && m.icons.length >= 3))()"
 	expect "service worker active" "(async () => await navigator.serviceWorker.getRegistration().then(r => !!(r && (r.active || r.waiting || r.installing))))()"
-	expect "deep link /settings serves app" "(async () => await fetch('/settings').then(r => r.ok && r.text()).then(t => t.includes('Kid Chess')))()"
+	expect "deep link /settings serves app" "(async () => await fetch('/settings').then(r => r.ok && r.text()).then(t => t.includes('aChess')))()"
 	expect "isolation headers" "crossOriginIsolated === true"
 
 	# Mobile top bar controls and 3-row dialogs
@@ -667,7 +667,7 @@ if [ "$FAILED" -eq 0 ]; then
 
 	# Native-app meta tags & Safari-compatible COEP crossOriginIsolated
 	expect "native-app viewport meta locks zoom" "(() => { const m=document.querySelector('meta[name=viewport]')?.getAttribute('content')||''; return m.includes('user-scalable=no') && m.includes('minimum-scale=1') && m.includes('maximum-scale=1') && m.includes('viewport-fit=cover'); })()"
-	expect "native-app apple & application meta tags present" "(() => { const g=(n)=>document.querySelector('meta[name=' + n + ']')?.getAttribute('content'); return g('apple-mobile-web-app-capable')==='yes' && g('mobile-web-app-capable')==='yes' && g('application-name')==='Kid Chess' && !!g('format-detection'); })()"
+	expect "native-app apple & application meta tags present" "(() => { const g=(n)=>document.querySelector('meta[name=' + n + ']')?.getAttribute('content'); return g('apple-mobile-web-app-capable')==='yes' && g('mobile-web-app-capable')==='yes' && g('application-name')==='aChess' && !!g('format-detection'); })()"
 	expect "page is crossOriginIsolated for Safari SharedArrayBuffer" "window.crossOriginIsolated === true"
 
 	# Chess captured pieces render mini SVG piece icons (not text names) + accurate +1 lead

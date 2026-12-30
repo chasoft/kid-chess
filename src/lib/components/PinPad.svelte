@@ -6,12 +6,16 @@
 		title = undefined,
 		error = '',
 		oncomplete,
-		oncancel
+		oncancel,
+		avatar = undefined,
+		color = undefined
 	}: {
 		title?: string;
 		error?: string;
 		oncomplete: (pin: string) => void;
 		oncancel?: () => void;
+		avatar?: string;
+		color?: string;
 	} = $props();
 
 	let digits = $state('');
@@ -66,7 +70,8 @@
 
 <svelte:window {onkeydown} />
 
-<div class="pinpad" role="group" aria-label={title ?? t('pin.enter')}>
+<div class="pinpad" style:--pin={color} role="group" aria-label={title ?? t('pin.enter')}>
+	{#if avatar}<div class="pin-avatar" aria-hidden="true">{avatar}</div>{/if}
 	<p class="pinpad-title">{title ?? t('pin.enter')}</p>
 	<div
 		class={['dots', { shake }]}
@@ -83,6 +88,7 @@
 		{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d (d)}
 			<button
 				type="button"
+				tabindex="-1"
 				class="key"
 				data-testid="pin-{d}"
 				onclick={(e) => {
@@ -96,6 +102,7 @@
 		{#if oncancel}
 			<button
 				type="button"
+				tabindex="-1"
 				class="key key-alt"
 				onclick={(e) => {
 					(e.currentTarget as HTMLElement).blur();
@@ -109,6 +116,7 @@
 		{/if}
 		<button
 			type="button"
+			tabindex="-1"
 			class="key"
 			data-testid="pin-0"
 			onclick={(e) => {
@@ -120,6 +128,7 @@
 		</button>
 		<button
 			type="button"
+			tabindex="-1"
 			class="key key-alt"
 			aria-label={t('pin.delete')}
 			onclick={(e) => {
@@ -133,6 +142,18 @@
 </div>
 
 <style>
+	.pin-avatar {
+		width: 84px;
+		height: 84px;
+		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		font-size: 52px;
+		line-height: 1;
+		margin-bottom: 10px;
+		background: color-mix(in srgb, var(--pin, var(--accent)) 16%, var(--surface));
+		border: 2px solid color-mix(in srgb, var(--pin, var(--accent)) 45%, transparent);
+	}
 	.pinpad:focus {
 		outline: none;
 	}
@@ -163,8 +184,8 @@
 		background: transparent;
 	}
 	.dot.filled {
-		background: var(--accent);
-		border-color: var(--accent);
+		background: var(--pin, var(--accent));
+		border-color: var(--pin, var(--accent));
 	}
 	.keys {
 		display: grid;
@@ -176,9 +197,9 @@
 	.key {
 		height: 60px;
 		min-height: 56px;
-		border-radius: 8px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--pin, var(--accent)) 28%, var(--border));
+		background: color-mix(in srgb, var(--pin, var(--accent)) 12%, var(--surface));
 		color: var(--text);
 		font-size: 22px;
 		font-weight: 800;

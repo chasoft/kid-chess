@@ -2,8 +2,8 @@
 
 :root,
 [data-theme='classic-wood'] {
-	--bg: #f5f2ec;
-	--rail: #ede8df;
+	--bg: #fbf6ec;
+	--rail: #f3ecdf;
 	--surface: #ffffff;
 	--surface-2: #f3efe8;
 	--surface-hover: #ebe5db;
@@ -35,8 +35,8 @@
 }
 
 [data-theme='sunny-meadow'] {
-	--bg: #f3f5f0;
-	--rail: #e9ede4;
+	--bg: #f7f6e8;
+	--rail: #eeecd9;
 	--surface: #ffffff;
 	--surface-2: #eef2e8;
 	--surface-hover: #e3ead9;
@@ -68,8 +68,8 @@
 }
 
 [data-theme='ocean-splash'] {
-	--bg: #f0f5f9;
-	--rail: #e4edf5;
+	--bg: #f2f6f8;
+	--rail: #e6eef3;
 	--surface: #ffffff;
 	--surface-2: #eaf1f7;
 	--surface-hover: #dce8f2;
@@ -101,8 +101,8 @@
 }
 
 [data-theme='space-explorer'] {
-	--bg: #0f1322;
-	--rail: #151a2e;
+	--bg: #0e1226;
+	--rail: #0a0d1c;
 	--surface: #1b2238;
 	--surface-2: #232b45;
 	--surface-hover: #2c3654;
@@ -134,8 +134,8 @@
 }
 
 [data-theme='dark-neon'] {
-	--bg: #14171f;
-	--rail: #1a1e28;
+	--bg: #10141c;
+	--rail: #0c0f15;
 	--surface: #202532;
 	--surface-2: #282e3d;
 	--surface-hover: #32394b;
@@ -169,8 +169,8 @@
 /* App chrome polarity is independent of the board theme: the resolved light/dark
    mode sets the chrome surfaces, while each theme keeps its accent and board colours. */
 html[data-resolved-mode='light'] {
-	--bg: #f4f5f7;
-	--rail: #eceef2;
+	--bg: #fbf6ec;
+	--rail: #f3ecdf;
 	--surface: #ffffff;
 	--surface-2: #f1f3f6;
 	--surface-hover: #e6e9ee;
@@ -186,29 +186,29 @@ html[data-resolved-mode='light'] {
 }
 
 html[data-resolved-mode='light'][data-theme='classic-wood'] {
-	--bg: #f5f2ec;
-	--rail: #ede8df;
+	--bg: #fbf6ec;
+	--rail: #f3ecdf;
 	--surface-2: #f3efe8;
 	--surface-hover: #ebe5db;
 }
 
 html[data-resolved-mode='light'][data-theme='sunny-meadow'] {
-	--bg: #f3f5f0;
-	--rail: #e9ede4;
+	--bg: #f7f6e8;
+	--rail: #eeecd9;
 	--surface-2: #eef2e8;
 	--surface-hover: #e3ead9;
 }
 
 html[data-resolved-mode='light'][data-theme='ocean-splash'] {
-	--bg: #f0f5f9;
-	--rail: #e4edf5;
+	--bg: #f2f6f8;
+	--rail: #e6eef3;
 	--surface-2: #eaf1f7;
 	--surface-hover: #dce8f2;
 }
 
 html[data-resolved-mode='dark'] {
-	--bg: #12151c;
-	--rail: #0e1117;
+	--bg: #0f172a;
+	--rail: #0b1120;
 	--surface: #1b202b;
 	--surface-2: #242a38;
 	--surface-hover: #2d3445;
@@ -224,16 +224,16 @@ html[data-resolved-mode='dark'] {
 }
 
 html[data-resolved-mode='dark'][data-theme='space-explorer'] {
-	--bg: #0f1322;
-	--rail: #151a2e;
+	--bg: #0e1226;
+	--rail: #0a0d1c;
 	--surface: #1b2238;
 	--surface-2: #232b45;
 	--surface-hover: #2b3452;
 }
 
 html[data-resolved-mode='dark'][data-theme='dark-neon'] {
-	--bg: #14171f;
-	--rail: #1a1e28;
+	--bg: #10141c;
+	--rail: #0c0f15;
 	--surface: #202532;
 	--surface-2: #282e3d;
 	--surface-hover: #32394b;
@@ -715,7 +715,7 @@ button {
 	padding-top: calc(20px + env(safe-area-inset-top, 0px));
 	padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 	overflow: auto;
-	background: var(--bg);
+	background: transparent;
 }
 
 .modal-backdrop {
@@ -958,5 +958,154 @@ button {
 @media (prefers-reduced-motion: reduce) {
 	.pinpad .dots.shake {
 		animation: none;
+	}
+}
+
+/* ---------- Fun UI: panels, colored nav tabs, background art ---------- */
+.shell {
+	position: relative;
+	z-index: 1;
+	background: transparent;
+}
+.brand-logo {
+	display: block;
+	border-radius: 6px;
+}
+.rail-brand {
+	background: transparent !important;
+	box-shadow: none !important;
+}
+.brand-mark {
+	background: transparent;
+	box-shadow: none;
+}
+.nav-play {
+	--nav: #166534;
+	--nav-tint: rgba(22, 101, 52, 0.13);
+}
+.nav-library {
+	--nav: #9a3412;
+	--nav-tint: rgba(194, 65, 12, 0.13);
+}
+.nav-progress {
+	--nav: #6d28d9;
+	--nav-tint: rgba(109, 40, 217, 0.12);
+}
+.nav-profiles {
+	--nav: #1d4ed8;
+	--nav-tint: rgba(29, 78, 216, 0.12);
+}
+.nav-settings {
+	--nav: #115e59;
+	--nav-tint: rgba(17, 94, 89, 0.12);
+}
+html[data-resolved-mode='dark'] .nav-play {
+	--nav: #86efac;
+	--nav-tint: rgba(134, 239, 172, 0.16);
+}
+html[data-resolved-mode='dark'] .nav-library {
+	--nav: #fdba74;
+	--nav-tint: rgba(253, 186, 116, 0.16);
+}
+html[data-resolved-mode='dark'] .nav-progress {
+	--nav: #d8b4fe;
+	--nav-tint: rgba(216, 180, 254, 0.16);
+}
+html[data-resolved-mode='dark'] .nav-profiles {
+	--nav: #93c5fd;
+	--nav-tint: rgba(147, 197, 253, 0.16);
+}
+html[data-resolved-mode='dark'] .nav-settings {
+	--nav: #5eead4;
+	--nav-tint: rgba(94, 234, 212, 0.16);
+}
+
+.tab,
+.tab[aria-current='page'] {
+	color: var(--nav);
+}
+.tab[aria-current='page']::before {
+	display: none;
+}
+.tabbar {
+	background: var(--rail);
+	border-top: 1px solid var(--border-strong);
+	overflow: visible;
+}
+.tab[aria-current='page'] {
+	background: var(--bg);
+	background-image: linear-gradient(var(--nav-tint), var(--nav-tint));
+	border: 1px solid var(--border-strong);
+	border-top-color: transparent;
+	border-radius: 0 0 4px 4px;
+	margin-top: -1px;
+	position: relative;
+	z-index: 1;
+}
+
+@media (min-width: 900px) {
+	.shell {
+		padding: 10px;
+	}
+	.rail {
+		z-index: 2;
+		width: 84px;
+		padding: 12px 0 12px 0;
+		align-items: stretch;
+		background: var(--rail);
+		border: 1px solid var(--border-strong);
+		border-radius: 10px 0 0 10px;
+		gap: 8px;
+	}
+	.rail-brand {
+		align-self: center;
+		width: 44px;
+		height: 44px;
+		margin-bottom: 6px;
+	}
+	.rail-brand .brand-logo {
+		width: 40px;
+		height: 40px;
+	}
+	.rail-nav {
+		align-items: stretch;
+		padding-left: 8px;
+		gap: 4px;
+	}
+	.rail-item,
+	.rail-item[aria-current='page'] {
+		width: auto;
+		height: 58px;
+		margin-right: -2px;
+		padding-right: 2px;
+		border-radius: 4px 0 0 4px;
+		color: var(--nav);
+		border: 1px solid transparent;
+		border-right: 0;
+		transition: none;
+	}
+	.rail-item:hover {
+		background: var(--nav-tint);
+		color: var(--nav);
+	}
+	.rail-item[aria-current='page'],
+	.rail-item[aria-current='page']:hover {
+		background: var(--bg);
+		background-image: linear-gradient(var(--nav-tint), var(--nav-tint));
+		border-color: var(--border-strong);
+		border-right: 0;
+		position: relative;
+		z-index: 2;
+	}
+	.rail-profile {
+		align-self: center;
+		border-radius: 6px;
+	}
+	.main-area {
+		background: var(--bg);
+		border: 1px solid var(--border-strong);
+		border-radius: 0 10px 10px 0;
+		position: relative;
+		z-index: 1;
 	}
 }

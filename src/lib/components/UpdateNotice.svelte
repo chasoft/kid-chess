@@ -136,10 +136,10 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border: 1px solid var(--accent);
+		border: 1px solid #9a3412;
 		border-radius: 6px;
-		background: var(--accent-soft);
-		color: var(--text);
+		background: #c2410c;
+		color: #ffffff;
 		padding: 0;
 	}
 	.notice-art {
@@ -154,7 +154,7 @@
 		height: 11px;
 		border-radius: 50%;
 		background: #ef4444;
-		border: 2px solid var(--rail, var(--surface));
+		border: 2px solid #ffffff;
 		box-sizing: content-box;
 		animation: notice-beat 1.4s ease-in-out infinite;
 	}
@@ -193,14 +193,14 @@
 			flex-direction: column;
 			gap: 3px;
 			padding: 6px 3px;
-			border: 1px solid var(--border);
+			border: 1px solid #9a3412;
 			border-radius: var(--rail-foot-radius);
-			background: var(--surface);
+			background: #c2410c;
 			box-shadow: var(--shadow);
 			font: inherit;
 		}
 		.desktop .notice-icon:hover {
-			border-color: var(--accent);
+			background: #9a3412;
 		}
 		.notice-label {
 			max-width: 100%;
@@ -208,7 +208,7 @@
 			font-weight: 700;
 			line-height: 1.15;
 			text-align: center;
-			color: var(--text);
+			color: #ffffff;
 		}
 	}
 	.popover {

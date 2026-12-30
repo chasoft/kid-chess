@@ -54,14 +54,14 @@
 		>
 			<svg class="notice-art" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
 				<!-- gift with a sparkle: something new -->
-				<rect x="3" y="10" width="18" height="11" rx="2" fill="#f97316" />
-				<rect x="2" y="7" width="20" height="4.5" rx="1.4" fill="#fb923c" />
-				<rect x="10.6" y="7" width="2.8" height="14" fill="#fde68a" />
+				<rect x="3" y="10" width="18" height="11" rx="2" fill="#ffffff" />
+				<rect x="2" y="7" width="20" height="4.5" rx="1.4" fill="#ffffff" />
+				<rect x="10.6" y="7" width="2.8" height="14" fill="#c2410c" />
 				<path
 					d="M12 7C9.5 7 7 6.4 7 4.6 7 3.2 8.8 2.8 10 3.8c1 .8 1.6 2 2 3.2 0.4-1.2 1-2.4 2-3.2 1.2-1 3-.6 3 .8C17 6.4 14.5 7 12 7Z"
-					fill="#fbbf24"
+					fill="#ffedd5"
 				/>
-				<path d="m20.2 1 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="#facc15" />
+				<path d="m20.2 1 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="#ffffff" />
 			</svg>
 			{#if where === 'desktop'}<span class="notice-label">{t('update.rail')}</span>{/if}
 			<span class="notice-dot" aria-hidden="true"></span>

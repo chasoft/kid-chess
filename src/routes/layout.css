@@ -1230,7 +1230,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		--corner-fill: var(--hover-fill);
 	}
 	.rail {
-		--rail-foot-w: 60px;
+		--rail-foot-w: 72px;
 		--rail-foot-h: 72px;
 		--rail-foot-radius: 6px;
 	}

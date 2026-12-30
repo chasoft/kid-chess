@@ -371,10 +371,10 @@ try {
 		await play(doc, 'xiangqi');
 		report('settings shows the engine doctor', await settings(doc));
 		for (const game of ['chess', 'xiangqi']) {
-			for (const action of ['restart', 'check', 'redownload']) {
+			for (const action of ['check', 'redownload']) {
 				requested = [];
 				const text = await doctor(doc, action, game);
-				const ok = /Ổn|Xong/.test(text);
+				const ok = /Đã tải về|vẫn tốt/.test(text);
 				report(game + ': doctor ' + action, ok, text);
 				if (action === 'redownload')
 					report(
@@ -406,7 +406,7 @@ try {
 			files = await opfs(doc);
 			report(
 				'chess: doctor update',
-				/Ổn|Xong/.test(text) && !files.some(([n]) => n.includes('0000old')),
+				/Đã tải về/.test(text) && !files.some(([n]) => n.includes('0000old')),
 				text + ' ' + JSON.stringify(files)
 			);
 		}
@@ -422,7 +422,7 @@ try {
 			files = await opfs(doc);
 			report(
 				'xiangqi: doctor update',
-				/Ổn|Xong/.test(text) && !files.some(([n]) => n.includes('0000old')),
+				/Đã tải về/.test(text) && !files.some(([n]) => n.includes('0000old')),
 				text
 			);
 		}

@@ -3,6 +3,7 @@ import { download, failure, failWhenStalled, type StatusListener } from './statu
 import { EngineDied, SILENCE_MS, watchSearch, withRecovery } from './recovery.js';
 import { stockfishPacks, type Pack } from './packs.js';
 import { engineRoot, ensureStored, verifyStored, removeStored } from './store.js';
+import { memoryUrl } from './blob-url.js';
 import {
 	collectMultiPvLines,
 	parseBestMove,
@@ -24,7 +25,7 @@ interface Search {
 }
 
 /** Longest wait without any progress. */
-const STALL_MS = 30000;
+const STALL_MS = 60000;
 
 /** Stockfish 19 Lite (NNUE) running in its own Web Worker. Searches run one at a time. */
 export interface EngineSource {
@@ -34,9 +35,9 @@ export interface EngineSource {
 }
 
 /** Blob URLs for a stored build: the worker script, with the wasm URL in its hash. */
-export function blobSource(files: Blob[]): EngineSource {
-	const js = URL.createObjectURL(new Blob([files[0]], { type: 'text/javascript' }));
-	const wasm = URL.createObjectURL(files[1]);
+export async function blobSource(files: Blob[]): Promise<EngineSource> {
+	const js = await memoryUrl(files[0], 'text/javascript');
+	const wasm = await memoryUrl(files[1], 'application/wasm');
 	return { js: js + '#' + encodeURIComponent(wasm), wasm, stored: true };
 }
 
@@ -115,7 +116,7 @@ export class StockfishEngine implements EngineController {
 					}
 				});
 				this.source = 'stored';
-				const source = blobSource(files);
+				const source = await blobSource(files);
 				this.urls.push(source.js.split('#')[0], source.wasm!);
 				return source;
 			} catch (err) {
@@ -135,8 +136,8 @@ export class StockfishEngine implements EngineController {
 		return new Promise<void>((resolve, reject) => {
 			const worker = new Worker(url);
 			this.worker = worker;
-			worker.onerror = () => {
-				const error = new Error('Stockfish worker failed');
+			worker.onerror = (e) => {
+				const error = new Error(e?.message || 'Stockfish worker failed');
 				reject(error);
 				// A crash mid-search is handled by recovery, which restarts the worker once.
 				this.search?.die?.(error);

@@ -78,7 +78,7 @@
 		return { tone: 'ok', icon: 'check' };
 	}
 
-	const actions: DoctorAction[] = ['restart', 'check', 'redownload', 'update'];
+	const actions: DoctorAction[] = ['check', 'redownload', 'update'];
 </script>
 
 <div class="engines">
@@ -187,9 +187,9 @@
 					{:else}
 						{t('doctor.working')}
 					{/if}
-				{:else if rec.doctor.result === 'ok'}
+				{:else if rec.doctor.result === 'saved' || rec.doctor.result === 'checked'}
 					<Icon name="check" size={14} />
-					{rec.doctor.testMove ? t('doctor.okMove', { move: rec.doctor.testMove }) : t('doctor.ok')}
+					{t(rec.doctor.result === 'saved' ? 'doctor.savedOk' : 'doctor.checkedOk')}
 				{:else if rec.doctor.result === 'bad'}
 					{t('doctor.damaged')}
 				{:else if rec.doctor.result === 'failed'}
@@ -206,7 +206,9 @@
 							disabled={!!rec.doctor.busy}
 							onclick={() => void engineManager.run(engine.game, action)}
 						>
-							{t(('doctor.' + action) as MessageKey)}
+							{action === 'redownload' && !rec.stored
+								? t('doctor.download')
+								: t(('doctor.' + action) as MessageKey)}
 						</button>
 					{/if}
 				{/each}
@@ -362,6 +364,9 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 		white-space: nowrap;
+	}
+	:global(html[data-resolved-mode='dark']) a {
+		color: #93c5fd;
 	}
 	a :global(svg) {
 		transform: rotate(-45deg);

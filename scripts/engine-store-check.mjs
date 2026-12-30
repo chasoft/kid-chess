@@ -173,7 +173,7 @@ try {
 		report(game + ' createWritable is gone', info.missing === 'undefined', r.stored);
 		report(
 			game + ' engine files are stored',
-			info.out.some((line) => line.includes('installed') && /:[1-9]/.test(line)),
+			info.out.some((line) => /:[1-9]/.test(line) && !line.includes('.part')),
 			r.stored
 		);
 	}

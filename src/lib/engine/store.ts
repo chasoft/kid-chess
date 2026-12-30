@@ -3,18 +3,16 @@
  *
  * kid-chess-engines/<pack id>/<version>/<file>   verified files
  * kid-chess-engines/<pack id>/<version>/<file>.part   download in progress
- * kid-chess-engines/<pack id>/<version>/installed   written last, after every file
  *
  * Every file is downloaded and verified in memory before anything is written.
- * Files are written after the marker is removed and the marker is written last.
  * Every write truncates first, so a half file is smaller than its real size and the
- * size check never accepts it, with or without the marker.
+ * size check never accepts it. A failed write removes its file.
  * Older versions go only after the new one is verified.
  */
 import type { Pack, PackFile } from './packs.js';
+import { STORE_WORKER_SOURCE } from './store-worker.js';
 
 const ROOT = 'kid-chess-engines';
-const MARKER = 'installed';
 
 export class StoreError extends Error {
 	constructor(
@@ -82,35 +80,63 @@ async function names(dir: FileSystemDirectoryHandle): Promise<string[]> {
 	return out;
 }
 
-// Writes go through one worker, one at a time, so two sync access handles never collide.
+// Writes go through one classic worker, one at a time, so two sync access handles never collide.
+// The worker receives path segments and opens the file itself: Safari before 26 cannot
+// send FileSystemHandle objects to a worker.
+const WRITE_TIMEOUT_MS = 30000;
 let writer: Worker | null = null;
+let writerUrl: string | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 let nextWrite = 0;
-const pendingWrites = new Map<number, { resolve: () => void; reject: (err: Error) => void }>();
+const pendingWrites = new Map<
+	number,
+	{ resolve: () => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }
+>();
+
+/** The last storage write error, for the engine doctor. */
+let lastWriteError: string | null = null;
+export function storageWriteError(): string | null {
+	return lastWriteError;
+}
+
+function settle(id: number) {
+	const pending = pendingWrites.get(id);
+	if (pending) clearTimeout(pending.timer);
+	pendingWrites.delete(id);
+	return pending;
+}
+
+function dropWriter(err: Error) {
+	for (const [id, pending] of pendingWrites) {
+		clearTimeout(pending.timer);
+		pending.reject(err);
+		pendingWrites.delete(id);
+	}
+	writer?.terminate();
+	writer = null;
+	if (writerUrl) URL.revokeObjectURL(writerUrl);
+	writerUrl = null;
+}
 
 function storageWriter(): Worker {
 	if (writer) return writer;
-	const worker = new Worker(new URL('./store-worker.ts', import.meta.url), { type: 'module' });
+	writerUrl = URL.createObjectURL(new Blob([STORE_WORKER_SOURCE], { type: 'text/javascript' }));
+	const worker = new Worker(writerUrl);
 	worker.onmessage = (e: MessageEvent<{ id: number; ok: boolean; message?: string }>) => {
-		const pending = pendingWrites.get(e.data.id);
+		const pending = settle(e.data.id);
 		if (!pending) return;
-		pendingWrites.delete(e.data.id);
 		if (e.data.ok) pending.resolve();
 		else pending.reject(new StoreError(e.data.message ?? 'Storage write failed'));
 	};
-	worker.onerror = () => {
-		const err = new StoreError('Storage worker failed');
-		for (const pending of pendingWrites.values()) pending.reject(err);
-		pendingWrites.clear();
-		worker.terminate();
-		if (writer === worker) writer = null;
-	};
+	worker.onerror = (e) =>
+		dropWriter(new StoreError('Storage worker failed: ' + (e.message || 'unknown')));
+	worker.onmessageerror = () =>
+		dropWriter(new StoreError('Storage worker reply could not be read'));
 	writer = worker;
 	return worker;
 }
 
-async function writeOnce(dir: FileSystemDirectoryHandle, name: string, data: Blob | BufferSource) {
-	const handle = await dir.getFileHandle(name, { create: true });
+async function writeOnce(segments: string[], data: Blob | BufferSource) {
 	const bytes =
 		data instanceof Blob
 			? await data.arrayBuffer()
@@ -120,16 +146,29 @@ async function writeOnce(dir: FileSystemDirectoryHandle, name: string, data: Blo
 	const worker = storageWriter();
 	const id = ++nextWrite;
 	await new Promise<void>((resolve, reject) => {
-		pendingWrites.set(id, { resolve, reject });
-		// bytes is a copy, so the caller can still read its own data.
-		worker.postMessage({ id, handle, data: bytes });
+		const timer = setTimeout(() => {
+			settle(id);
+			dropWriter(new StoreError('Storage write timed out'));
+			reject(new StoreError('Storage write timed out'));
+		}, WRITE_TIMEOUT_MS);
+		pendingWrites.set(id, { resolve, reject, timer });
+		try {
+			// bytes is a copy, so the caller can still read its own data.
+			worker.postMessage({ id, type: 'write', segments, data: bytes }, [bytes]);
+		} catch (err) {
+			settle(id);
+			reject(err instanceof Error ? err : new Error(String(err)));
+		}
 	});
 }
 
-function writeFile(dir: FileSystemDirectoryHandle, name: string, data: Blob | BufferSource) {
-	const job = writeQueue.then(() => writeOnce(dir, name, data));
+function writeFile(segments: string[], data: Blob | BufferSource) {
+	const job = writeQueue.then(() => writeOnce(segments, data));
 	writeQueue = job.catch(() => undefined);
-	return job;
+	return job.catch((err: unknown) => {
+		lastWriteError = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+		throw err;
+	});
 }
 
 let hasher: Worker | null | undefined;
@@ -314,18 +353,19 @@ async function cleanLeftovers(packDir: FileSystemDirectoryHandle) {
 	}
 }
 
-/**
- * Write every verified file, then the marker last.
- * The marker goes first thing before the files change, so a crash in between is never seen as installed.
- */
-async function commit(target: FileSystemDirectoryHandle, pack: Pack, blobs: Blob[]) {
-	await remove(target, MARKER);
-	if (await fileOf(target, MARKER)) throw new StoreError('Could not clear the install marker');
+/** Write every verified file. Each write truncates first, so a half file fails the size check. */
+async function commit(pack: Pack, blobs: Blob[]) {
 	for (let i = 0; i < pack.files.length; i++) {
-		await writeFile(target, pack.files[i].name, blobs[i]);
-		await remove(target, pack.files[i].name + '.part');
+		await writeFile([ROOT, pack.id, pack.version, pack.files[i].name], blobs[i]);
+		const folder = await versionDir(pack);
+		if (folder) await remove(folder, pack.files[i].name + '.part');
 	}
-	await writeFile(target, MARKER, new Blob(['ok']));
+}
+
+async function versionDir(pack: Pack) {
+	const root = await engineRoot();
+	const packDir = root && (await dir(root, pack.id, false));
+	return packDir ? dir(packDir, pack.version, false) : null;
 }
 
 /**
@@ -372,12 +412,16 @@ export async function ensureStored(pack: Pack, opts: EnsureOptions = {}): Promis
 			} catch (err) {
 				const partial = (err as { partial?: Blob }).partial;
 				if (partial && !opts.fresh)
-					await writeFile(folder, f.name + '.part', partial).catch(() => undefined);
+					await writeFile([ROOT, pack.id, pack.version, f.name + '.part'], partial).catch(
+						() => undefined
+					);
 				// Keep files already verified in this attempt, without marking the install done.
 				if (!opts.fresh) {
 					for (let i = 0; i < blobs.length; i++) {
 						if (!(blobs[i] instanceof File))
-							await writeFile(folder, pack.files[i].name, blobs[i]).catch(() => undefined);
+							await writeFile([ROOT, pack.id, pack.version, pack.files[i].name], blobs[i]).catch(
+								() => undefined
+							);
 					}
 				}
 				throw err;
@@ -393,14 +437,16 @@ export async function ensureStored(pack: Pack, opts: EnsureOptions = {}): Promis
 
 		// Fresh download of a damaged copy must not replace a good stored copy: already checked above.
 		try {
-			await commit(folder, pack, blobs);
+			await commit(pack, blobs);
 			for (const v of await names(packDir)) {
 				if (v !== pack.version) await remove(packDir, v);
 			}
-		} catch {
+		} catch (err) {
 			// Verified bytes are in hand: the engine can run from memory even if storing failed.
+			lastWriteError ??= err instanceof Error ? `${err.name}: ${err.message}` : String(err);
 			return asFiles(pack, blobs);
 		}
+		lastWriteError = null;
 		void askPersist();
 		void dropDuplicateCaches();
 		const stored = await readStored(pack);

@@ -42,9 +42,15 @@
 		if (message === 'offline' || message === 'stalled' || message === 'error')
 			return t(('engine.' + message) as MessageKey);
 		// Raw browser exceptions, often minified, mean nothing to a kid or parent.
-		if (/is not a function|undefined|null|TypeError|not a function/i.test(message))
-			return t('doctor.storageError');
+		if (technical(message)) return t('doctor.storageError');
 		return message;
+	}
+
+	/** Browser exceptions and storage write errors, often minified or in English. */
+	function technical(message: string): boolean {
+		return /is not a function|undefined|null|TypeError|not a function|Error:|Storage worker|Storage write|downloaded but not saved/i.test(
+			message
+		);
 	}
 
 	const actions: DoctorAction[] = ['restart', 'check', 'redownload', 'update'];
@@ -64,49 +70,58 @@
 				</span> <span>{t(('game.' + engine.game) as MessageKey)}</span>
 			</h3>
 			<dl>
-				<dt>{t('doctor.status')}</dt>
-				<dd data-testid="doctor-status-{engine.game}">{statusText(engine.game)}</dd>
-				<dt>{t('engine.version')}</dt>
-				<dd>{engine.version} ({engine.package})</dd>
-				<dt>{t('engine.size')}</dt>
-				<dd>{mb(rec.bytes || engine.bytes)} MB</dd>
-				<dt>{t('doctor.storage')}</dt>
-				<dd data-testid="doctor-stored-{engine.game}" data-saved={rec.stored}>
-					{storedText(engine.game)}
-				</dd>
-				<dt>{t('engine.mode')}</dt>
-				<dd data-mode={engine.mode}>{t(('engine.mode.' + engine.mode) as MessageKey)}</dd>
-				<dt>{t('doctor.lastError')}</dt>
-				<dd>
-					{#if rec.lastError}
-						{errorText(rec.lastError.message)}
-						· {time(rec.lastError.at)}
-					{:else}
-						{t('doctor.none')}
-					{/if}
-				</dd>
-				<dt>{t('engine.license')}</dt>
-				<dd>
-					{engine.license} ·
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external site -->
-					<a href={engine.source} target="_blank" rel="noreferrer">{t('engine.source')}</a>
-				</dd>
+				<div class="row">
+					<dt>{t('doctor.status')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd data-testid="doctor-status-{engine.game}">{statusText(engine.game)}</dd>
+				</div>
+				<div class="row">
+					<dt>{t('engine.version')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd>{engine.version} ({engine.package})</dd>
+				</div>
+				<div class="row">
+					<dt>{t('engine.size')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd>{mb(rec.bytes || engine.bytes)} MB</dd>
+				</div>
+				<div class="row">
+					<dt>{t('doctor.storage')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd data-testid="doctor-stored-{engine.game}" data-saved={rec.stored}>
+						{storedText(engine.game)}
+					</dd>
+				</div>
+				<div class="row">
+					<dt>{t('engine.mode')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd data-mode={engine.mode}>{t(('engine.mode.' + engine.mode) as MessageKey)}</dd>
+				</div>
+				<div class="row">
+					<dt>{t('doctor.lastError')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd>
+						{#if rec.lastError}
+							{errorText(rec.lastError.message)}
+							· {time(rec.lastError.at)}
+							{#if technical(rec.lastError.message)}
+								<small class="error-detail">{rec.lastError.message}</small>
+							{/if}
+						{:else}
+							{t('doctor.none')}
+						{/if}
+					</dd>
+				</div>
+				<div class="row">
+					<dt>{t('engine.license')}</dt>
+					<span class="leader" aria-hidden="true"></span>
+					<dd>
+						{engine.license} ·
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external site -->
+						<a href={engine.source} target="_blank" rel="noreferrer">{t('engine.source')}</a>
+					</dd>
+				</div>
 			</dl>
-
-			<div class="actions" role="group" aria-label={t('doctor.actions', { name: engine.name })}>
-				{#each actions as action (action)}
-					{#if action !== 'update' || updateReady}
-						<button
-							type="button"
-							data-testid="doctor-{action}-{engine.game}"
-							disabled={!!rec.doctor.busy}
-							onclick={() => void engineManager.run(engine.game, action)}
-						>
-							{t(('doctor.' + action) as MessageKey)}
-						</button>
-					{/if}
-				{/each}
-			</div>
 
 			<div class="result" role="status" data-testid="doctor-result-{engine.game}">
 				{#if rec.doctor.busy}
@@ -128,6 +143,21 @@
 					{t('doctor.failed')}
 				{/if}
 			</div>
+
+			<div class="actions" role="group" aria-label={t('doctor.actions', { name: engine.name })}>
+				{#each actions as action (action)}
+					{#if action !== 'update' || updateReady}
+						<button
+							type="button"
+							data-testid="doctor-{action}-{engine.game}"
+							disabled={!!rec.doctor.busy}
+							onclick={() => void engineManager.run(engine.game, action)}
+						>
+							{t(('doctor.' + action) as MessageKey)}
+						</button>
+					{/if}
+				{/each}
+			</div>
 		</article>
 	{/each}
 </div>
@@ -139,6 +169,8 @@
 		gap: 12px;
 	}
 	article {
+		display: flex;
+		flex-direction: column;
 		padding: 12px 14px;
 		border: 1px solid var(--border);
 		border-radius: 6px;
@@ -157,18 +189,31 @@
 		font-weight: 600;
 	}
 	dl {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: 6px 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 		margin: 0;
 		font-size: 13.5px;
+	}
+	/* Label and value on one line, joined by a dotted leader that sits on the text baseline. */
+	.row {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
 	}
 	dt {
 		color: var(--muted);
 	}
+	.leader {
+		flex: 1 1 12px;
+		min-width: 12px;
+		border-bottom: 2px dotted color-mix(in srgb, var(--muted) 55%, transparent);
+		transform: translateY(-0.25em);
+	}
 	dd {
 		margin: 0;
 		font-weight: 600;
+		max-width: 65%;
 		text-align: right;
 		overflow-wrap: anywhere;
 	}
@@ -179,14 +224,15 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		margin-top: 10px;
+		margin-top: auto;
+		padding-top: 10px;
 	}
 	button {
 		min-height: 44px;
 		padding: 0 10px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--border-strong);
 		border-radius: 5px;
-		background: var(--surface);
+		background: color-mix(in srgb, var(--text) 7%, var(--surface));
 		color: inherit;
 		font: inherit;
 		font-size: 13.5px;

@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pack } from './packs.js';
-import { ensureStored, readStored, resetEngineRoot, storedInfo, verifyStored } from './store.js';
-import { writeSync } from './store-worker.js';
+import {
+	ensureStored,
+	readStored,
+	resetEngineRoot,
+	storageWriteError,
+	storedInfo,
+	verifyStored
+} from './store.js';
+import { writeAtPath } from './store-worker.js';
 
 class FakeFile {
 	kind = 'file' as const;
@@ -74,11 +81,13 @@ let fetches: { url: string; range?: string }[];
 let respond: (range?: string) => Response;
 let shortWrites = false;
 let writesFail = false;
+let writesHang = false;
 
 beforeEach(() => {
 	root = new FakeDir();
 	shortWrites = false;
 	writesFail = false;
+	writesHang = false;
 	fetches = [];
 	resetEngineRoot();
 	respond = () => new Response(body);
@@ -95,7 +104,9 @@ beforeEach(() => {
 		class {
 			onmessage: ((e: { data: unknown }) => void) | null = null;
 			onerror: (() => void) | null = null;
-			postMessage(msg: ArrayBuffer | { id: number; handle: FakeFile; data: ArrayBuffer }) {
+			postMessage(
+				msg: ArrayBuffer | { id: number; handle?: unknown; segments: string[]; data: ArrayBuffer }
+			) {
 				queueMicrotask(() => {
 					void (async () => {
 						if (msg instanceof ArrayBuffer) {
@@ -106,12 +117,15 @@ beforeEach(() => {
 							this.onmessage?.({ data: hex });
 							return;
 						}
+						// Safari before 26 cannot clone a FileSystemHandle into a worker.
+						if (msg.handle) throw new Error('DataCloneError: The object can not be cloned.');
+						if (writesHang) return;
 						if (writesFail) {
 							this.onmessage?.({ data: { id: msg.id, ok: false, message: 'disk full' } });
 							return;
 						}
 						try {
-							await writeSync(msg.handle as unknown as Parameters<typeof writeSync>[0], msg.data);
+							await writeAtPath(msg.segments, msg.data);
 							this.onmessage?.({ data: { id: msg.id, ok: true } });
 						} catch (err) {
 							this.onmessage?.({ data: { id: msg.id, ok: false, message: String(err) } });
@@ -135,6 +149,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('engine store', () => {
 	it('downloads, verifies and stores a pack once', async () => {
 		const files = await ensureStored(pack);
+		expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(body);
 		expect(files).toHaveLength(1);
 		expect(fetches).toHaveLength(1);
 		expect(await verifyStored(pack)).toBe(true);
@@ -243,6 +258,7 @@ describe('engine store', () => {
 	it('returns the verified bytes when storing them fails', async () => {
 		writesFail = true;
 		const files = await ensureStored(pack);
+		expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(body);
 		expect(files).toHaveLength(1);
 		expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(body);
 		expect(await readStored(pack)).toBeNull();
@@ -267,5 +283,29 @@ describe('engine store', () => {
 			.getDirectoryHandle('v1');
 		dir.getFileHandle('a.wasm').data = body.slice(0, 3);
 		expect(await readStored(pack)).toBeNull();
+	});
+
+	it('does not hang when the storage worker never answers', async () => {
+		writesHang = true;
+		const files = await ensureStored(pack);
+		expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(body);
+
+		expect(await readStored(pack)).toBeNull();
+		expect(storageWriteError()).toMatch(/timed out/);
+	}, 45000);
+
+	it('removes the file when the write fails', async () => {
+		const engines = root.getDirectoryHandle('kid-chess-engines', { create: true });
+		const p = engines.getDirectoryHandle('stockfish-single', { create: true });
+		const v = p.getDirectoryHandle('v1', { create: true });
+		const f = v.getFileHandle('a.wasm', { create: true });
+		f.createSyncAccessHandle = (() =>
+			Promise.reject(
+				new Error('NoModificationAllowedError')
+			)) as unknown as typeof f.createSyncAccessHandle;
+		await expect(
+			writeAtPath(['kid-chess-engines', 'stockfish-single', 'v1', 'a.wasm'], new ArrayBuffer(4))
+		).rejects.toThrow(/NoModificationAllowedError/);
+		expect(v.children.has('a.wasm')).toBe(false);
 	});
 });

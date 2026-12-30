@@ -9,6 +9,7 @@ import {
 	dropDuplicateCaches,
 	engineRoot,
 	ensureStored,
+	storageWriteError,
 	storedInfo,
 	verifyStored
 } from './store.js';
@@ -174,6 +175,16 @@ class EngineManager {
 						this.changed();
 					}
 				});
+				await this.refreshStored(game);
+				// Downloaded and verified, but not stored: say so instead of restarting and calling it damaged.
+				if (rec.opfs && !rec.stored) {
+					rec.doctor.result = 'failed';
+					rec.lastError = {
+						message: storageWriteError() ?? 'The engine was downloaded but not saved',
+						at: Date.now()
+					};
+					return;
+				}
 				await this.restart(game);
 			}
 			if (action === 'check' || action === 'redownload' || action === 'update') {
@@ -181,6 +192,14 @@ class EngineManager {
 				rec.doctor.verified = verified;
 				rec.doctor.checkedAt = Date.now();
 				if (verified === false) {
+					await this.refreshStored(game);
+					// Nothing usable stored is a storage failure, not a damaged engine.
+					if (!rec.stored) {
+						rec.doctor.result = 'failed';
+						const why = storageWriteError();
+						if (why) rec.lastError = { message: why, at: Date.now() };
+						return;
+					}
 					rec.doctor.result = 'bad';
 					return;
 				}

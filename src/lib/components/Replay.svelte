@@ -1,6 +1,21 @@
 <script lang="ts">
 	import { trapDialog } from '#lib/dialog.js';
 	import Board from '#lib/board/Board.svelte';
+	import { config, setConfig } from '#lib/url-config.svelte.js';
+	import { db } from '#lib/db.js';
+	import {
+		clearNotes,
+		emptyNotes,
+		mainKey,
+		readNoteBook,
+		storeNotes,
+		toggleNote,
+		undoNote,
+		type Mark,
+		type NoteBook,
+		type NoteState
+	} from '#lib/annotate/model.js';
+	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -22,6 +37,8 @@
 		moveCounts,
 		title,
 		flipped = false,
+		gameId = undefined,
+		notes: savedNotes = undefined,
 		onclose,
 		closeLabel = undefined
 	}: {
@@ -32,6 +49,9 @@
 		moveCounts: MoveCounts;
 		title: string;
 		flipped?: boolean;
+		/** Saved game id, so drawings made here are stored with it. */
+		gameId?: string;
+		notes?: NoteBook;
 		onclose: () => void;
 		closeLabel?: string;
 	} = $props();
@@ -72,6 +92,29 @@
 	}
 
 	const noop = () => {};
+
+	let noteState = $state.raw<NoteState>({ ...emptyNotes(), book: readNoteBook(savedNotes) ?? {} });
+	let AnnotateTools = $state.raw<Awaited<ReturnType<typeof loadAnnotateTools>>['default'] | null>(
+		null
+	);
+	const annotate = $derived(config.annotate);
+	$effect(() => {
+		if (annotate && !AnnotateTools)
+			void loadAnnotateTools().then((m) => (AnnotateTools = m.default));
+	});
+	const noteKey = $derived(mainKey(at));
+	const currentNotes = $derived(noteState.book[noteKey] ?? []);
+	function commitNotes(next: NoteState) {
+		if (next === noteState) return;
+		noteState = next;
+		if (gameId) void db.games.update(gameId, { notes: storeNotes(noteState.book) });
+	}
+	const noteArrow = (from: string, to: string) =>
+		commitNotes(toggleNote(noteState, noteKey, { kind: 'arrow', from, to, color: noteTool.color }));
+	const noteMark = (square: string, mark: Mark) =>
+		commitNotes(
+			toggleNote(noteState, noteKey, { kind: 'mark', square, mark, color: noteTool.color })
+		);
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -87,7 +130,27 @@
 	use:trapDialog={onclose}
 >
 	<div class="stage" data-testid="board-stage">
-		<Board {board} ontap={noop} ondrop={noop} />
+		<Board
+			{board}
+			ontap={noop}
+			ondrop={noop}
+			notes={currentNotes}
+			{annotate}
+			noteColor={noteTool.color}
+			noteMark={noteTool.mark}
+			onnotearrow={noteArrow}
+			onnotemark={noteMark}
+		/>
+		{#if annotate && AnnotateTools}
+			<AnnotateTools
+				bind:color={noteTool.color}
+				bind:mark={noteTool.mark}
+				canUndo={noteState.undo.length > 0}
+				canClear={currentNotes.length > 0}
+				onundo={() => commitNotes(undoNote(noteState))}
+				onclear={() => commitNotes(clearNotes(noteState, noteKey))}
+			/>
+		{/if}
 	</div>
 
 	<aside class="panel">
@@ -133,6 +196,17 @@
 			{/if}
 			<span class="muted">({at}/{lastPly})</span>
 		</p>
+
+		<button
+			type="button"
+			class="btn note-toggle"
+			data-testid="annotate-toggle"
+			aria-pressed={annotate}
+			onclick={() => void setConfig({ annotate: !annotate })}
+		>
+			<Icon name="pencil" size={15} />
+			<span>{t('note.title')}</span>
+		</button>
 
 		<div class="controls" role="group" aria-label={t('replay.controls')}>
 			<button
@@ -212,6 +286,8 @@
 		min-width: 0;
 		min-height: 0;
 		display: flex;
+		flex-direction: column;
+		gap: 6px;
 		align-items: center;
 		justify-content: center;
 	}
@@ -350,5 +426,15 @@
 		.graph-box {
 			height: 54px;
 		}
+	}
+	.stage :global(.board-host) {
+		flex: 1;
+		height: auto;
+	}
+	.note-toggle {
+		align-self: flex-start;
+	}
+	.note-toggle[aria-pressed='true'] {
+		border-color: var(--text);
 	}
 </style>

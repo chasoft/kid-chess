@@ -60,6 +60,8 @@ export interface Game {
 	moveCounts: MoveCounts;
 	createdAt: string;
 	updatedAt: string;
+	/** Board annotations per position. */
+	notes?: import('#lib/annotate/model.js').NoteBook;
 }
 
 export const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🦄', '🐯', '🐧', '🐙', '🤖', '🚀'] as const;

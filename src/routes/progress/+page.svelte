@@ -130,6 +130,8 @@
 			moveCounts={picked.moveCounts}
 			title={replayTitle(picked)}
 			flipped={picked.playerSide === 'b'}
+			gameId={picked.id}
+			notes={picked.notes}
 			onclose={closeReplay}
 		/>{/if}
 {:else}

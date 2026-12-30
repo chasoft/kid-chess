@@ -59,6 +59,9 @@ export const config: Config = {
 	},
 	get updates() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).updates;
+	},
+	get annotate() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).annotate;
 	}
 };
 

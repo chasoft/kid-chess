@@ -44,6 +44,7 @@
 		| 'shuffle'
 		| 'wifi'
 		| 'wifi-off'
+		| 'pencil'
 		| 'branch'
 		| 'eye'
 		| 'maximize'
@@ -272,6 +273,9 @@
 	{:else if name === 'eye'}
 		<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
 		<circle cx="12" cy="12" r="3" />
+	{:else if name === 'pencil'}
+		<path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+		<path d="M13.5 6.5l4 4" />
 	{:else if name === 'wifi-off'}
 		<line x1="2" y1="2" x2="22" y2="22" />
 		<path d="M8.5 16.5a5 5 0 0 1 7 0" />

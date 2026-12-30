@@ -5,6 +5,7 @@ import type { ColorMode } from '#lib/color-mode.js';
 import type { Locale } from '#lib/i18n/types.js';
 import type { Game, GameMode, GameType, Profile, ThemeId } from '#lib/types.js';
 import type { EvalPoint } from '#lib/analytics/analytics.js';
+import type { NoteBook } from '#lib/annotate/model.js';
 import type { Judgement } from '#lib/engine/coach.js';
 
 export class KidChessDB extends Dexie {
@@ -37,6 +38,8 @@ export interface OngoingGame {
 	level: number;
 	side: 'w' | 'b';
 	updatedAt: string;
+	/** Board annotations per position. */
+	notes?: NoteBook;
 }
 
 export const db = new KidChessDB();

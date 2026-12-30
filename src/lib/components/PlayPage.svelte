@@ -18,6 +18,21 @@
 	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import Board from '#lib/board/Board.svelte';
 	import {
+		clearNotes,
+		emptyNotes,
+		hasNotes,
+		mainKey,
+		pruneNotes,
+		readNoteBook,
+		storeNotes,
+		toggleNote,
+		undoNote,
+		variationKey,
+		type Mark,
+		type NoteState
+	} from '#lib/annotate/model.js';
+	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
+	import {
 		capturedChessPieceKey,
 		capturedChessPieceUrl,
 		capturedMaterialSum,
@@ -102,6 +117,55 @@
 	const flipped = $derived(config.flip);
 	let pendingPromotion = $state<{ from: string; to: string } | null>(null);
 	let savedId: string | null = null;
+	let noteState = $state.raw<NoteState>(emptyNotes());
+	let AnnotateTools = $state.raw<Awaited<ReturnType<typeof loadAnnotateTools>>['default'] | null>(
+		null
+	);
+	const annotate = $derived(config.annotate);
+	$effect(() => {
+		if (annotate && !AnnotateTools)
+			void loadAnnotateTools().then((m) => (AnnotateTools = m.default));
+	});
+
+	function noteArrow(from: string, to: string) {
+		noteState = toggleNote(noteState, noteKey, { kind: 'arrow', from, to, color: noteTool.color });
+		notesChanged();
+	}
+	function noteMark(square: string, mark: Mark) {
+		noteState = toggleNote(noteState, noteKey, {
+			kind: 'mark',
+			square,
+			mark,
+			color: noteTool.color
+		});
+		notesChanged();
+	}
+	function noteUndo() {
+		noteState = undoNote(noteState);
+		notesChanged();
+	}
+	function noteClear() {
+		noteState = clearNotes(noteState, noteKey);
+		notesChanged();
+	}
+	/** Keep a finished game's saved record in step with its drawings. */
+	function notesChanged() {
+		if (savedId) void db.games.update(savedId, { notes: storeNotes(noteState.book) });
+	}
+	async function reloadNotes() {
+		if (!savedId) return;
+		const row = await db.games.get(savedId);
+		if (!row || !finished) return;
+		finished = row;
+		noteState = { book: readNoteBook(row.notes) ?? {}, undo: [] };
+	}
+	function pruneNoteState() {
+		noteState = pruneNotes(
+			noteState,
+			game.history().length,
+			variations.map((v) => v.id)
+		);
+	}
 	let startFen = '';
 	// Saved game loaded for this profile and game type; the board waits for it.
 	let loadedKey = $state<string | null>(null);
@@ -280,6 +344,7 @@
 		for (const uci of saved?.moves ?? []) game.play(uci);
 		resetRound();
 		if (saved) restoreOngoing(saved);
+		noteState = { book: readNoteBook(saved?.notes) ?? {}, undo: [] };
 		startFen = saved?.startFen ?? game.fen();
 		loadedKey = key;
 	}
@@ -319,6 +384,7 @@
 		void mode;
 		void level;
 		void kidSide;
+		void noteState;
 		if (!untrack(() => restored)) return;
 		saveDirty = true;
 		clearTimeout(saveTimer);
@@ -335,7 +401,8 @@
 		const moves = game.history().map((m) => m.uci);
 		try {
 			if (gt !== key.slice(key.lastIndexOf(':') + 1)) return;
-			if (!moves.length || game.status().over) await db.ongoing.delete(key);
+			if ((!moves.length && !hasNotes(noteState.book)) || game.status().over)
+				await db.ongoing.delete(key);
 			else
 				await saveOngoing({
 					id: key,
@@ -348,7 +415,8 @@
 					mode: mode === 'bot' ? 'bot' : 'local',
 					level,
 					side: kidSide,
-					updatedAt: new Date().toISOString()
+					updatedAt: new Date().toISOString(),
+					notes: storeNotes(noteState.book)
 				});
 		} catch {
 			// Storage unavailable: the game stays in memory.
@@ -399,6 +467,13 @@
 		activeBranchId ? (variations.find((b) => b.id === activeBranchId) ?? null) : null
 	);
 	const viewingHistory = $derived(viewPly !== null || activeBranch !== null);
+
+	const noteKey = $derived(
+		activeBranch
+			? variationKey(activeBranch.id, activeBranchStep)
+			: mainKey(viewPly ?? history.length)
+	);
+	const currentNotes = $derived(noteState.book[noteKey] ?? []);
 
 	const displayGame = $derived.by(() => {
 		void version;
@@ -624,6 +699,7 @@
 			activeBranchStep = 0;
 		}
 		variations = removeVariationBranch(variations, id);
+		pruneNoteState();
 	}
 
 	function tryMove(from: string, to: string): boolean {
@@ -718,6 +794,7 @@
 		engineNote = false;
 		viewPly = null;
 		variations = [];
+		noteState = emptyNotes();
 		activeBranchId = null;
 		activeBranchStep = 0;
 		inspectorPly = null;
@@ -1050,6 +1127,7 @@
 		judgements = judgements.slice(0, game.history().length);
 		evals = evals.slice(0, game.history().length + 1);
 		variations = variations.filter((v) => v.parentPly <= game.history().length);
+		pruneNoteState();
 		finished = null;
 		reviewing = false;
 		summaryHidden = false;
@@ -1130,7 +1208,8 @@
 			evals: $state.snapshot(evals).filter((e): e is EvalPoint => !!e),
 			moveCounts: judged.length ? countQualities(judged) : emptyCounts(),
 			createdAt: stamp,
-			updatedAt: stamp
+			updatedAt: stamp,
+			notes: storeNotes(noteState.book)
 		};
 		if (app.active) {
 			await db.games.add(record);
@@ -1253,7 +1332,12 @@
 			moveCounts={finished.moveCounts}
 			title={t('play.gameReview')}
 			flipped={finished.playerSide === 'b'}
-			onclose={() => (reviewing = false)}
+			gameId={finished.id}
+			notes={finished.notes}
+			onclose={() => {
+				reviewing = false;
+				void reloadNotes();
+			}}
 			closeLabel={t('play.back')}
 		/>{/if}
 {:else}
@@ -1383,11 +1467,27 @@
 							board={boardState}
 							ontap={onTap}
 							ondrop={onDrop}
+							notes={currentNotes}
+							{annotate}
+							noteColor={noteTool.color}
+							noteMark={noteTool.mark}
+							onnotearrow={noteArrow}
+							onnotemark={noteMark}
 							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
 						/>{/if}
 				</div>
 			</div>
 
+			{#if annotate && AnnotateTools}
+				<AnnotateTools
+					bind:color={noteTool.color}
+					bind:mark={noteTool.mark}
+					canUndo={noteState.undo.length > 0}
+					canClear={currentNotes.length > 0}
+					onundo={noteUndo}
+					onclear={noteClear}
+				/>
+			{/if}
 			<div class="player-strip-shell" style:width={stripWidthStyle}>
 				<div
 					class="player-strip clickable"
@@ -1838,6 +1938,16 @@
 				<button
 					type="button"
 					class="btn"
+					data-testid="annotate-toggle"
+					aria-pressed={annotate}
+					onclick={() => void setConfig({ annotate: !annotate })}
+				>
+					<Icon name="pencil" size={15} />
+					<span>{t('note.title')}</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
 					data-testid="undo"
 					onclick={undo}
 					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
@@ -1918,7 +2028,10 @@
 						type="button"
 						class="btn btn-primary"
 						data-testid="review-game"
-						onclick={() => (reviewing = true)}
+						onclick={() => {
+							if (finished) finished = { ...finished, notes: storeNotes(noteState.book) };
+							reviewing = true;
+						}}
 					>
 						<Icon name="search" size={15} />
 						<span>{t('play.reviewGame')}</span>
@@ -2877,11 +2990,15 @@
 
 	.action-footer {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: 8px;
 		flex-shrink: 0;
 	}
 
+	.action-footer .btn[aria-pressed='true'] {
+		border-color: var(--text);
+		background: var(--surface);
+	}
 	.action-footer .btn {
 		min-height: 38px;
 		font-size: 13px;

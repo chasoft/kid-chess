@@ -2,10 +2,21 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { config } from '#lib/url-config.svelte.js';
+	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { withParams } from '#lib/url-config.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import Board from '#lib/board/Board.svelte';
+	import {
+		clearNotes,
+		emptyNotes,
+		pgnNotes,
+		toggleNote,
+		undoNote,
+		type Mark,
+		type Note,
+		type NoteState
+	} from '#lib/annotate/model.js';
+	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
 	import { pieceSvg } from '#lib/board/piece-art.js';
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import type { BoardState } from '#lib/board/renderer.js';
@@ -210,6 +221,41 @@
 	}
 
 	const noop = () => {};
+
+	// Book arrows/marks from PGN, plus drawings made while reading (kept until another game opens).
+	let noteState = $state.raw<NoteState>(emptyNotes());
+	$effect(() => {
+		void bookId;
+		void gameIndex;
+		noteState = emptyNotes();
+	});
+	let AnnotateTools = $state.raw<Awaited<ReturnType<typeof loadAnnotateTools>>['default'] | null>(
+		null
+	);
+	const annotate = $derived(config.annotate);
+	$effect(() => {
+		if (annotate && !AnnotateTools)
+			void loadAnnotateTools().then((m) => (AnnotateTools = m.default));
+	});
+	const noteKey = $derived('p' + formatPath(path));
+	const currentNotes = $derived.by((): readonly Note[] => {
+		if (!libGame) return [];
+		const own = noteState.book[noteKey] as Note[] | undefined;
+		if (own) return own;
+		const src = path.length ? current : libGame;
+		return src ? pgnNotes(src.arrows, src.squares) : [];
+	});
+	function editNotes(change: (s: NoteState) => NoteState) {
+		// Materialize the book notes first so edits start from what is shown.
+		const base = noteState.book[noteKey]
+			? noteState
+			: { ...noteState, book: { ...noteState.book, [noteKey]: [...currentNotes] } };
+		noteState = change(base);
+	}
+	const noteArrow = (from: string, to: string) =>
+		editNotes((s) => toggleNote(s, noteKey, { kind: 'arrow', from, to, color: noteTool.color }));
+	const noteMark = (square: string, mark: Mark) =>
+		editNotes((s) => toggleNote(s, noteKey, { kind: 'mark', square, mark, color: noteTool.color }));
 	const shelfName = (s: ShelfId) => t(('library.shelf.' + s) as MessageKey);
 
 	const HEADERS = [
@@ -236,7 +282,27 @@
 		<!-- Reader -->
 		<div class="reader" data-testid="library-reader" data-ply={path.length}>
 			<div class="stage" data-testid="library-stage">
-				{#if board}<Board {board} ontap={noop} ondrop={noop} />{/if}
+				{#if board}<Board
+						{board}
+						ontap={noop}
+						ondrop={noop}
+						notes={currentNotes}
+						{annotate}
+						noteColor={noteTool.color}
+						noteMark={noteTool.mark}
+						onnotearrow={noteArrow}
+						onnotemark={noteMark}
+					/>{/if}
+				{#if annotate && AnnotateTools}
+					<AnnotateTools
+						bind:color={noteTool.color}
+						bind:mark={noteTool.mark}
+						canUndo={noteState.undo.length > 0}
+						canClear={currentNotes.length > 0}
+						onundo={() => editNotes(undoNote)}
+						onclear={() => editNotes((s) => clearNotes(s, noteKey))}
+					/>
+				{/if}
 			</div>
 			<aside class="panel">
 				<div class="panel-head">
@@ -274,6 +340,16 @@
 							</div>
 						{/each}
 					</dl>
+					<button
+						type="button"
+						class="btn note-toggle"
+						data-testid="annotate-toggle"
+						aria-pressed={annotate}
+						onclick={() => void setConfig({ annotate: !annotate })}
+					>
+						<Icon name="pencil" size={15} />
+						<span>{t('note.title')}</span>
+					</button>
 					<div class="controls" role="group" aria-label={t('replay.controls')}>
 						<button
 							type="button"
@@ -798,6 +874,8 @@
 		min-width: 0;
 		min-height: 0;
 		display: flex;
+		flex-direction: column;
+		gap: 6px;
 		align-items: center;
 		justify-content: center;
 	}
@@ -1009,5 +1087,12 @@
 	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='selected'] {
 		color: #fcd34d;
 		background: rgba(217, 119, 6, 0.22);
+	}
+	.stage :global(.board-host) {
+		flex: 1;
+		height: auto;
+	}
+	.note-toggle[aria-pressed='true'] {
+		border-color: var(--text);
 	}
 </style>

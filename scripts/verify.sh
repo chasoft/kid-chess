@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-AREAS=(static settings profiles play progress library engine update perf)
+AREAS=(static settings profiles play progress library engine update perf annotate)
 
 describe() {
 	case "$1" in
@@ -17,6 +17,7 @@ describe() {
 		engine) echo "engine start, doctor, recovery, status bar" ;;
 		update) echo "service worker, version switching, deploy safety, startup" ;;
 		perf) echo "play responsiveness and page-switch timing at 4x and 6x CPU throttle" ;;
+		annotate) echo "annotation mode: arrows and marks on chess and xiangqi boards" ;;
 	esac
 }
 

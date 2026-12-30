@@ -192,7 +192,8 @@ for (const [w, h, mobile] of [
 		if (m && m.phase === 'starting') break;
 	}
 	const label = 'spinner ' + w + ' vi';
-	const shown = !!m && m.phase === 'starting' && m.spinner && /^spin running$/.test(m.anim ?? '');
+	const shown =
+		!!m && m.phase === 'starting' && m.spinner && /^(svelte-\w+-)?spin running$/.test(m.anim ?? '');
 	if (shots) {
 		const shot = await send('Page.captureScreenshot', {}, t.sessionId);
 		await writeFile(

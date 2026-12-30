@@ -49,7 +49,15 @@ npm test        # vitest
 npm run build   # static build in build/
 ```
 
-`scripts/verify.sh` runs all checks plus a headless browser smoke test of the production build.
+`scripts/verify.sh` checks the production build by area. Run the areas for the changed section and what it impacts:
+
+```sh
+./scripts/verify.sh --list          # show areas
+./scripts/verify.sh play settings   # only these areas
+./scripts/verify.sh all             # everything: only before a real production release or a shared-core change
+```
+
+With no arguments it prints usage and exits. Each area builds once per run when needed and sets up its own browser state.
 
 ## Deploy
 

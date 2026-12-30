@@ -155,17 +155,19 @@
 		{:else}
 			<h1 class="sr-only">{t('progress.heading')}</h1>
 			{#if stats.played === 0}
-				<section class="card empty" data-testid="progress-first-game">
-					<span class="first-art tone-green" aria-hidden="true">
-						<Icon name="chess" size={56} />
-					</span>
-					<p>{t('progress.firstGame')}</p>
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a class="btn btn-primary" href={keepParams(resolve('/'))}>
-						<Icon name="play" size={14} />
-						<span>{t('progress.playGame')}</span>
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<section class="card empty" data-testid="progress-stats">
+					<div class="first-game" data-testid="progress-empty">
+						<span class="first-art tone-green" aria-hidden="true">
+							<Icon name="chess" size={56} />
+						</span>
+						<p>{t('progress.firstGame')}</p>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a class="btn btn-primary" href={keepParams(resolve('/'))}>
+							<Icon name="play" size={14} />
+							<span>{t('progress.playGame')}</span>
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</div>
 				</section>
 			{/if}
 			{#if stats.played > 0}
@@ -412,6 +414,12 @@
 		padding: 14px 18px;
 		overflow: hidden;
 	}
+	.first-game {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+	}
 	.empty {
 		grid-column: 1 / -1;
 		margin: auto;
@@ -548,13 +556,13 @@
 		font-weight: 600;
 	}
 	.w {
-		color: #15803d;
+		color: #166534;
 	}
 	.d {
 		color: #475569;
 	}
 	.l {
-		color: #dc6b6b;
+		color: #b91c1c;
 	}
 	:global(html[data-resolved-mode='dark']) .w {
 		color: #86efac;

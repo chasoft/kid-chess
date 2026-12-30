@@ -802,6 +802,10 @@
 		font-weight: 700;
 		text-align: center;
 	}
+	.empty p {
+		white-space: pre-line;
+		text-wrap: balance;
+	}
 	.state p {
 		margin: 0;
 	}

@@ -300,9 +300,7 @@
 		<section class="card" data-testid="profile-list">
 			<h2>{t('profiles.saved')}</h2>
 			{#if app.profiles.length === 0}
-				<p class="muted" style="margin: 0">
-					{t('profiles.empty')}
-				</p>
+				<p class="muted profiles-empty">{t('profiles.empty')}</p>
 			{:else}
 				<div class="profile-list">
 					{#each app.profiles as p (p.id)}
@@ -503,5 +501,10 @@
 	:global(html[data-resolved-mode='dark']) .hi-teal {
 		color: #5eead4;
 		background: rgba(13, 148, 136, 0.25);
+	}
+	.profiles-empty {
+		margin: 0;
+		white-space: pre-line;
+		text-wrap: balance;
 	}
 </style>

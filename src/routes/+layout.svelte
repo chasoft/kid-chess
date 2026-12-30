@@ -261,6 +261,7 @@
 				{/each}
 			</nav>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<UpdateNotice where="desktop" />
 			<a
 				class="rail-profile"
 				href={keepParams(resolve('/profiles'))}
@@ -276,7 +277,6 @@
 				{/if}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<UpdateNotice where="desktop" />
 		</aside>
 
 		<!-- Mobile / Portrait Compact Topbar -->

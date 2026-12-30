@@ -61,6 +61,7 @@ export const vi: Record<MessageKey, string> = {
 	'update.failed': 'Cập nhật thất bại',
 	'update.dismiss': 'Đóng',
 	'update.available': 'Có bản mới',
+	'update.rail': 'Bản mới',
 	'update.newVersion': 'Bản mới {version}',
 	'update.currentVersion': 'Bản hiện tại {version}',
 	'update.nextOpen': 'Bản mới sẽ được dùng ở lần mở app tiếp theo.',
@@ -239,9 +240,10 @@ export const vi: Record<MessageKey, string> = {
 
 	'progress.title': 'Tiến bộ · aChess',
 	'progress.heading': 'Tiến bộ',
+	'progress.inviteTitle': 'Sẵn sàng thắng ba chưa?',
 	'progress.needProfile':
-		'Tạo hồ sơ người chơi để theo dõi độ chính xác, các ván đấu và huy hiệu Thắng Ba.',
-	'progress.goProfiles': 'Đến Hồ sơ',
+		'Tạo hồ sơ để lưu từng ván cờ, xem mình chơi hay lên mỗi ngày và sưu tầm huy hiệu Thắng Ba.',
+	'progress.goProfiles': 'Bắt đầu thôi',
 	'progress.training': 'Luyện tập của {name}',
 	'progress.games': 'Ván đấu',
 	'progress.wdl': 'T / H / B',

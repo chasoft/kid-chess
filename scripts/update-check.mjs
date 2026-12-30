@@ -282,12 +282,12 @@ try {
 		'INFO startup update label visible ms at 1x CPU: ' +
 			(await tab.ev("sessionStorage.getItem('kc-upd-ms')"))
 	);
-	await sleep(500);
-	report(
-		'old cache removed after the clean open',
-		!(await cachesNow(tab)).includes('kid-chess-' + releases.a.version),
-		await cachesNow(tab)
+	// The worker drops the old cache once the reloaded page reports its version, a moment after load.
+	const oldGone = await waitFor(
+		async () => !(await cachesNow(tab)).includes('kid-chess-' + releases.a.version),
+		5000
 	);
+	report('old cache removed after the clean open', oldGone, await cachesNow(tab));
 
 	// Second tab mid-game while the first updates.
 	const tab2 = await openTab(browserContextId);

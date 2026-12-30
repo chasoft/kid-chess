@@ -260,6 +260,7 @@ export const vi: Record<MessageKey, string> = {
 	'progress.all': 'Tất cả',
 	'progress.noGames': 'Chưa có ván nào được lưu. Chơi xong một ván ở mục Chơi để xem lại tại đây!',
 	'progress.firstGame': 'Chơi ván đầu tiên nhé!',
+	'progress.drawShort': 'Hòa',
 	'progress.playGame': 'Chơi một ván',
 	'progress.replay': 'Xem lại',
 	'progress.levelBot': 'Máy cấp {level}',

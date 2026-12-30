@@ -258,6 +258,7 @@ export const en = {
 	'progress.all': 'All',
 	'progress.noGames': 'No saved games yet. Finish a game on Play to review it here!',
 	'progress.firstGame': 'Play your first game!',
+	'progress.drawShort': 'Draw',
 	'progress.playGame': 'Play a Game',
 	'progress.replay': 'Replay',
 	'progress.levelBot': 'Level {level} Bot',

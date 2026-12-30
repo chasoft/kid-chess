@@ -151,23 +151,25 @@
 			</section>
 		{:else}
 			<h1 class="sr-only">{t('progress.heading')}</h1>
-			<section class="card kpi" data-testid="progress-stats">
-				<h2>
-					<span class="sec-icon tone-blue"><Icon name="chart" size={22} /></span>
-					<span>{t('progress.training', { name: app.active.name })}</span>
-				</h2>
-				{#if stats.played === 0}
-					<div class="first-game" data-testid="progress-first-game">
-						<span class="first-art" aria-hidden="true">♟️</span>
-						<p>{t('progress.firstGame')}</p>
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a class="btn btn-primary" href={keepParams(resolve('/'))}>
-							<Icon name="play" size={14} />
-							<span>{t('progress.playGame')}</span>
-						</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					</div>
-				{:else}
+			{#if stats.played === 0}
+				<section class="card empty" data-testid="progress-first-game">
+					<span class="first-art tone-green" aria-hidden="true">
+						<Icon name="chess" size={56} />
+					</span>
+					<p>{t('progress.firstGame')}</p>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a class="btn btn-primary" href={keepParams(resolve('/'))}>
+						<Icon name="play" size={14} />
+						<span>{t('progress.playGame')}</span>
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				</section>
+			{:else}
+				<section class="card kpi" data-testid="progress-stats">
+					<h2>
+						<span class="sec-icon tone-blue"><Icon name="chart" size={22} /></span>
+						<span>{t('progress.training', { name: app.active.name })}</span>
+					</h2>
 					<div class="kpis">
 						<div class="kpi-item tone-blue">
 							<span class="kpi-icon"><Icon name="chess" size={24} /></span>
@@ -178,7 +180,7 @@
 							<div class="wdl-stack">
 								<span><b class="w">{stats.wins}</b> <span class="w">{t('result.win')}</span></span>
 								<span>
-									<b class="d">{stats.draws}</b> <span class="d">{t('result.draw')}</span>
+									<b class="d">{stats.draws}</b> <span class="d">{t('progress.drawShort')}</span>
 								</span>
 								<span>
 									<b class="l">{stats.losses}</b> <span class="l">{t('result.loss')}</span>
@@ -187,7 +189,7 @@
 						</div>
 						<div class="kpi-item tone-purple">
 							<span
-								class="ring"
+								class="acc-ring"
 								role="img"
 								aria-label={t('progress.avgAccuracy') + ': ' + (stats.avgAccuracy ?? 0) + '%'}
 							>
@@ -214,182 +216,182 @@
 							<span class="kpi-label">{t('progress.winStreak')}</span>
 						</div>
 					</div>
-				{/if}
-			</section>
+				</section>
 
-			<section class="card ladder-card" data-testid="beat-dad">
-				<h2>
-					<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
-					<span>{t('progress.ladder')}</span>
-				</h2>
-				{#each VARIANTS as v (v.type)}
-					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
-						<span class="variant">
-							<Icon name={v.icon} size={14} />
-							{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
-						</span>
-						{#each LEVELS as l (l.level)}
-							<span
-								role="img"
-								class={[
-									'badge-lvl',
-									{
-										beaten: l.level <= beaten[v.type],
-										target: l.level === beaten[v.type] + 1
-									}
-								]}
-								title={tDynamic('level.' + l.level + '.name')}
-								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
-							>
-								<BotAvatar variant={l.icon} size={40} />
-								{#if l.level <= beaten[v.type]}
-									<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
-								{/if}
-							</span>
-						{/each}
-					</div>
-				{/each}
-				<p class="muted goal" data-testid="beat-dad-goal">
-					<Icon name="crown" size={14} />
-					{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
-						{t('progress.beatLevel6')}
-					{:else}
-						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
-					{/if}
-				</p>
-			</section>
-
-			<section class="card chart" data-testid="progress-chart">
-				{#if picked}
-					<div class="chart-head">
-						<h2>{replayTitle(picked)}</h2>
-						<button type="button" class="btn small" onclick={() => (pickedId = null)}>
-							{t('progress.trend')}
-						</button>
-					</div>
-					<div class="chart-box">
-						<EvalGraph
-							evals={picked.evals}
-							plies={picked.moves.split(/\s+/).filter(Boolean).length}
-							red={picked.gameType === 'xiangqi'}
-						/>
-					</div>
-					<div class="pills">
-						<span class="acc">
-							<Icon name="target" size={13} />
-							{picked.accuracy === null ? '–' : picked.accuracy + '%'}
-						</span>
-						{#each MOVE_QUALITIES as q (q)}
-							<span class="q-pill" style:--c={QUALITY_INFO[q].color}>
-								<span class="q-pill-dot"></span>
-								{picked.moveCounts[q]}
-							</span>
-						{/each}
-					</div>
-				{:else}
+				<section class="card ladder-card" data-testid="beat-dad">
 					<h2>
-						<span class="sec-icon tone-green"><Icon name="target" size={22} /></span>
-						<span>{t('progress.accuracyTrend')}</span>
+						<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
+						<span>{t('progress.ladder')}</span>
 					</h2>
-					<div class="chart-box">
-						{#if trend.length}
-							<svg
-								viewBox="0 0 320 120"
-								preserveAspectRatio="none"
-								role="img"
-								aria-label={t('progress.trendLabel')}
-								data-testid="accuracy-trend"
-							>
-								<line x1="10" y1="60" x2="310" y2="60" class="mid" />
-								{#if trend.length >= 2}
-									<polyline points={trendLine} class="line" />
-								{/if}
-								{#each trend as pt, i (pt.id)}
-									{@const x = trend.length < 2 ? 160 : 10 + (i / (trend.length - 1)) * 300}
-									{@const y = 110 - (pt.accuracy / 100) * 100}
-									<circle cx={x} cy={y} r="4" class="dot" />
-								{/each}
-							</svg>
+					{#each VARIANTS as v (v.type)}
+						<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
+							<span class="variant">
+								<Icon name={v.icon} size={18} />
+								{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
+							</span>
+							{#each LEVELS as l (l.level)}
+								<span
+									role="img"
+									class={[
+										'badge-lvl',
+										{
+											beaten: l.level <= beaten[v.type],
+											target: l.level === beaten[v.type] + 1
+										}
+									]}
+									title={tDynamic('level.' + l.level + '.name')}
+									aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
+								>
+									<BotAvatar variant={l.icon} size={40} />
+									{#if l.level <= beaten[v.type]}
+										<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
+									{/if}
+								</span>
+							{/each}
+						</div>
+					{/each}
+					<p class="muted goal" data-testid="beat-dad-goal">
+						<Icon name="crown" size={18} />
+						{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
+							{t('progress.beatLevel6')}
 						{:else}
-							<p class="muted empty-chart">{t('progress.emptyChart')}</p>
+							{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
 						{/if}
-					</div>
-				{/if}
-			</section>
+					</p>
+				</section>
 
-			<section class="card games" data-testid="saved-games">
-				<div class="games-head">
-					<h2>
-						<span class="sec-icon tone-purple"><Icon name="book" size={22} /></span>
-						{t('progress.recent', { count: listed.length })}
-					</h2>
-					<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
-						{#each ['all', 'chess', 'xiangqi'] as const as f (f)}
-							<button
-								type="button"
-								aria-pressed={filter === f}
-								data-testid={'filter-' + f}
-								onclick={() => (filter = f)}
-							>
-								{f === 'all'
-									? t('progress.all')
-									: f === 'chess'
-										? t('game.chess')
-										: t('game.xiangqi')}
+				<section class="card chart" data-testid="progress-chart">
+					{#if picked}
+						<div class="chart-head">
+							<h2>{replayTitle(picked)}</h2>
+							<button type="button" class="btn small" onclick={() => (pickedId = null)}>
+								{t('progress.trend')}
 							</button>
-						{/each}
-					</div>
-				</div>
-				{#if listed.length === 0}
-					<div class="empty-list" data-testid="progress-empty">
-						<p class="muted">{t('progress.noGames')}</p>
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a class="btn btn-primary" href={keepParams(resolve('/'))}>
-							<Icon name="play" size={14} />
-							<span>{t('progress.playGame')}</span>
-						</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					</div>
-				{:else}
-					<ul class="game-list">
-						{#each listed as g (g.id)}
-							<li
-								class={['game-row', { selected: pickedId === g.id }]}
-								data-testid="saved-game"
-								data-mode={g.mode}
-								data-result={g.result}
-							>
+						</div>
+						<div class="chart-box">
+							<EvalGraph
+								evals={picked.evals}
+								plies={picked.moves.split(/\s+/).filter(Boolean).length}
+								red={picked.gameType === 'xiangqi'}
+							/>
+						</div>
+						<div class="pills">
+							<span class="acc">
+								<Icon name="target" size={13} />
+								{picked.accuracy === null ? '–' : picked.accuracy + '%'}
+							</span>
+							{#each MOVE_QUALITIES as q (q)}
+								<span class="q-pill" style:--c={QUALITY_INFO[q].color}>
+									<span class="q-pill-dot"></span>
+									{picked.moveCounts[q]}
+								</span>
+							{/each}
+						</div>
+					{:else}
+						<h2>
+							<span class="sec-icon tone-green"><Icon name="target" size={22} /></span>
+							<span>{t('progress.accuracyTrend')}</span>
+						</h2>
+						<div class="chart-box">
+							{#if trend.length}
+								<svg
+									viewBox="0 0 320 120"
+									preserveAspectRatio="xMidYMid meet"
+									role="img"
+									aria-label={t('progress.trendLabel')}
+									data-testid="accuracy-trend"
+								>
+									<line x1="10" y1="60" x2="310" y2="60" class="mid" />
+									{#if trend.length >= 2}
+										<polyline points={trendLine} class="line" />
+									{/if}
+									{#each trend as pt, i (pt.id)}
+										{@const x = trend.length < 2 ? 160 : 10 + (i / (trend.length - 1)) * 300}
+										{@const y = 110 - (pt.accuracy / 100) * 100}
+										<circle cx={x} cy={y} r="4" class="dot" />
+									{/each}
+								</svg>
+							{:else}
+								<p class="muted empty-chart">{t('progress.emptyChart')}</p>
+							{/if}
+						</div>
+					{/if}
+				</section>
+
+				<section class="card games" data-testid="saved-games">
+					<div class="games-head">
+						<h2>
+							<span class="sec-icon tone-purple"><Icon name="book" size={22} /></span>
+							{t('progress.recent', { count: listed.length })}
+						</h2>
+						<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
+							{#each ['all', 'chess', 'xiangqi'] as const as f (f)}
 								<button
 									type="button"
-									class="game-info"
-									onclick={() => (pickedId = pickedId === g.id ? null : g.id)}
+									aria-pressed={filter === f}
+									data-testid={'filter-' + f}
+									onclick={() => (filter = f)}
 								>
-									<span class="g-main">
-										<strong>{variantLabel(g)}</strong> · vs {opponent(g)}
-									</span>
-									<span class="g-sub">
-										<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
-										<span>{g.accuracy === null ? '–' : g.accuracy + '%'}</span>
-										<span class="muted">{dateLabel(g.createdAt)}</span>
-									</span>
+									{f === 'all'
+										? t('progress.all')
+										: f === 'chess'
+											? t('game.chess')
+											: t('game.xiangqi')}
 								</button>
-								<button
-									type="button"
-									class="btn small"
-									data-testid="replay-game"
-									onclick={() => {
-										pickedId = g.id;
-										replaying = true;
-									}}
+							{/each}
+						</div>
+					</div>
+					{#if listed.length === 0}
+						<div class="empty-list" data-testid="progress-empty">
+							<p class="muted">{t('progress.noGames')}</p>
+							<!-- eslint-disable svelte/no-navigation-without-resolve -->
+							<a class="btn btn-primary" href={keepParams(resolve('/'))}>
+								<Icon name="play" size={14} />
+								<span>{t('progress.playGame')}</span>
+							</a>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						</div>
+					{:else}
+						<ul class="game-list">
+							{#each listed as g (g.id)}
+								<li
+									class={['game-row', { selected: pickedId === g.id }]}
+									data-testid="saved-game"
+									data-mode={g.mode}
+									data-result={g.result}
 								>
-									<Icon name="play" size={13} />
-									<span>{t('progress.replay')}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</section>
+									<button
+										type="button"
+										class="game-info"
+										onclick={() => (pickedId = pickedId === g.id ? null : g.id)}
+									>
+										<span class="g-main">
+											<strong>{variantLabel(g)}</strong> · vs {opponent(g)}
+										</span>
+										<span class="g-sub">
+											<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
+											<span>{g.accuracy === null ? '–' : g.accuracy + '%'}</span>
+											<span class="muted">{dateLabel(g.createdAt)}</span>
+										</span>
+									</button>
+									<button
+										type="button"
+										class="btn small"
+										data-testid="replay-game"
+										onclick={() => {
+											pickedId = g.id;
+											replaying = true;
+										}}
+									>
+										<Icon name="play" size={13} />
+										<span>{t('progress.replay')}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -570,21 +572,25 @@
 		font-weight: 800;
 		margin-right: 3px;
 	}
-	.ring {
+	.acc-ring {
 		position: relative;
-		width: 46px;
-		height: 46px;
+		width: 58px;
+		height: 58px;
 		display: grid;
 		place-items: center;
 	}
-	.ring svg {
+	.acc-ring svg {
+		border: 0;
+		background: none;
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 	}
-	.ring b {
-		font-size: 13px;
+	.acc-ring b {
+		font-size: 17px;
+		font-weight: 800;
+		line-height: 1;
 		position: relative;
 	}
 	.ring-bg {
@@ -609,6 +615,11 @@
 	.first-art {
 		font-size: 40px;
 		line-height: 1;
+	}
+	.empty p {
+		margin: 0;
+		font-weight: 800;
+		font-size: 20px;
 	}
 	.first-game p {
 		margin: 0;
@@ -708,13 +719,49 @@
 	}
 	.line {
 		fill: none;
-		stroke: var(--accent);
+		stroke: #15803d;
 		stroke-width: 2.5;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 	.dot {
-		fill: var(--accent);
+		fill: #15803d;
+	}
+	:global(html[data-resolved-mode='dark']) .line {
+		stroke: #4ade80;
+	}
+	:global(html[data-resolved-mode='dark']) .dot {
+		fill: #4ade80;
+	}
+	.variant :global(svg) {
+		color: #2563eb;
+	}
+	.ladder-row[data-testid='ladder-xiangqi'] .variant :global(svg) {
+		color: #dc2626;
+	}
+	.goal :global(svg) {
+		color: #d97706;
+	}
+	.first-art {
+		width: 88px;
+		height: 88px;
+		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		color: var(--tone);
+		background: var(--tone-bg);
+	}
+	.kpi-item {
+		align-items: center;
+		text-align: center;
+	}
+	.wdl-stack {
+		align-items: center;
+	}
+	@media (max-width: 899px) {
+		.kpis {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 	.empty-chart {
 		font-size: 13px;
@@ -867,7 +914,7 @@
 			padding: 10px 12px;
 		}
 		.kpis {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 6px;
 		}
 		.kpi-item {

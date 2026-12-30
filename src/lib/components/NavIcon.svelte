@@ -81,6 +81,6 @@
 		flex-shrink: 0;
 	}
 	:global(html[data-resolved-mode='dark']) .nav-icon {
-		--tone: rgba(15, 23, 42, 0.55);
+		--tone: #ffffff;
 	}
 </style>

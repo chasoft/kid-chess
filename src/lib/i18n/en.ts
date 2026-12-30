@@ -59,6 +59,7 @@ export const en = {
 	'update.failed': 'Update failed',
 	'update.dismiss': 'Dismiss',
 	'update.available': 'New version',
+	'update.rail': 'New version',
 	'update.newVersion': 'New version {version}',
 	'update.currentVersion': 'Current version {version}',
 	'update.nextOpen': 'It will be used the next time the app opens.',
@@ -237,9 +238,10 @@ export const en = {
 
 	'progress.title': 'Progress · aChess',
 	'progress.heading': 'Progress',
+	'progress.inviteTitle': 'Ready to beat Dad?',
 	'progress.needProfile':
-		'Create a player profile to start tracking accuracy, games, and Beat Dad badges.',
-	'progress.goProfiles': 'Go to Profiles',
+		'Create a profile to save every game, watch yourself get better and collect Beat Dad badges.',
+	'progress.goProfiles': "Let's start",
 	'progress.training': "{name}'s Training",
 	'progress.games': 'Games',
 	'progress.wdl': 'W / D / L',

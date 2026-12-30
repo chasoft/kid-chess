@@ -1022,37 +1022,54 @@ html[data-resolved-mode='dark'] .nav-settings {
 
 /* The content area and the active tab share one surface: page bg plus the active tab tint. */
 .shell {
-	--page-tint: transparent;
+	--page-hue: transparent;
+	--page-mix: 0%;
+	--page-tint: color-mix(in srgb, var(--page-hue) var(--page-mix), transparent);
+	--page-surface: color-mix(in srgb, var(--page-hue) var(--page-mix), var(--bg));
+	--page-edge: color-mix(in srgb, rgb(28, 25, 23) 18%, var(--page-surface));
+}
+html[data-resolved-mode='dark'] .shell {
+	--page-edge: color-mix(in srgb, rgb(241, 245, 249) 18%, var(--page-surface));
 }
 .shell:has(.nav-play[aria-current='page']) {
-	--page-tint: rgba(22, 101, 52, 0.13);
+	--page-hue: rgb(22, 101, 52);
+	--page-mix: 13%;
 }
 .shell:has(.nav-library[aria-current='page']) {
-	--page-tint: rgba(194, 65, 12, 0.13);
+	--page-hue: rgb(194, 65, 12);
+	--page-mix: 13%;
 }
 .shell:has(.nav-progress[aria-current='page']) {
-	--page-tint: rgba(109, 40, 217, 0.12);
+	--page-hue: rgb(109, 40, 217);
+	--page-mix: 12%;
 }
 .shell:has(.nav-profiles[aria-current='page']) {
-	--page-tint: rgba(29, 78, 216, 0.12);
+	--page-hue: rgb(29, 78, 216);
+	--page-mix: 12%;
 }
 .shell:has(.nav-settings[aria-current='page']) {
-	--page-tint: rgba(17, 94, 89, 0.12);
+	--page-hue: rgb(17, 94, 89);
+	--page-mix: 12%;
 }
 html[data-resolved-mode='dark'] .shell:has(.nav-play[aria-current='page']) {
-	--page-tint: rgba(134, 239, 172, 0.16);
+	--page-hue: rgb(134, 239, 172);
+	--page-mix: 16%;
 }
 html[data-resolved-mode='dark'] .shell:has(.nav-library[aria-current='page']) {
-	--page-tint: rgba(253, 186, 116, 0.16);
+	--page-hue: rgb(253, 186, 116);
+	--page-mix: 16%;
 }
 html[data-resolved-mode='dark'] .shell:has(.nav-progress[aria-current='page']) {
-	--page-tint: rgba(216, 180, 254, 0.16);
+	--page-hue: rgb(216, 180, 254);
+	--page-mix: 16%;
 }
 html[data-resolved-mode='dark'] .shell:has(.nav-profiles[aria-current='page']) {
-	--page-tint: rgba(147, 197, 253, 0.16);
+	--page-hue: rgb(147, 197, 253);
+	--page-mix: 16%;
 }
 html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
-	--page-tint: rgba(94, 234, 212, 0.16);
+	--page-hue: rgb(94, 234, 212);
+	--page-mix: 16%;
 }
 .main-area {
 	background-color: var(--bg);
@@ -1113,9 +1130,9 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		height: 72px;
 		padding-top: 7px;
 		padding-bottom: 7px;
-		margin-right: -2px;
-		padding-right: 2px;
-		border-radius: 4px 0 0 4px;
+		margin-right: -1px;
+		padding-right: 1px;
+		border-radius: 6px 0 0 6px;
 		color: var(--nav);
 		border: 1px solid transparent;
 		border-right: 0;
@@ -1134,11 +1151,43 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		position: relative;
 		z-index: 2;
 	}
+	/* Concave corners where the active tab meets the rail edge. */
+	.rail-item[aria-current='page']::before,
+	.rail-item[aria-current='page']::after {
+		content: '';
+		position: absolute;
+		right: 0;
+		width: 9px;
+		height: 9px;
+		pointer-events: none;
+		background: radial-gradient(
+			circle at var(--corner-at),
+			var(--rail) 7.75px,
+			var(--page-edge) 8.25px 8.75px,
+			var(--page-surface) 9.25px
+		);
+	}
+	.rail-item[aria-current='page']::before {
+		--corner-at: 0 0;
+		bottom: 100%;
+	}
+	.rail-item[aria-current='page']::after {
+		--corner-at: 0 100%;
+		top: 100%;
+	}
+	.rail {
+		--rail-foot-w: 60px;
+		--rail-foot-h: 72px;
+		--rail-foot-radius: 6px;
+	}
 	.rail-profile {
 		align-self: center;
-		border-radius: 6px;
-		padding-top: 13px;
-		padding-bottom: 13px;
+		width: var(--rail-foot-w);
+		height: var(--rail-foot-h);
+		justify-content: center;
+		border-radius: var(--rail-foot-radius);
+		padding-top: 6px;
+		padding-bottom: 6px;
 	}
 	.main-area {
 		position: relative;

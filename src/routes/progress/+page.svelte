@@ -134,21 +134,22 @@
 		/>{/if}
 {:else}
 	<div
-		class={['progress', { fresh: app.active && stats.played === 0 }]}
+		class={['progress', { fresh: app.active && stats.played === 0, guest: !app.active }]}
 		data-testid="progress-page"
 	>
 		{#if !app.active}
-			<section class="card empty">
-				<h1 class="page-title" style="justify-content: center">
-					<Icon name="chart" size={22} />
-					<span>{t('progress.heading')}</span>
-				</h1>
-				<p class="muted">
-					{t('progress.needProfile')}
-				</p>
+			<section class="invite">
+				<div class="invite-art" aria-hidden="true">
+					{#each LEVELS as l, i (l.level)}
+						<span style="--step: {i}"><BotAvatar variant={l.icon} size={64} /></span>
+					{/each}
+				</div>
+				<h1>{t('progress.inviteTitle')}</h1>
+				<p>{t('progress.needProfile')}</p>
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a class="btn btn-primary" href={keepParams(resolve('/profiles'))}>
-					{t('progress.goProfiles')}
+				<a class="btn btn-primary invite-go" href={keepParams(resolve('/profiles'))}>
+					<Icon name="play" size={18} />
+					<span>{t('progress.goProfiles')}</span>
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</section>
@@ -630,11 +631,6 @@
 		font-size: 40px;
 		line-height: 1;
 	}
-	.empty p {
-		margin: 0;
-		font-weight: 800;
-		font-size: 20px;
-	}
 	.first-game p {
 		margin: 0;
 		font-weight: 800;
@@ -963,6 +959,62 @@
 	}
 	:global(html[data-resolved-mode='dark']) .goal :global(svg) {
 		color: #fcd34d;
+	}
+	.progress.guest {
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+		place-items: center;
+		padding: 24px 20px 6vh;
+	}
+	.invite {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		max-width: 42rem;
+	}
+	.invite-art {
+		--face: clamp(40px, min(9vw, 10vh), 76px);
+		display: flex;
+		align-items: flex-end;
+		gap: clamp(6px, 1.6vw, 18px);
+		padding-top: calc(var(--face) * 0.8);
+		margin-bottom: clamp(20px, 4vh, 36px);
+	}
+	.invite-art span {
+		display: block;
+		width: var(--face);
+		height: var(--face);
+		transform: translateY(calc(var(--step) * var(--face) * -0.16))
+			rotate(calc((var(--step) - 2.5) * 3deg));
+	}
+	.invite-art :global(svg) {
+		width: 100%;
+		height: 100%;
+	}
+	.invite h1 {
+		margin: 0;
+		font-size: clamp(28px, min(5.5vw, 6vh), 48px);
+		font-weight: 900;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+		text-wrap: balance;
+	}
+	.invite p {
+		margin: 14px 0 clamp(22px, 4vh, 32px);
+		max-width: 28rem;
+		font-size: clamp(16px, min(2.4vw, 2.6vh), 20px);
+		line-height: 1.5;
+		color: var(--text);
+		opacity: 0.78;
+		text-wrap: balance;
+	}
+	.invite-go {
+		min-height: 52px;
+		padding: 0 28px;
+		gap: 10px;
+		font-size: 18px;
+		font-weight: 800;
+		border-radius: 8px;
 	}
 	.progress.fresh {
 		grid-template-columns: minmax(0, 1fr);

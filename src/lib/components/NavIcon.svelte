@@ -6,7 +6,7 @@
 	}: { name: 'play' | 'library' | 'progress' | 'profiles' | 'settings'; size?: number } = $props();
 </script>
 
-<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" class="nav-icon">
+<svg width={size} height={size} viewBox="2.5 2 19 19" aria-hidden="true" class="nav-icon">
 	{#if name === 'play'}
 		<!-- knight -->
 		<path

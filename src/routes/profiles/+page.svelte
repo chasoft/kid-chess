@@ -204,7 +204,7 @@
 	<div class="page-inner">
 		<div class="page-header">
 			<h1 class="page-title">
-				<Icon name="users" size={22} />
+				<span class="hi hi-blue"><Icon name="users" size={22} /></span>
 				<span>{t('profiles.heading')}</span>
 			</h1>
 			<button type="button" class="btn btn-primary" data-testid="new-profile" onclick={startCreate}>
@@ -379,7 +379,7 @@
 
 		<section class="card">
 			<h2>
-				<Icon name="download" size={17} />
+				<span class="hi hi-teal"><Icon name="download" size={20} /></span>
 				<span>{t('profiles.backup')}</span>
 			</h2>
 			<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
@@ -465,3 +465,29 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.hi {
+		display: inline-grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 6px;
+	}
+	.hi-blue {
+		color: #1d4ed8;
+		background: #dbeafe;
+	}
+	.hi-teal {
+		color: #0f766e;
+		background: #ccfbf1;
+	}
+	:global(html[data-resolved-mode='dark']) .hi-blue {
+		color: #93c5fd;
+		background: rgba(37, 99, 235, 0.25);
+	}
+	:global(html[data-resolved-mode='dark']) .hi-teal {
+		color: #5eead4;
+		background: rgba(13, 148, 136, 0.25);
+	}
+</style>

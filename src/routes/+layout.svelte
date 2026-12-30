@@ -254,7 +254,7 @@
 						href={navHref(resolve(tab.href))}
 						aria-current={isCurrent(tab.href) ? 'page' : undefined}
 					>
-						<NavIcon name={tab.icon} size={26} />
+						<NavIcon name={tab.icon} size={32} />
 						<span>{t(tab.label)}</span>
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -362,7 +362,7 @@
 					href={navHref(resolve(tab.href))}
 					aria-current={isCurrent(tab.href) ? 'page' : undefined}
 				>
-					<NavIcon name={tab.icon} size={24} />
+					<NavIcon name={tab.icon} size={30} />
 					<span>{t(tab.label)}</span>
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->

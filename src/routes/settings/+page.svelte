@@ -15,6 +15,8 @@
 		xiangqiPieceDataUrl
 	} from '#lib/board/xiangqi-styles.js';
 	import Icon from '#lib/components/Icon.svelte';
+	import FlagIcon from '#lib/components/FlagIcon.svelte';
+	import NavIcon from '#lib/components/NavIcon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
 	import { pwa, storeUpdateMode } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
@@ -42,6 +44,7 @@
 
 	const TABS = ['general', 'appearance', 'engines'] as const;
 	type Tab = (typeof TABS)[number];
+	const TAB_ICONS = { general: 'settings', appearance: 'library', engines: 'play' } as const;
 	const tab = $derived<Tab>(
 		TABS.find((id) => id === page.url.searchParams.get('tab')) ?? 'general'
 	);
@@ -104,10 +107,12 @@
 					aria-controls="settings-panel"
 					tabindex={tab === id ? 0 : -1}
 					data-testid="settings-tab-{id}"
+					data-tab={id}
 					onclick={() => selectTab(id)}
 					onkeydown={(e) => onTabKey(e, i)}
 				>
-					{t(`settings.tab.${id}`)}
+					<NavIcon name={TAB_ICONS[id]} size={22} />
+					<span>{t(`settings.tab.${id}`)}</span>
 				</button>
 			{/each}
 		</div>
@@ -115,7 +120,7 @@
 
 	<div class="page-scroll" bind:this={body}>
 		<div
-			class="page-inner"
+			class={['page-inner', { wide: tab === 'appearance' }]}
 			role="tabpanel"
 			id="settings-panel"
 			aria-labelledby="settings-tab-{tab}"
@@ -138,6 +143,7 @@
 									onclick={() =>
 										choose({ lang: loc.id }, (id) => app.update(id, { locale: loc.id }))}
 								>
+									<FlagIcon locale={loc.id} />
 									<span>{loc.label}</span>
 									{#if config.lang === loc.id}<Icon name="check" size={15} strokeWidth={2.8} />{/if}
 								</button>
@@ -373,7 +379,7 @@
 							{/each}
 						</div>
 					</section>
-					<section class="card" data-testid="xiangqi-piece-style-section">
+					<section class="card span-2" data-testid="xiangqi-piece-style-section">
 						<h2>
 							<Icon name="chess" size={17} />
 							<span>{t('settings.xiangqiPieces')}</span>
@@ -408,7 +414,7 @@
 							{/each}
 						</div>
 					</section>
-					<section class="card" data-testid="xiangqi-board-style-section">
+					<section class="card span-2" data-testid="xiangqi-board-style-section">
 						<h2>
 							<Icon name="chess" size={17} />
 							<span>{t('settings.xiangqiBoard')}</span>
@@ -479,6 +485,9 @@
 		background: var(--surface-2);
 	}
 	.tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
 		min-height: 44px;
 		padding: 0 16px;
 		border: 1px solid transparent;
@@ -643,5 +652,66 @@
 			height: 100%;
 			width: auto;
 		}
+	}
+
+	.tabs .tab {
+		color: var(--tab-color);
+	}
+	.tabs .tab[data-tab='general'] {
+		--tab-color: #0f766e;
+	}
+	.tabs .tab[data-tab='appearance'] {
+		--tab-color: #c2410c;
+	}
+	.tabs .tab[data-tab='engines'] {
+		--tab-color: #6d28d9;
+	}
+	.tabs .tab[aria-selected='true'] {
+		border-color: var(--tab-color);
+		background: color-mix(in srgb, var(--tab-color) 14%, var(--surface));
+		color: var(--tab-color);
+	}
+	:global(html[data-resolved-mode='dark']) .tabs .tab[data-tab='general'] {
+		--tab-color: #5eead4;
+	}
+	:global(html[data-resolved-mode='dark']) .tabs .tab[data-tab='appearance'] {
+		--tab-color: #fdba74;
+	}
+	:global(html[data-resolved-mode='dark']) .tabs .tab[data-tab='engines'] {
+		--tab-color: #c4b5fd;
+	}
+	.choice-btn :global(.flag) {
+		margin-right: 2px;
+	}
+	@media (min-width: 561px) {
+		.appearance-grid :global(.theme-grid),
+		.appearance-grid .piece-style-grid,
+		.appearance-grid .board-style-grid {
+			grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		}
+		.appearance-grid .board-style-grid {
+			grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		}
+	}
+
+	.card h2 :global(svg) {
+		color: #0f766e;
+	}
+	[data-testid='language-section'] h2 :global(svg) {
+		color: #2563eb;
+	}
+	[data-testid='updates-setting'] h2 :global(svg),
+	[data-testid='install-card'] h2 :global(svg) {
+		color: #c2410c;
+	}
+	[data-testid='engines-section'] h2 :global(svg) {
+		color: #6d28d9;
+	}
+	:global(html[data-resolved-mode='dark']) .card h2 :global(svg) {
+		color: #5eead4;
+	}
+
+	.page-inner.wide {
+		max-width: none;
 	}
 </style>

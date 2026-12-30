@@ -1075,6 +1075,7 @@ step library env -u KC_CPU node scripts/library-check.mjs
 step deploy-load env -u KC_CPU node scripts/deploy-load-check.mjs
 step settings-tabs env -u KC_CPU node scripts/settings-tabs-check.mjs
 step startup-regression env -u KC_CPU -u KC_NET node scripts/startup-check.mjs
+step fun-ui env -u KC_CPU node scripts/fun-ui-serve.mjs
 
 echo "=== verify summary (unit tests passed: ${UNIT_COUNT:-?}) ==="
 printf '%s\n' "${RESULTS[@]}"

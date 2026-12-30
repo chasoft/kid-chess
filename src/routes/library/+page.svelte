@@ -494,7 +494,7 @@
 							href={href({ shelf: s, book: null, g: null, path: null })}
 							data-testid={'library-shelf-' + s}
 						>
-							<span class="shelf-icon"><Icon name={SHELF_ICON[s]} size={28} /></span>
+							<span class="shelf-icon" data-shelf={s}><Icon name={SHELF_ICON[s]} size={28} /></span>
 							<span class="shelf-name">{shelfName(s)}</span>
 							<span class="shelf-count">
 								{count === 0 ? t('library.noBooks') : t('library.bookCount', { n: count })}
@@ -925,5 +925,38 @@
 		.shelves {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
+	}
+
+	.shelf-icon[data-shelf='opening'] {
+		color: #15803d;
+		background: #dcfce7;
+	}
+	.shelf-icon[data-shelf='middle'] {
+		color: #c2410c;
+		background: #ffedd5;
+	}
+	.shelf-icon[data-shelf='endgame'] {
+		color: #6d28d9;
+		background: #ede9fe;
+	}
+	.shelf-icon[data-shelf='selected'] {
+		color: #b45309;
+		background: #fef3c7;
+	}
+	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='opening'] {
+		color: #86efac;
+		background: rgba(22, 163, 74, 0.22);
+	}
+	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='middle'] {
+		color: #fdba74;
+		background: rgba(234, 88, 12, 0.22);
+	}
+	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='endgame'] {
+		color: #c4b5fd;
+		background: rgba(124, 58, 237, 0.25);
+	}
+	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='selected'] {
+		color: #fcd34d;
+		background: rgba(217, 119, 6, 0.22);
 	}
 </style>

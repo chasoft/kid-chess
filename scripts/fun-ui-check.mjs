@@ -54,7 +54,9 @@ const probe = `(() => {
 	const overflow = document.documentElement.scrollWidth > window.innerWidth || document.body.scrollWidth > window.innerWidth;
 	const badges = [...document.querySelectorAll('.badge-lvl')].map((e) => Math.round(e.getBoundingClientRect().width));
 	const ladderOverflow = [...document.querySelectorAll('.ladder-row')].some((e) => e.scrollWidth > e.clientWidth + 1);
-	return JSON.stringify({ rows, overflow, badges, ladderOverflow, mode: document.documentElement.dataset.resolvedMode });
+	const icons = [...document.querySelectorAll('.rail-item .nav-icon, .tabbar .nav-icon')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); const b = e.getBBox(); const vb = e.viewBox.baseVal; return Math.round(Math.max(b.width / vb.width, b.height / vb.height) * r.width); });
+	const xq = [...document.querySelectorAll('.variant')].find((e) => e.closest('[data-testid=ladder-xiangqi]'));	const xqWrap = xq ? xq.getBoundingClientRect().height > parseFloat(getComputedStyle(xq).fontSize) * 2 : false;
+	return JSON.stringify({ rows, overflow, badges, ladderOverflow, icons, xqWrap, mode: document.documentElement.dataset.resolvedMode });
 })()`;
 
 br('close');
@@ -89,6 +91,14 @@ for (const [vp, w, h] of [
 					'min ' + Math.min(...r.rows.map((x) => x.ratio))
 			);
 			check(tag + ' no horizontal overflow', !r.overflow && !r.ladderOverflow);
+			const want = vp === 'desktop' ? 26 : 24;
+			check(
+				tag + ' nav icons drawn ~' + want + 'px',
+				r.icons.length === 5 && r.icons.every((v) => v >= want - 2),
+				r.icons.join(',')
+			);
+			if (vp === 'desktop' && path.startsWith('/progress'))
+				check(tag + ' Co Tuong label on one line', !r.xqWrap);
 			if (path.startsWith('/progress') && r.badges.length)
 				check(
 					tag + ' level faces >= 40px',

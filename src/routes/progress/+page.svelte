@@ -133,7 +133,10 @@
 			onclose={closeReplay}
 		/>{/if}
 {:else}
-	<div class="progress" data-testid="progress-page">
+	<div
+		class={['progress', { fresh: app.active && stats.played === 0 }]}
+		data-testid="progress-page"
+	>
 		{#if !app.active}
 			<section class="card empty">
 				<h1 class="page-title" style="justify-content: center">
@@ -164,7 +167,8 @@
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</section>
-			{:else}
+			{/if}
+			{#if stats.played > 0}
 				<section class="card kpi" data-testid="progress-stats">
 					<h2>
 						<span class="sec-icon tone-blue"><Icon name="chart" size={22} /></span>
@@ -217,49 +221,51 @@
 						</div>
 					</div>
 				</section>
+			{/if}
 
-				<section class="card ladder-card" data-testid="beat-dad">
-					<h2>
-						<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
-						<span>{t('progress.ladder')}</span>
-					</h2>
-					{#each VARIANTS as v (v.type)}
-						<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
-							<span class="variant">
-								<Icon name={v.icon} size={18} />
-								{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
+			<section class="card ladder-card" data-testid="beat-dad">
+				<h2>
+					<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
+					<span>{t('progress.ladder')}</span>
+				</h2>
+				{#each VARIANTS as v (v.type)}
+					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
+						<span class="variant">
+							<Icon name={v.icon} size={18} />
+							{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
+						</span>
+						{#each LEVELS as l (l.level)}
+							<span
+								role="img"
+								class={[
+									'badge-lvl',
+									{
+										beaten: l.level <= beaten[v.type],
+										target: l.level === beaten[v.type] + 1
+									}
+								]}
+								title={tDynamic('level.' + l.level + '.name')}
+								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
+							>
+								<BotAvatar variant={l.icon} size={40} />
+								{#if l.level <= beaten[v.type]}
+									<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
+								{/if}
 							</span>
-							{#each LEVELS as l (l.level)}
-								<span
-									role="img"
-									class={[
-										'badge-lvl',
-										{
-											beaten: l.level <= beaten[v.type],
-											target: l.level === beaten[v.type] + 1
-										}
-									]}
-									title={tDynamic('level.' + l.level + '.name')}
-									aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
-								>
-									<BotAvatar variant={l.icon} size={40} />
-									{#if l.level <= beaten[v.type]}
-										<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
-									{/if}
-								</span>
-							{/each}
-						</div>
-					{/each}
-					<p class="muted goal" data-testid="beat-dad-goal">
-						<Icon name="crown" size={18} />
-						{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
-							{t('progress.beatLevel6')}
-						{:else}
-							{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
-						{/if}
-					</p>
-				</section>
+						{/each}
+					</div>
+				{/each}
+				<p class="muted goal" data-testid="beat-dad-goal">
+					<Icon name="crown" size={18} />
+					{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
+						{t('progress.beatLevel6')}
+					{:else}
+						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
+					{/if}
+				</p>
+			</section>
 
+			{#if stats.played > 0}
 				<section class="card chart" data-testid="progress-chart">
 					{#if picked}
 						<div class="chart-head">
@@ -789,7 +795,7 @@
 		border-radius: 4px;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 800;
 	}
 	.q-pill-dot {
@@ -862,7 +868,7 @@
 	.res-badge {
 		padding: 1px 6px;
 		border-radius: 4px;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 800;
 	}
 	.res-badge.win {
@@ -930,6 +936,59 @@
 		}
 		.variant {
 			width: 100%;
+		}
+	}
+
+	.variant {
+		width: auto;
+		min-width: 96px;
+		white-space: nowrap;
+	}
+	:global(html[data-resolved-mode='dark']) .variant :global(svg) {
+		color: #93c5fd;
+	}
+	:global(html[data-resolved-mode='dark'])
+		.ladder-row[data-testid='ladder-xiangqi']
+		.variant
+		:global(svg) {
+		color: #fca5a5;
+	}
+	:global(html[data-resolved-mode='dark']) .goal :global(svg) {
+		color: #fcd34d;
+	}
+	.progress.fresh {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto;
+		align-content: stretch;
+	}
+	.progress.fresh .empty {
+		grid-column: 1;
+		grid-row: 1;
+		margin: 0;
+		max-width: none;
+		justify-content: center;
+	}
+	.progress.fresh .ladder-card {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.games-head h2 {
+		white-space: nowrap;
+	}
+	@media (max-width: 899px) {
+		.kpi-item b {
+			font-size: 22px;
+		}
+		.wdl-stack {
+			flex-direction: row;
+			gap: 8px;
+			flex-wrap: nowrap;
+		}
+		.wdl-stack b {
+			font-size: 20px;
+		}
+		.games-head {
+			flex-wrap: wrap;
 		}
 	}
 </style>

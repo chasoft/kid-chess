@@ -123,7 +123,7 @@ axe_pages() { # axe_pages <name>|<path> ... — 0 serious/critical axe issues pe
 
 	square_xy() { # square_xy <square> — prints x,y of the square centre
 		local js
-		js="(() => { const SQ = '$1'; const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect(); const d=c.dataset; const cell=+d.cell, pad=+d.pad, files=+d.files, ranks=+d.ranks, flip=d.flipped==='true'; const xq=d.game==='xiangqi'; const f='abcdefghi'.indexOf(SQ[0]); const n=+SQ.slice(1); const rank=xq?n:n-1; const sf=flip?files-1-f:f; const sr=flip?rank:ranks-1-rank; const x=xq?pad+sf*cell:(sf+0.5)*cell; const y=xq?pad+sr*cell:(sr+0.5)*cell; return Math.round(r.left+x)+','+Math.round(r.top+y); })()"
+		js="(() => { const SQ = '$1'; const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect(); const d=c.dataset; const cell=+d.cell, pad=+d.pad, files=+d.files, ranks=+d.ranks, flip=d.flipped==='true'; const xq=d.game!=='chess'; const f='abcdefghi'.indexOf(SQ[0]); const n=+SQ.slice(1); const rank=xq?n:n-1; const sf=flip?files-1-f:f; const sr=flip?rank:ranks-1-rank; const x=xq?pad+sf*cell:(sf+0.5)*cell; const y=xq?pad+sr*cell:(sr+0.5)*cell; return Math.round(r.left+x)+','+Math.round(r.top+y); })()"
 		ab eval "$js" 2>&1 | tail -n 1 | tr -d '"'
 	}
 	tap_square() { # tap_square <square> — real mouse click at the square/intersection centre

@@ -215,6 +215,8 @@ export class BoardRenderer {
 	private width = 0;
 	private height = 0;
 	private anim: Anim | null = null;
+	/** Cờ Úp: squares whose piece just turned face up. */
+	private flips: { square: string; start: number }[] = [];
 	private particles: Particle[] = [];
 	private celebrated = false;
 	private time = 0;
@@ -367,6 +369,11 @@ export class BoardRenderer {
 			if (from && moved) {
 				if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
 					this.anim = { square: moved.square, fromX: from.x, fromY: from.y, start: this.time };
+			}
+			if (next.gameType === 'jieqi' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				const wasDown = prev.pieces.some((p) => p.square === next.lastMove!.from && p.faceDown);
+				const nowUp = next.pieces.some((p) => p.square === next.lastMove!.to && !p.faceDown);
+				if (wasDown && nowUp) this.flips.push({ square: next.lastMove.to, start: this.time });
 			}
 			const capturedHere = prev.pieces.some(
 				(p) => p.square === next.lastMove!.to && p.side !== moved?.side
@@ -1089,6 +1096,7 @@ export class BoardRenderer {
 		// Selection, hints and marks change often; rebuild the piece nodes only when the pieces do.
 		const key = [
 			s.gameType,
+			...s.pieces.map((p) => (p.faceDown ? 'd' : 'u')),
 			this.cell,
 			this.pieceStyle,
 			this.xqPieceStyle,
@@ -1321,7 +1329,29 @@ export class BoardRenderer {
 		return c;
 	}
 
+	/** Cờ Úp face-down piece: a plain back, tinted by side. */
+	private faceDownPiece(piece: PieceView): Container {
+		const c = new Container();
+		const r = this.cell * 0.5;
+		const red = piece.side === 'w';
+		const g = new Graphics();
+		g.circle(0, 0, r).fill({ color: red ? 0x9e2b24 : 0x1d262e });
+		g.circle(0, 0, r * 0.9).stroke({
+			color: 0xfff6e0,
+			width: Math.max(1, this.cell * 0.035),
+			alpha: 0.8
+		});
+		g.circle(0, 0, r * 0.66).stroke({
+			color: 0xfff6e0,
+			width: Math.max(1, this.cell * 0.025),
+			alpha: 0.45
+		});
+		c.addChild(g);
+		return c;
+	}
+
 	private xiangqiPiece(piece: PieceView): Container {
+		if (piece.faceDown) return this.faceDownPiece(piece);
 		const c = new Container();
 		const tex = this.getXiangqiPieceTexture(piece.side, piece.role);
 		if (tex) {
@@ -1391,7 +1421,7 @@ export class BoardRenderer {
 
 	private animating(): boolean {
 		const pulse = !!this.state?.checkedKing && !!this.state.intersections;
-		return !!this.anim || this.particles.length > 0 || pulse;
+		return !!this.anim || this.flips.length > 0 || this.particles.length > 0 || pulse;
 	}
 
 	/** Start or stop the frame loop so an idle board draws no frames. */
@@ -1409,6 +1439,14 @@ export class BoardRenderer {
 		this.time += dtMs;
 		if (this.state?.checkedKing && this.state.intersections) {
 			this.checkPulseG.alpha = 0.55 + 0.45 * Math.sin(this.time * 0.007);
+		}
+		if (this.flips.length) {
+			this.flips = this.flips.filter((f) => {
+				const node = this.sprites.get(f.square);
+				const t = Math.min(1, (this.time - f.start) / 360);
+				if (node) node.scale.x = Math.max(0.04, Math.abs(Math.cos(t * Math.PI)));
+				return t < 1 && !!node;
+			});
 		}
 		if (this.anim) {
 			const node = this.sprites.get(this.anim.square);

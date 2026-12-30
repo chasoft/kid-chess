@@ -7,6 +7,8 @@ export interface PieceView {
 	square: string;
 	side: Side;
 	role: string;
+	/** Cờ Úp: the piece is face down; `role` is `x`. */
+	faceDown?: boolean;
 }
 
 export interface MoveOption {
@@ -27,6 +29,8 @@ export interface PlayedMove {
 	captured: PieceView | null;
 	castle: boolean;
 	check: boolean;
+	/** Cờ Úp: piece letter shown when this move revealed a face-down piece. */
+	revealed?: string | null;
 }
 
 export type EndReason =

@@ -3,6 +3,7 @@
 		| 'play'
 		| 'chess'
 		| 'xiangqi'
+		| 'jieqi'
 		| 'chart'
 		| 'users'
 		| 'settings'
@@ -91,6 +92,10 @@
 		<circle cx="12" cy="12" r="9" />
 		<circle cx="12" cy="12" r="6.2" stroke-width={Math.max(1.2, strokeWidth - 0.6)} />
 		<path d="M9.5 9.5h5M12 8v8M9 14.5h6" />
+	{:else if name === 'jieqi'}
+		<circle cx="12" cy="12" r="9" />
+		<path d="M8.5 8.5h7v7h-7z" />
+		<path d="M8.5 12h7M12 8.5v7" stroke-width={Math.max(1, strokeWidth - 0.8)} />
 	{:else if name === 'chart'}
 		<path d="M3 3v18h18" />
 		<path d="m7 15 4-4 3 3 5-6" />

@@ -42,7 +42,7 @@
 		}
 	});
 
-	const firstSideName = $derived(gameType === 'xiangqi' ? t('side.red') : t('side.white'));
+	const firstSideName = $derived(gameType !== 'chess' ? t('side.red') : t('side.white'));
 
 	function start() {
 		const side: Side = pickedSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : pickedSide;
@@ -71,7 +71,13 @@
 					<h2>{t('opp.title')}</h2>
 					<p class="muted opp-sub">
 						{t('opp.subtitle', {
-							game: gameType === 'xiangqi' ? t('game.xiangqi') : t('game.chess')
+							game: t(
+								gameType === 'xiangqi'
+									? 'game.xiangqi'
+									: gameType === 'jieqi'
+										? 'game.jieqi'
+										: 'game.chess'
+							)
 						})}
 					</p>
 				</div>
@@ -151,7 +157,7 @@
 								data-testid="modal-side-w"
 								onclick={() => (pickedSide = 'w')}
 							>
-								<span class={['swatch-dot', { red: gameType === 'xiangqi' }]}></span>
+								<span class={['swatch-dot', { red: gameType !== 'chess' }]}></span>
 								<span>{firstSideName}</span>
 							</button>
 							<button

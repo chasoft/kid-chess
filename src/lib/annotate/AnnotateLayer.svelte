@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { Mark, Note, NoteColor } from './model.js';
+	import { NOTE_COLORS, type Mark, type Note, type NoteColor } from './model.js';
+	import { noteTool } from './session.svelte.js';
 
 	let {
 		host,
@@ -8,7 +9,8 @@
 		color,
 		mark,
 		onarrow,
-		onmark
+		onmark,
+		onremove
 	}: {
 		host: HTMLElement;
 		notes: readonly Note[];
@@ -19,6 +21,7 @@
 		mark: Mark | null;
 		onarrow: (from: string, to: string) => void;
 		onmark: (square: string, mark: Mark) => void;
+		onremove: (note: Note, afterFirstTap: boolean) => void;
 	} = $props();
 
 	const FILES = 'abcdefghi';
@@ -112,25 +115,120 @@
 		return FILES[g.flipped ? g.files - 1 - f : f] + String(g.xq ? rank : rank + 1);
 	}
 
-	function local(e: PointerEvent): { x: number; y: number } | null {
+	type Point = { x: number; y: number };
+
+	function local(e: MouseEvent): Point | null {
 		const c = host.querySelector('[data-testid=board-canvas]');
 		if (!c) return null;
 		const r = c.getBoundingClientRect();
 		return { x: e.clientX - r.left, y: e.clientY - r.top };
 	}
 
-	let press: { id: number; square: string; x: number; y: number; dragged: boolean } | null = null;
+	/** The annotation under a point: small icons first, then arrows, then circles around squares. */
+	function hitNote(g: Geom, p: Point, touch: boolean): Note | null {
+		let icon: Note | null = null;
+		let arrow: Note | null = null;
+		let circle: Note | null = null;
+		let iconDistance = Infinity;
+		let arrowDistance = Infinity;
+		let circleDistance = Infinity;
+		for (const n of notes) {
+			if (n.kind === 'mark') {
+				const c = center(g, n.square);
+				if (!c) continue;
+				if (n.mark === 'circle') {
+					const d = Math.hypot(p.x - c.x, p.y - c.y);
+					if (d <= g.cell * 0.5 && d <= circleDistance) {
+						circle = n;
+						circleDistance = d;
+					}
+				} else {
+					const d = Math.hypot(p.x - c.x - g.cell * 0.3, p.y - c.y + g.cell * 0.3);
+					if (d <= g.cell * (touch ? 0.32 : 0.27) && d <= iconDistance) {
+						icon = n;
+						iconDistance = d;
+					}
+				}
+			} else {
+				const a = center(g, n.from);
+				const b = center(g, n.to);
+				if (!a || !b) continue;
+				const dx = b.x - a.x;
+				const dy = b.y - a.y;
+				const length2 = dx * dx + dy * dy;
+				const t = length2
+					? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2))
+					: 0;
+				const d = Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+				const radius = Math.max(touch ? 16 : 12, g.cell * (touch ? 0.28 : 0.22));
+				if (d <= radius && d <= arrowDistance) {
+					arrow = n;
+					arrowDistance = d;
+				}
+			}
+		}
+		return icon ?? arrow ?? circle;
+	}
+
+	interface Tap {
+		x: number;
+		y: number;
+		time: number;
+		hit: Note;
+		after: readonly Note[];
+		edited: boolean;
+		removed: boolean;
+	}
+
+	let lastTap: Tap | null = null;
+	let press: {
+		id: number;
+		square: string | null;
+		x: number;
+		y: number;
+		dragged: boolean;
+		hit: Note | null;
+		previous: Tap | null;
+	} | null = null;
 	let frame = 0;
-	let pendingPoint: { x: number; y: number } | null = null;
+	let pendingPoint: Point | null = null;
+
+	// Control-click is the secondary click on a Mac.
+	const secondary = (e: PointerEvent): boolean =>
+		e.button === 2 || (e.button === 0 && e.ctrlKey && e.pointerType === 'mouse');
 
 	function down(e: PointerEvent): void {
-		if (!active || !geom || e.button > 0) return;
+		if (!active || !geom) return;
 		const p = local(e);
-		const square = p && squareAt(geom, p.x, p.y);
-		if (!p || !square) return;
+		if (secondary(e)) {
+			e.stopPropagation();
+			e.preventDefault();
+			lastTap = null;
+			const c = host.querySelector('[data-testid=board-canvas]');
+			const r = c?.getBoundingClientRect();
+			if (p && r && p.x >= 0 && p.y >= 0 && p.x <= r.width && p.y <= r.height)
+				noteTool.color =
+					NOTE_COLORS[(NOTE_COLORS.indexOf(noteTool.color) + 1) % NOTE_COLORS.length];
+			return;
+		}
+		if (e.button > 0) return;
+		if (!p) return;
+		const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+		const square = squareAt(geom, p.x, p.y);
+		const hit = hitNote(geom, p, touch);
+		const distance = touch ? Math.max(24, geom.cell * 0.4) : Math.max(10, geom.cell * 0.2);
+		const previous =
+			lastTap &&
+			notes === lastTap.after &&
+			performance.now() - lastTap.time <= 450 &&
+			Math.hypot(p.x - lastTap.x, p.y - lastTap.y) <= distance
+				? lastTap
+				: null;
+		lastTap = null;
+		if (!square && !hit && !previous) return;
 		e.stopPropagation();
 		e.preventDefault();
-		press = { id: e.pointerId, square, x: p.x, y: p.y, dragged: false };
+		press = { id: e.pointerId, square, x: p.x, y: p.y, dragged: false, hit, previous };
 		host.setPointerCapture(e.pointerId);
 	}
 
@@ -139,17 +237,23 @@
 		e.stopPropagation();
 		const p = local(e);
 		if (!p) return;
-		if (!press.dragged && Math.hypot(p.x - press.x, p.y - press.y) > 6) press.dragged = true;
+		const threshold = e.pointerType === 'touch' ? 10 : 6;
+		if (!press.dragged && Math.hypot(p.x - press.x, p.y - press.y) > threshold)
+			press.dragged = true;
 		if (!press.dragged) return;
 		pendingPoint = p;
 		if (!frame)
 			frame = requestAnimationFrame(() => {
 				frame = 0;
-				if (press && pendingPoint) preview = { from: press.square, ...pendingPoint };
+				if (press?.square && pendingPoint) preview = { from: press.square, ...pendingPoint };
 			});
 	}
 
 	function up(e: PointerEvent): void {
+		if (e.button === 2) {
+			e.stopPropagation();
+			return;
+		}
 		if (!press || e.pointerId !== press.id) return;
 		e.stopPropagation();
 		const pr = press;
@@ -157,14 +261,51 @@
 		preview = null;
 		const p = local(e);
 		const target = p && geom ? squareAt(geom, p.x, p.y) : null;
+		lastTap = null;
 		if (pr.dragged) {
-			if (target && target !== pr.square) onarrow(pr.square, target);
-		} else if (mark) onmark(pr.square, mark);
+			if (pr.square && target && target !== pr.square) onarrow(pr.square, target);
+			return;
+		}
+		const previous = pr.previous;
+		if (previous && notes === previous.after) {
+			if (previous.removed) {
+				// A third quick tap must not put a new icon where one was just removed.
+				lastTap = { ...previous, time: performance.now() };
+			} else {
+				onremove(previous.hit, previous.edited);
+				lastTap = {
+					...previous,
+					time: performance.now(),
+					after: notes,
+					edited: false,
+					removed: true
+				};
+			}
+			return;
+		}
+		const before = notes;
+		if (mark && pr.square) onmark(pr.square, mark);
+		if (pr.hit)
+			lastTap = {
+				x: pr.x,
+				y: pr.y,
+				time: performance.now(),
+				hit: pr.hit,
+				after: notes,
+				edited: notes !== before,
+				removed: false
+			};
+	}
+
+	function contextMenu(e: MouseEvent): void {
+		e.preventDefault();
+		e.stopPropagation();
 	}
 
 	function cancel(): void {
 		press = null;
 		preview = null;
+		lastTap = null;
 	}
 
 	$effect(() => {
@@ -174,11 +315,13 @@
 		host.addEventListener('pointermove', move, opts);
 		host.addEventListener('pointerup', up, opts);
 		host.addEventListener('pointercancel', cancel, opts);
+		host.addEventListener('contextmenu', contextMenu, opts);
 		return () => {
 			host.removeEventListener('pointerdown', down, opts);
 			host.removeEventListener('pointermove', move, opts);
 			host.removeEventListener('pointerup', up, opts);
 			host.removeEventListener('pointercancel', cancel, opts);
+			host.removeEventListener('contextmenu', contextMenu, opts);
 			cancelAnimationFrame(frame);
 			frame = 0;
 			cancel();

@@ -105,6 +105,7 @@
 			</span>
 		</button>
 	</div>
+	<p class="shortcuts">{t('note.shortcuts')}</p>
 </div>
 
 <style>
@@ -183,8 +184,17 @@
 		display: none;
 	}
 
+	.shortcuts {
+		margin: 0;
+		color: var(--muted);
+		font-size: 12px;
+		line-height: 1.4;
+	}
 	/* Phone/portrait: the panel sits below the board, so keep it to two rows. */
 	@media (max-width: 899px) {
+		.shortcuts {
+			display: none;
+		}
 		.note-tools {
 			display: grid;
 			grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 1.6fr));

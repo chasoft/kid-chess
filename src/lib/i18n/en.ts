@@ -163,6 +163,8 @@ export const en = {
 	'note.mark.3': 'Number 3',
 	'note.undo': 'Undo drawing',
 	'note.clear': 'Clear',
+	'note.shortcuts':
+		'Right-click the board to change color. Double-click or double-tap an icon or arrow to remove it.',
 	'play.new': 'New',
 	'play.gameSummary': 'Game summary',
 	'play.hideSummary': 'Hide summary',

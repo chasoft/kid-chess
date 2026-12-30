@@ -8,6 +8,7 @@
 	import Board from '#lib/board/Board.svelte';
 	import {
 		clearNotes,
+		removeNote,
 		emptyNotes,
 		pgnNotes,
 		toggleNote,
@@ -258,6 +259,8 @@
 		editNotes((s) => toggleNote(s, noteKey, { kind: 'arrow', from, to, color: noteTool.color }));
 	const noteMark = (square: string, mark: Mark) =>
 		editNotes((s) => toggleNote(s, noteKey, { kind: 'mark', square, mark, color: noteTool.color }));
+	const noteRemove = (note: Note, afterFirstTap: boolean) =>
+		editNotes((s) => removeNote(s, noteKey, note, afterFirstTap));
 	const shelfName = (s: ShelfId) => t(('library.shelf.' + s) as MessageKey);
 
 	const HEADERS = [
@@ -294,6 +297,7 @@
 						noteMark={noteTool.mark}
 						onnotearrow={noteArrow}
 						onnotemark={noteMark}
+						onnoteremove={noteRemove}
 					/>{/if}
 			</div>
 			<aside class={['panel', { annotating: annotate }]}>

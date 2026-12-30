@@ -5,6 +5,7 @@
 	import { db } from '#lib/db.js';
 	import {
 		clearNotes,
+		removeNote,
 		emptyNotes,
 		mainKey,
 		readNoteBook,
@@ -12,6 +13,7 @@
 		toggleNote,
 		undoNote,
 		type Mark,
+		type Note,
 		type NoteBook,
 		type NoteState
 	} from '#lib/annotate/model.js';
@@ -118,6 +120,8 @@
 		commitNotes(
 			toggleNote(noteState, noteKey, { kind: 'mark', square, mark, color: noteTool.color })
 		);
+	const noteRemove = (note: Note, afterFirstTap: boolean) =>
+		commitNotes(removeNote(noteState, noteKey, note, afterFirstTap));
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -143,6 +147,7 @@
 			noteMark={noteTool.mark}
 			onnotearrow={noteArrow}
 			onnotemark={noteMark}
+			onnoteremove={noteRemove}
 		/>
 	</div>
 

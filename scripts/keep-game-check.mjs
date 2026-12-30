@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Keep the game across pages, reloads, game and profile switches; instant navigation timing.
+// Keep the game across pages, reloads, game and profile switches.
+// KC_NAV_PERF=1 also measures navigation timing at 4x and 6x CPU (used by the perf area).
 // Usage (after a build): node scripts/keep-game-check.mjs   -> short PASS/FAIL lines, exit 1 on failure.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -451,7 +452,8 @@ try {
 		await nav('/');
 	}
 	await sleep(300);
-	for (const cpu of [4, 6]) {
+	// Perf measurement: only when the perf area asks for it (KC_NAV_PERF=1).
+	for (const cpu of process.env.KC_NAV_PERF === '1' ? [4, 6] : []) {
 		await send('Emulation.setCPUThrottlingRate', { rate: cpu }, s);
 		await sleep(300);
 		const limit = cpu === 4 ? 100 : 150;

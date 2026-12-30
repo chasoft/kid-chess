@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Performance: play responsiveness with the CPU throttled 4x and 6x.
+# Performance: play responsiveness and page-switch timing with the CPU throttled 4x and 6x.
 # Run with: ./scripts/verify.sh perf
 
 # Speed numbers only mean something when the CPU can clock up; a nearly empty battery held it at 400 MHz.
@@ -26,3 +26,6 @@ for cpu in 4 6; do
 		RESULTS+=("FAIL play-measure ${cpu}x"); echo "FAIL play-measure ${cpu}x"; tail -n 20 "$LOG_DIR/play-$cpu.log"; FAILED=1
 	fi
 done
+
+# Reruns the keep-game flow, then measures navigation timing.
+step keep-game-nav env -u KC_CPU KC_NAV_PERF=1 node scripts/keep-game-check.mjs

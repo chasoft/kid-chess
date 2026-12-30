@@ -11,7 +11,7 @@ export interface PackFile {
 
 /** The files of one engine build, stored together in OPFS. */
 export interface Pack {
-	game: GameType;
+	game: GameType | 'jieqi';
 	/** Folder name in OPFS, one per build. */
 	id: string;
 	/** Changes when any file of the build changes. */
@@ -24,7 +24,7 @@ export interface Pack {
 const SF = '/engines/stockfish/stockfish-19-lite';
 const PK = '/engines/pikafish/';
 
-function pack(game: GameType, id: string, urls: string[], net?: number): Pack {
+function pack(game: Pack['game'], id: string, urls: string[], net?: number): Pack {
 	const files = urls.map((url) => ({ url, name: url.split('/').pop()!, ...engineManifest[url] }));
 	const version = files
 		.map((f) => f.sha256.slice(0, 8))
@@ -73,4 +73,14 @@ export function pikafishPackForDevice(): Pack {
 
 export function devicePack(game: GameType): Pack {
 	return game === 'chess' ? stockfishPacks()[0] : pikafishPackForDevice();
+}
+
+/** PikaJieQi browser build for Cờ Úp (GPL-3.0). Needs a cross-origin-isolated page. */
+export function jieqiPack(): Pack {
+	const base = '/engines/jieqi/';
+	return pack('jieqi', 'pikajieqi', [
+		base + 'worker.js',
+		base + 'pikajieqi.js',
+		base + 'pikajieqi.wasm'
+	]);
 }

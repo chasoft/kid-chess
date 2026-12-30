@@ -42,9 +42,13 @@
 
 <section class="chooser" data-testid="game-chooser">
 	<div class="chooser-inner">
-		<p class="eyebrow">{t('chooser.eyebrow')}</p>
-		<h1>aChess</h1>
-		<AppVersion />
+		<header class="hero">
+			<img class="hero-logo" src="/icons/icon.svg" alt="" width="96" height="96" />
+			<div class="hero-text">
+				<p class="eyebrow">{t('chooser.eyebrow')}</p>
+				<h1><span class="brand-a">a</span>Chess</h1>
+			</div>
+		</header>
 		<p class="lead">{t('game.choose')}</p>
 
 		<div class="choices">
@@ -98,6 +102,7 @@
 			<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
 			<span>{t('chooser.remember')}</span>
 		</label>
+		<AppVersion />
 	</div>
 </section>
 
@@ -115,37 +120,73 @@
 			radial-gradient(circle at 88% 88%, rgba(181, 29, 29, 0.08), transparent 40%), var(--bg);
 	}
 	.chooser-inner {
-		width: min(920px, 100%);
+		width: min(1560px, 100%);
+		height: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 6px;
+		justify-content: center;
+		gap: clamp(4px, 1dvh, 12px);
 		min-height: 0;
+	}
+	.hero {
+		display: flex;
+		align-items: center;
+		gap: clamp(10px, 1.6vw, 24px);
+	}
+	.hero-logo {
+		display: block;
+		width: clamp(52px, min(9vw, 12dvh), 124px);
+		height: auto;
+		border-radius: 22%;
+		transform: rotate(-6deg);
+		box-shadow: 0 6px 14px rgba(20, 60, 30, 0.22);
+	}
+	.hero-text {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
 	}
 	.eyebrow {
 		margin: 0;
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
+		font-size: clamp(14px, min(1.7vw, 2.6dvh), 24px);
+		font-weight: 800;
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: var(--accent);
 	}
 	h1 {
 		margin: 0;
-		font-size: clamp(32px, 5vw, 52px);
-		line-height: 1.05;
-		letter-spacing: -0.03em;
+		font-size: clamp(52px, min(8.5vw, 12dvh), 128px);
+		font-weight: 900;
+		line-height: 0.95;
+		letter-spacing: -0.045em;
+		color: var(--text);
+	}
+	.brand-a {
+		color: #2f7d4a;
+	}
+	:global(html[data-resolved-mode='dark']) .brand-a {
+		color: #6cc585;
 	}
 	.lead {
-		margin: 2px 0 16px;
-		color: var(--muted);
-		font-size: clamp(15px, 2vw, 18px);
+		margin: clamp(2px, 0.8dvh, 10px) 0 clamp(6px, 1.6dvh, 20px);
+		color: var(--text);
+		font-weight: 800;
+		font-size: clamp(20px, min(2.6vw, 3.8dvh), 38px);
+		line-height: 1.15;
+	}
+	.chooser-inner :global([data-testid='app-version']) {
+		margin-top: clamp(4px, 1dvh, 12px);
+		font-size: 12px;
+		opacity: 0.7;
 	}
 	.choices {
 		width: 100%;
+		flex: 0 1 auto;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 16px;
+		gap: clamp(12px, 1.6vw, 24px);
 	}
 	.choice {
 		appearance: none;
@@ -154,7 +195,7 @@
 		border: 1px solid var(--border-strong);
 		border-radius: 10px;
 		padding: 0;
-		min-height: 320px;
+		height: clamp(220px, 46dvh, 620px);
 		color: #fff;
 		text-align: left;
 		box-shadow: var(--shadow);
@@ -250,13 +291,13 @@
 		color: #fff;
 	}
 	.copy strong {
-		font-size: clamp(26px, 3.2vw, 36px);
+		font-size: clamp(26px, min(3.4vw, 5dvh), 52px);
 		line-height: 1.1;
 		text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 	}
 	.copy span {
 		color: rgba(255, 255, 255, 0.9);
-		font-size: 14px;
+		font-size: clamp(14px, 1.2vw, 20px);
 		text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 	}
 	.remember {
@@ -288,7 +329,15 @@
 			gap: 12px;
 		}
 		.choice {
-			min-height: 190px;
+			height: auto;
+			min-height: 0;
+			flex: 1 1 0;
+		}
+		.choices {
+			flex: 1 1 auto;
+			min-height: 0;
+			max-height: 760px;
+			grid-template-rows: 1fr 1fr;
 		}
 		.tilt {
 			transform: perspective(900px) rotateX(24deg) rotateZ(-6deg) scale(1.12);
@@ -300,9 +349,8 @@
 		.chooser {
 			padding: 8px 12px;
 		}
-		.eyebrow,
-		.lead,
-		h1 {
+		.hero,
+		.lead {
 			display: none; /* the top bar already says aChess */
 		}
 		.choices {

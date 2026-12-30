@@ -17,6 +17,8 @@
 		type NoteState
 	} from '#lib/annotate/model.js';
 	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
+	import { pieceSvg } from '#lib/board/piece-art.js';
+	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';
@@ -464,7 +466,15 @@
 							aria-current={game === g ? 'true' : undefined}
 							data-testid={'library-game-' + g}
 						>
-							<Icon name={g === 'chess' ? 'chess' : 'xiangqi'} size={15} />
+							<img
+								src={g === 'chess'
+									? 'data:image/svg+xml;charset=utf-8,' +
+										encodeURIComponent(pieceSvg(config.pieces, 'wN') ?? '')
+									: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k')}
+								alt=""
+								width="36"
+								height="36"
+							/>
 							<span>{g === 'chess' ? t('game.chess') : t('game.xiangqi')}</span>
 						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -604,31 +614,72 @@
 	}
 	.browse-head {
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		flex-wrap: wrap;
+		gap: 12px;
+		flex-shrink: 0;
 	}
 	.game-switch {
-		display: inline-flex;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		overflow: hidden;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 6px;
+		width: min(100%, 560px);
+		padding: 6px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
 		background: var(--surface);
+		box-shadow: var(--shadow);
 	}
 	.seg {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		gap: 6px;
-		padding: 7px 12px;
-		font-weight: 700;
-		font-size: 13px;
+		justify-content: center;
+		gap: 12px;
+		min-height: 60px;
+		padding: 8px 16px;
+		border-radius: 6px;
+		font-weight: 800;
+		font-size: 20px;
 		color: var(--text);
 		text-decoration: none;
+	}
+	.seg img {
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+	}
+	.seg:hover:not(.active) {
+		background: var(--surface-hover);
 	}
 	.seg.active {
 		background: var(--accent);
 		color: var(--accent-text);
+	}
+	@media (min-width: 900px) {
+		.browse-head {
+			margin: 4px 0 8px;
+		}
+		.browse-head h1 {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+	@media (max-width: 899px) {
+		.seg {
+			min-height: 52px;
+			gap: 8px;
+			padding: 6px 8px;
+			font-size: 17px;
+		}
+		.seg img {
+			width: 30px;
+			height: 30px;
+		}
 	}
 	.shelves {
 		flex: 1;

@@ -1,3 +1,4 @@
+import { PIECE_NAMES, parseFen, toChineseNotation } from '@pikafish-js/rules';
 import type { GameType } from '#lib/types.js';
 import {
 	JieqiGame,
@@ -111,13 +112,14 @@ export class JieqiAdapter implements GameAdapter {
 	}
 
 	play(uci: string): PlayedMove | null {
+		const before = this.game.publicView();
 		const m = this.game.play(uci);
 		if (!m) return null;
 		const played: PlayedMove = {
 			uci: m.uci,
 			from: m.from,
 			to: m.to,
-			label: m.uci + (m.revealed ? '=' + JIEQI_LETTER[m.revealed] : ''),
+			label: this.label(before, m, m.movedAs),
 			side: m.side,
 			captured: m.captured
 				? {
@@ -133,6 +135,73 @@ export class JieqiAdapter implements GameAdapter {
 		};
 		this.moves.push(played);
 		return played;
+	}
+
+	/**
+	 * Chinese notation like the xiangqi move list. A face-down piece is named by the role it
+	 * moves as; when the move reveals it, the revealed piece follows in brackets.
+	 */
+	private label(
+		before: JieqiPublicView,
+		m: {
+			uci: string;
+			from: string;
+			to: string;
+			side: Side;
+			revealed: JieqiRole | null;
+			check: boolean;
+		},
+		movedAs: JieqiRole
+	): string {
+		try {
+			return this.chineseLabel(before, m, movedAs);
+		} catch {
+			// Notation must never break a move; fall back to coordinates.
+			return m.uci + (m.revealed ? '=' + JIEQI_LETTER[m.revealed] : '');
+		}
+	}
+
+	private chineseLabel(
+		before: JieqiPublicView,
+		m: {
+			from: string;
+			to: string;
+			side: Side;
+			revealed: JieqiRole | null;
+			check: boolean;
+		},
+		movedAs: JieqiRole
+	): string {
+		const at = new Map(before.pieces.map((p) => [p.square, p]));
+		const rows: string[] = [];
+		for (let r = 9; r >= 0; r--) {
+			let row = '';
+			let empty = 0;
+			for (let f = 0; f < 9; f++) {
+				const p = at.get(squareName(f, r));
+				if (!p) {
+					empty++;
+					continue;
+				}
+				if (empty) row += empty;
+				empty = 0;
+				// A face-down piece off a standard slot has no slot role; the mover's own role is known.
+				const role = p.faceDown ? (p.movesAs ?? (p.square === m.from ? movedAs : 'pawn')) : p.role!;
+				const letter = JIEQI_LETTER[role];
+				row += p.side === 'w' ? letter.toUpperCase() : letter;
+			}
+			if (empty) row += empty;
+			rows.push(row);
+		}
+		const from = coords(m.from)!;
+		const to = coords(m.to)!;
+		let text = toChineseNotation(parseFen(`${rows.join('/')} ${m.side} - - 0 1`), { from, to });
+		if (m.revealed) {
+			const names = PIECE_NAMES[JIEQI_LETTER[m.revealed] as keyof typeof PIECE_NAMES];
+			text += '（' + (m.side === 'w' ? names.red : names.black) + '）';
+		}
+		if (!text) return m.from + m.to;
+		return m.check ? text + '+' : text;
 	}
 
 	undo(): PlayedMove | null {

@@ -62,6 +62,8 @@ export interface Game {
 	updatedAt: string;
 	/** Board annotations per position. */
 	notes?: import('#lib/annotate/model.js').NoteBook;
+	/** Cờ Úp: the hidden starting shuffle, so the replay shows the same reveals. */
+	setup?: unknown;
 }
 
 export const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🦄', '🐯', '🐧', '🐙', '🤖', '🚀'] as const;

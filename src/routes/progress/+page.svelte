@@ -77,10 +77,13 @@
 			.join(' ')
 	);
 
-	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' }[] = [
+	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' | 'jieqi' }[] = [
 		{ type: 'chess', icon: 'chess' },
-		{ type: 'xiangqi', icon: 'xiangqi' }
+		{ type: 'xiangqi', icon: 'xiangqi' },
+		{ type: 'jieqi', icon: 'jieqi' }
 	];
+	const variantName = (type: GameType) =>
+		t(type === 'xiangqi' ? 'game.xiangqi' : type === 'jieqi' ? 'game.jieqi' : 'game.chess');
 
 	function opponent(g: Game) {
 		return g.mode === 'bot'
@@ -88,7 +91,7 @@
 			: t('play.twoPlayers');
 	}
 	function variantLabel(g: Game) {
-		return g.gameType === 'xiangqi' ? t('game.xiangqi') : t('game.chess');
+		return variantName(g.gameType);
 	}
 	function dateLabel(iso: string) {
 		return new Date(iso).toLocaleDateString(i18n.locale === 'vi' ? 'vi-VN' : 'en-US', {
@@ -132,6 +135,7 @@
 			flipped={picked.playerSide === 'b'}
 			gameId={picked.id}
 			notes={picked.notes}
+			setup={picked.setup}
 			onclose={closeReplay}
 		/>{/if}
 {:else}
@@ -237,7 +241,7 @@
 					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
 						<span class="variant">
 							<Icon name={v.icon} size={18} />
-							{t(v.type === 'xiangqi' ? 'game.xiangqi' : 'game.chess')}
+							{variantName(v.type)}
 						</span>
 						{#each LEVELS as l (l.level)}
 							<span
@@ -262,17 +266,17 @@
 				{/each}
 				<p class="muted goal" data-testid="beat-dad-goal">
 					<Icon name="crown" size={18} />
-					{#if beaten.chess >= 6 || beaten.xiangqi >= 6}
+					{#if Math.max(beaten.chess, beaten.xiangqi, beaten.jieqi) >= 6}
 						{t('progress.beatLevel6')}
 					{:else}
-						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi) })}
+						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi, beaten.jieqi) })}
 					{/if}
 				</p>
 			</section>
 
 			{#if stats.played > 0}
 				<section class="card chart" data-testid="progress-chart">
-					{#if picked}
+					{#if picked && picked.gameType !== 'jieqi'}
 						<div class="chart-head">
 							<h2>{replayTitle(picked)}</h2>
 							<button type="button" class="btn small" onclick={() => (pickedId = null)}>
@@ -336,18 +340,14 @@
 							{t('progress.recent', { count: listed.length })}
 						</h2>
 						<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
-							{#each ['all', 'chess', 'xiangqi'] as const as f (f)}
+							{#each ['all', 'chess', 'xiangqi', 'jieqi'] as const as f (f)}
 								<button
 									type="button"
 									aria-pressed={filter === f}
 									data-testid={'filter-' + f}
 									onclick={() => (filter = f)}
 								>
-									{f === 'all'
-										? t('progress.all')
-										: f === 'chess'
-											? t('game.chess')
-											: t('game.xiangqi')}
+									{f === 'all' ? t('progress.all') : variantName(f)}
 								</button>
 							{/each}
 						</div>
@@ -381,7 +381,9 @@
 										</span>
 										<span class="g-sub">
 											<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
-											<span>{g.accuracy === null ? '–' : g.accuracy + '%'}</span>
+											{#if g.gameType !== 'jieqi'}<span>
+													{g.accuracy === null ? '–' : g.accuracy + '%'}
+												</span>{/if}
 											<span class="muted">{dateLabel(g.createdAt)}</span>
 										</span>
 									</button>
@@ -639,7 +641,14 @@
 		font-size: 16px;
 	}
 	.ladder-row {
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+	}
+
+	.ladder-row .badge-lvl {
+		width: 40px;
+		height: 40px;
+		flex-shrink: 1;
+		min-width: 0;
 	}
 
 	.ladder-row {
@@ -748,7 +757,8 @@
 	.variant :global(svg) {
 		color: #2563eb;
 	}
-	.ladder-row[data-testid='ladder-xiangqi'] .variant :global(svg) {
+	.ladder-row[data-testid='ladder-xiangqi'] .variant :global(svg),
+	.ladder-row[data-testid='ladder-jieqi'] .variant :global(svg) {
 		color: #dc2626;
 	}
 	.goal :global(svg) {

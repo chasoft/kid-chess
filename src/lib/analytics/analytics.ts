@@ -174,8 +174,8 @@ export interface ReplayFrame {
 }
 
 /** Rebuild every position of a saved game from its UCI moves, without any engine. */
-export function replayFrames(gameType: GameType, moves: string) {
-	const game = createGame(gameType);
+export function replayFrames(gameType: GameType, moves: string, setup?: unknown) {
+	const game = createGame(gameType, undefined, setup);
 	const snap = (ply: number, label: string, side: Side | null): ReplayFrame => ({
 		ply,
 		label,

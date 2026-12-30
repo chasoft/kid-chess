@@ -17,7 +17,6 @@ export const vi: Record<MessageKey, string> = {
 
 	'game.chess': 'Cờ Vua',
 	'game.xiangqi': 'Cờ Tướng',
-	'game.xiangqiLong': 'Cờ Tướng 象棋',
 	'game.switchToXiangqi': 'Cờ Vua, chuyển sang Cờ Tướng',
 	'game.switchToChess': 'Cờ Tướng, chuyển sang Cờ Vua',
 	'game.tapForXiangqi': 'Cờ Vua · chạm để sang Cờ Tướng',

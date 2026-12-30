@@ -148,7 +148,7 @@ export function readNoteBook(raw: unknown): NoteBook | undefined {
 
 /** Plain copy for storage (drops Svelte proxies). */
 export function storeNotes(book: NoteBook): NoteBook | undefined {
-	return hasNotes(book) ? $state.snapshot(book) : undefined;
+	return hasNotes(book) ? (JSON.parse(JSON.stringify(book)) as NoteBook) : undefined;
 }
 
 const PGN_COLORS: Record<string, NoteColor> = {

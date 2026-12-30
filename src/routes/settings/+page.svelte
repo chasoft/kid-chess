@@ -496,7 +496,7 @@
 		align-items: center;
 		gap: 7px;
 		min-height: 44px;
-		padding: 0 16px;
+		padding: 11px 16px;
 		border: 1px solid transparent;
 		border-radius: 5px;
 		background: transparent;
@@ -688,7 +688,7 @@
 	@media (max-width: 560px) {
 		.tabs .tab {
 			gap: 5px;
-			padding: 0 6px;
+			padding: 11px 6px;
 			font-size: 13px;
 		}
 		.appearance-grid :global(.theme-grid),

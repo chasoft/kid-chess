@@ -833,6 +833,10 @@
 		align-items: center;
 		gap: 10px;
 	}
+	.empty-list p {
+		white-space: pre-line;
+		text-wrap: balance;
+	}
 	.game-list {
 		list-style: none;
 		margin: 0;

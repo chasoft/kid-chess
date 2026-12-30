@@ -434,13 +434,15 @@
 									<span class="board-preview" aria-hidden="true">
 										<XiangqiBoardPreview boardStyle={style.id} pieceStyle={config.xqpieces} />
 									</span>
-									<div class="theme-meta">
-										<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
-										{#if config.xqboard === style.id}
-											<Icon name="check" size={15} strokeWidth={2.8} />
-										{/if}
-									</div>
-									<span class="theme-tag">{tDynamic('xqBoard.' + style.id + '.tag')}</span>
+									<span class="board-style-text">
+										<div class="theme-meta">
+											<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
+											{#if config.xqboard === style.id}
+												<Icon name="check" size={15} strokeWidth={2.8} />
+											{/if}
+										</div>
+										<span class="theme-tag">{tDynamic('xqBoard.' + style.id + '.tag')}</span>
+									</span>
 								</button>
 							{/each}
 						</div>
@@ -629,11 +631,13 @@
 		column-gap: 12px;
 	}
 	.board-style-card .board-preview {
-		grid-row: span 2;
 		width: 140px;
 	}
-	.board-style-card .theme-tag {
-		align-self: start;
+	.board-style-text {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
 	}
 	.board-style-grid {
 		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

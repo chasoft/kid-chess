@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.svelte.js';
+	import Icon from '#lib/components/Icon.svelte';
 	import { MARKS, NOTE_COLORS, type Mark, type NoteColor } from './model.js';
 
 	let {
@@ -70,19 +71,38 @@
 			type="button"
 			class="tool text"
 			data-testid="note-undo"
+			aria-label={t('note.undo')}
+			title={t('note.undo')}
 			disabled={!canUndo}
 			onclick={onundo}
 		>
-			{t('note.undo')}
+			<span class="label">{t('note.undo')}</span>
+			<span class="ico" aria-hidden="true"><Icon name="undo" size={18} /></span>
 		</button>
 		<button
 			type="button"
 			class="tool text"
 			data-testid="note-clear"
+			aria-label={t('note.clear')}
+			title={t('note.clear')}
 			disabled={!canClear}
 			onclick={onclear}
 		>
-			{t('note.clear')}
+			<span class="label">{t('note.clear')}</span>
+			<span class="ico" aria-hidden="true">
+				<svg
+					viewBox="0 0 24 24"
+					width="18"
+					height="18"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />
+				</svg>
+			</span>
 		</button>
 	</div>
 </div>
@@ -159,6 +179,10 @@
 		font-size: 13px;
 		font-weight: 700;
 	}
+	.ico {
+		display: none;
+	}
+
 	/* Phone/portrait: the panel sits below the board, so keep it to two rows. */
 	@media (max-width: 899px) {
 		.note-tools {
@@ -188,6 +212,12 @@
 		.text {
 			padding: 0 4px;
 			font-size: 12px;
+		}
+		.label {
+			display: none;
+		}
+		.ico {
+			display: inline-flex;
 		}
 	}
 </style>

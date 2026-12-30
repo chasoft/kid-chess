@@ -3207,6 +3207,14 @@
 		.opp-picker-btn {
 			padding: 6px 8px;
 		}
+		/* Annotation mode keeps the move list and its prev/next steps reachable. */
+		.play-panel.annotating .moves-card {
+			display: flex;
+			flex: none;
+		}
+		.play-panel.annotating .history-table {
+			max-height: 64px;
+		}
 		.coach-tip {
 			display: none;
 		}

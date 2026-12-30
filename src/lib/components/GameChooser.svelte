@@ -115,9 +115,6 @@
 		align-items: center;
 		justify-content: center;
 		padding: 18px;
-		background:
-			radial-gradient(circle at 18% 12%, var(--accent-soft), transparent 42%),
-			radial-gradient(circle at 88% 88%, rgba(181, 29, 29, 0.08), transparent 40%), var(--bg);
 	}
 	.chooser-inner {
 		width: min(1560px, 100%);

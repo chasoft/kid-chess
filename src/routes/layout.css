@@ -1031,6 +1031,21 @@ html[data-resolved-mode='dark'] .nav-settings {
 html[data-resolved-mode='dark'] .shell {
 	--page-edge: color-mix(in srgb, rgb(241, 245, 249) 18%, var(--page-surface));
 }
+/* Cards and panels on tinted pages: a lighter, low-saturation tone of the page hue. */
+.shell {
+	--card-surface: color-mix(in srgb, var(--page-surface) 40%, #ffffff);
+	--card-edge: color-mix(in srgb, var(--page-hue) 24%, transparent);
+}
+html[data-resolved-mode='dark'] .shell {
+	--card-surface: color-mix(in srgb, var(--page-hue) 9%, var(--surface));
+	--card-edge: color-mix(in srgb, var(--page-hue) 26%, transparent);
+}
+.shell .card,
+.shell .shelf.shelf {
+	background: var(--card-surface);
+	border-color: var(--card-edge);
+	box-shadow: none;
+}
 .shell:has(.nav-play[aria-current='page']) {
 	--page-hue: rgb(22, 101, 52);
 	--page-mix: 13%;

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pack } from './packs.js';
 import { ensureStored, readStored, resetEngineRoot, storedInfo, verifyStored } from './store.js';
+import { writeSync } from './store-worker.js';
 
 class FakeFile {
 	kind = 'file' as const;
@@ -9,24 +10,23 @@ class FakeFile {
 	getFile() {
 		return new File([this.data.slice()], 'f');
 	}
-	createWritable() {
-		const chunks: Uint8Array[] = [];
+	/** Safari before 26 has no createWritable; writing goes through a sync access handle. */
+	createSyncAccessHandle() {
 		return {
-			write: async (d: Blob | Uint8Array | ArrayBuffer) => {
-				if (d instanceof Blob) chunks.push(new Uint8Array(await d.arrayBuffer()));
-				else if (d instanceof Uint8Array) chunks.push(d);
-				else chunks.push(new Uint8Array(d));
+			truncate: (size: number) => {
+				this.data = this.data.slice(0, size);
 			},
-			close: () => {
-				const size = chunks.reduce((n, c) => n + c.byteLength, 0);
-				const out = new Uint8Array(size);
-				let o = 0;
-				for (const c of chunks) {
-					out.set(c, o);
-					o += c.byteLength;
-				}
+			write: (chunk: Uint8Array, opts?: { at?: number }) => {
+				if (shortWrites && chunk.byteLength > 1) chunk = chunk.subarray(0, 1);
+				const at = opts?.at ?? 0;
+				const out = new Uint8Array(Math.max(this.data.length, at + chunk.byteLength));
+				out.set(this.data);
+				out.set(chunk, at);
 				this.data = out;
-			}
+				return chunk.byteLength;
+			},
+			flush: () => undefined,
+			close: () => undefined
 		};
 	}
 }
@@ -72,9 +72,13 @@ const pack: Pack = {
 let root: FakeDir;
 let fetches: { url: string; range?: string }[];
 let respond: (range?: string) => Response;
+let shortWrites = false;
+let writesFail = false;
 
 beforeEach(() => {
 	root = new FakeDir();
+	shortWrites = false;
+	writesFail = false;
 	fetches = [];
 	resetEngineRoot();
 	respond = () => new Response(body);
@@ -86,7 +90,38 @@ beforeEach(() => {
 		},
 		locks: { request: (_n: string, fn: () => Promise<unknown>) => fn() }
 	});
-	vi.stubGlobal('Worker', undefined);
+	vi.stubGlobal(
+		'Worker',
+		class {
+			onmessage: ((e: { data: unknown }) => void) | null = null;
+			onerror: (() => void) | null = null;
+			postMessage(msg: ArrayBuffer | { id: number; handle: FakeFile; data: ArrayBuffer }) {
+				queueMicrotask(() => {
+					void (async () => {
+						if (msg instanceof ArrayBuffer) {
+							const digest = await crypto.subtle.digest('SHA-256', msg);
+							const hex = Array.from(new Uint8Array(digest), (b) =>
+								b.toString(16).padStart(2, '0')
+							).join('');
+							this.onmessage?.({ data: hex });
+							return;
+						}
+						if (writesFail) {
+							this.onmessage?.({ data: { id: msg.id, ok: false, message: 'disk full' } });
+							return;
+						}
+						try {
+							await writeSync(msg.handle as unknown as Parameters<typeof writeSync>[0], msg.data);
+							this.onmessage?.({ data: { id: msg.id, ok: true } });
+						} catch (err) {
+							this.onmessage?.({ data: { id: msg.id, ok: false, message: String(err) } });
+						}
+					})();
+				});
+			}
+			terminate() {}
+		}
+	);
 	vi.stubGlobal('caches', { keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) });
 	vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
 		const range = (init?.headers as Record<string, string> | undefined)?.Range;
@@ -197,5 +232,40 @@ describe('engine store', () => {
 		resetEngineRoot();
 		vi.stubGlobal('navigator', {});
 		await expect(ensureStored(pack)).rejects.toMatchObject({ reason: 'unavailable' });
+	});
+
+	it('stores files when short writes happen and createWritable is missing', async () => {
+		shortWrites = true;
+		await ensureStored(pack);
+		expect(await verifyStored(pack)).toBe(true);
+	});
+
+	it('returns the verified bytes when storing them fails', async () => {
+		writesFail = true;
+		const files = await ensureStored(pack);
+		expect(files).toHaveLength(1);
+		expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(body);
+		expect(await readStored(pack)).toBeNull();
+	});
+
+	it('does not call a leftover -next folder an old version, and cleans it', async () => {
+		const engines = root.getDirectoryHandle('kid-chess-engines', { create: true });
+		const p = engines.getDirectoryHandle('stockfish-single', { create: true });
+		p.getDirectoryHandle('v1-next', { create: true });
+		const info = await storedInfo(pack);
+		expect(info.stored).toBe(false);
+		expect(info.version).toBeNull();
+		await ensureStored(pack);
+		expect([...(await Array.fromAsync(p.keys()))]).toEqual(['v1']);
+	});
+
+	it('does not treat a half-written file as stored', async () => {
+		await ensureStored(pack);
+		const dir = root
+			.getDirectoryHandle('kid-chess-engines')
+			.getDirectoryHandle('stockfish-single')
+			.getDirectoryHandle('v1');
+		dir.getFileHandle('a.wasm').data = body.slice(0, 3);
+		expect(await readStored(pack)).toBeNull();
 	});
 });

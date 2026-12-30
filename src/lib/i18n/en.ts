@@ -417,6 +417,7 @@ export const en = {
 	'doctor.working': 'Working…',
 	'doctor.ok': 'Done. The engine is ready.',
 	'doctor.okMove': 'OK. Test search found {move}.',
+	'doctor.storageError': 'Could not save the engine on this device.',
 	'doctor.failed': 'That did not work. Try again.',
 	'doctor.open': 'Engine doctor',
 	'app.loadFailed': 'This part could not load. Please try again.',

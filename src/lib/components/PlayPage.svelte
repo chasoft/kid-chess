@@ -1478,16 +1478,6 @@
 				</div>
 			</div>
 
-			{#if annotate && AnnotateTools}
-				<AnnotateTools
-					bind:color={noteTool.color}
-					bind:mark={noteTool.mark}
-					canUndo={noteState.undo.length > 0}
-					canClear={currentNotes.length > 0}
-					onundo={noteUndo}
-					onclear={noteClear}
-				/>
-			{/if}
 			<div class="player-strip-shell" style:width={stripWidthStyle}>
 				<div
 					class="player-strip clickable"
@@ -1589,7 +1579,7 @@
 		</section>
 
 		<!-- Structured Right Sidebar Panel -->
-		<aside class="play-panel" aria-label={t('play.controls')}>
+		<aside class={['play-panel', { annotating: annotate }]} aria-label={t('play.controls')}>
 			<!-- 1. Game Switcher -->
 			<div class="segmented game-switch" role="group" aria-label={t('game.choose')}>
 				<button
@@ -1744,6 +1734,17 @@
 						<span>兵/卒 {t('xq.soldier')}</span>
 					</div>
 				</details>
+			{/if}
+
+			{#if annotate && AnnotateTools}
+				<AnnotateTools
+					bind:color={noteTool.color}
+					bind:mark={noteTool.mark}
+					canUndo={noteState.undo.length > 0}
+					canClear={currentNotes.length > 0}
+					onundo={noteUndo}
+					onclear={noteClear}
+				/>
 			{/if}
 
 			<!-- 4. Move History (clickable past moves + variations + inspect button) -->
@@ -3149,6 +3150,10 @@
 	}
 
 	/* ---------- Portrait / Tablet / Phone Responsive ---------- */
+	.play-panel.annotating > :is(.game-switch, .opponent-block, .coach-section, .xq-guide) {
+		display: none;
+	}
+
 	@media (max-width: 899px) {
 		.play-layout {
 			grid-template-columns: 1fr;

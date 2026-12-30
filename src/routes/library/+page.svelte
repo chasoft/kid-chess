@@ -293,18 +293,8 @@
 						onnotearrow={noteArrow}
 						onnotemark={noteMark}
 					/>{/if}
-				{#if annotate && AnnotateTools}
-					<AnnotateTools
-						bind:color={noteTool.color}
-						bind:mark={noteTool.mark}
-						canUndo={noteState.undo.length > 0}
-						canClear={currentNotes.length > 0}
-						onundo={() => editNotes(undoNote)}
-						onclear={() => editNotes((s) => clearNotes(s, noteKey))}
-					/>
-				{/if}
 			</div>
-			<aside class="panel">
+			<aside class={['panel', { annotating: annotate }]}>
 				<div class="panel-head">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a class="btn back" href={href({ g: null, path: null })} data-testid="library-back">
@@ -406,6 +396,16 @@
 								</button>
 							{/each}
 						</div>
+					{/if}
+					{#if annotate && AnnotateTools}
+						<AnnotateTools
+							bind:color={noteTool.color}
+							bind:mark={noteTool.mark}
+							canUndo={noteState.undo.length > 0}
+							canClear={currentNotes.length > 0}
+							onundo={() => editNotes(undoNote)}
+							onclear={() => editNotes((s) => clearNotes(s, noteKey))}
+						/>
 					{/if}
 					<ol class="moves" data-testid="library-moves">
 						{#each rows as row (row.n + ':' + (row.w?.label ?? '') + (row.b?.label ?? ''))}
@@ -1094,5 +1094,19 @@
 	}
 	.note-toggle[aria-pressed='true'] {
 		border-color: var(--text);
+	}
+
+	/* Annotation mode: the drawing tools take the top of the side panel. */
+	.panel.annotating > :global(.note-tools) {
+		order: -1;
+	}
+	.panel.annotating > :not(:global(.note-tools), .moves, .controls, .note-toggle) {
+		display: none;
+	}
+	.panel.annotating > .note-toggle {
+		order: 1;
+	}
+	.panel.annotating > .controls {
+		order: 2;
 	}
 </style>

@@ -32,7 +32,7 @@
 </script>
 
 <div class="note-tools" data-testid="note-tools" role="toolbar" aria-label={t('note.title')}>
-	<div class="group" role="group" aria-label={t('note.color')}>
+	<div class="group colors" role="group" aria-label={t('note.color')}>
 		{#each NOTE_COLORS as c (c)}
 			<button
 				type="button"
@@ -45,7 +45,7 @@
 			></button>
 		{/each}
 	</div>
-	<div class="group" role="group" aria-label={t('note.marks')}>
+	<div class="group marks" role="group" aria-label={t('note.marks')}>
 		{#each MARKS as m (m)}
 			<button
 				type="button"
@@ -55,11 +55,17 @@
 				aria-label={t(('note.mark.' + m) as 'note.marks')}
 				onclick={() => (mark = mark === m ? null : m)}
 			>
-				{GLYPH[m]}
+				{#if m === 'circle'}
+					<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+						<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6" />
+					</svg>
+				{:else}
+					{GLYPH[m]}
+				{/if}
 			</button>
 		{/each}
 	</div>
-	<div class="group">
+	<div class="group actions">
 		<button
 			type="button"
 			class="tool text"
@@ -84,21 +90,26 @@
 <style>
 	.note-tools {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 6px 10px;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
 		flex-shrink: 0;
-		max-width: 100%;
 	}
 	.group {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 4px;
+		display: grid;
+		gap: 6px;
+	}
+	.colors {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.marks {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.actions {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.tool {
-		min-width: 44px;
+		min-width: 0;
 		height: 44px;
 		padding: 0;
 		border-radius: 6px;
@@ -147,5 +158,36 @@
 		padding: 0 10px;
 		font-size: 13px;
 		font-weight: 700;
+	}
+	/* Phone/portrait: the panel sits below the board, so keep it to two rows. */
+	@media (max-width: 899px) {
+		.note-tools {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 1.6fr));
+			gap: 4px;
+		}
+		.colors {
+			grid-row: 1;
+			grid-column: 1 / 5;
+			gap: 4px;
+		}
+		.actions {
+			grid-row: 1;
+			grid-column: 5 / 7;
+			gap: 4px;
+		}
+		.marks {
+			grid-row: 2;
+			grid-column: 1 / 7;
+			grid-template-columns: repeat(9, minmax(0, 1fr));
+			gap: 4px;
+		}
+		.tool {
+			height: 40px;
+		}
+		.text {
+			padding: 0 4px;
+			font-size: 12px;
+		}
 	}
 </style>

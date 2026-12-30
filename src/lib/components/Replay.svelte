@@ -141,19 +141,9 @@
 			onnotearrow={noteArrow}
 			onnotemark={noteMark}
 		/>
-		{#if annotate && AnnotateTools}
-			<AnnotateTools
-				bind:color={noteTool.color}
-				bind:mark={noteTool.mark}
-				canUndo={noteState.undo.length > 0}
-				canClear={currentNotes.length > 0}
-				onundo={() => commitNotes(undoNote(noteState))}
-				onclear={() => commitNotes(clearNotes(noteState, noteKey))}
-			/>
-		{/if}
 	</div>
 
-	<aside class="panel">
+	<aside class={['panel', { annotating: annotate }]}>
 		<div class="head">
 			<strong class="title" data-testid="replay-title">{title}</strong>
 			<button type="button" class="btn" data-testid="replay-close" onclick={onclose}>
@@ -251,6 +241,16 @@
 			</button>
 		</div>
 
+		{#if annotate && AnnotateTools}
+			<AnnotateTools
+				bind:color={noteTool.color}
+				bind:mark={noteTool.mark}
+				canUndo={noteState.undo.length > 0}
+				canClear={currentNotes.length > 0}
+				onundo={() => commitNotes(undoNote(noteState))}
+				onclear={() => commitNotes(clearNotes(noteState, noteKey))}
+			/>
+		{/if}
 		<ol class="moves" data-testid="replay-moves">
 			{#each built.frames.slice(1) as f (f.ply)}
 				{@const ev = evals.find((e) => e.ply === f.ply)}
@@ -436,5 +436,19 @@
 	}
 	.note-toggle[aria-pressed='true'] {
 		border-color: var(--text);
+	}
+
+	/* Annotation mode: the drawing tools take the top of the side panel. */
+	.panel.annotating > :global(.note-tools) {
+		order: -1;
+	}
+	.panel.annotating > :not(:global(.note-tools), .moves, .controls, .note-toggle) {
+		display: none;
+	}
+	.panel.annotating > .note-toggle {
+		order: 1;
+	}
+	.panel.annotating > .controls {
+		order: 2;
 	}
 </style>

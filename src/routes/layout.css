@@ -1106,7 +1106,8 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		padding: 12px 0 12px 0;
 		align-items: stretch;
 		background: var(--rail);
-		border-right: 1px solid var(--border-strong);
+		/* The right divider is drawn in segments so it can stop at the active tab's corners. */
+		padding-right: 1px;
 		gap: 8px;
 	}
 	.rail-brand {
@@ -1130,8 +1131,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		height: 72px;
 		padding-top: 7px;
 		padding-bottom: 7px;
-		margin-right: -1px;
-		padding-right: 1px;
+		position: relative;
 		border-radius: 6px 0 0 6px;
 		color: var(--nav);
 		border: 1px solid transparent;
@@ -1142,14 +1142,72 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		background: var(--nav-tint);
 		color: var(--nav);
 	}
+	/* Divider segments on the rail edge, above the hover fill. */
+	.rail-item::after,
+	.rail-nav::before,
+	.rail-nav::after {
+		content: '';
+		position: absolute;
+		right: -1px;
+		width: 1px;
+		background: var(--border-strong);
+		pointer-events: none;
+		z-index: 3;
+	}
+	.rail-item::after {
+		top: -2px;
+		bottom: -2px;
+	}
+	.rail-nav {
+		position: relative;
+	}
+	.rail-nav::before {
+		bottom: 100%;
+		height: 100vh;
+	}
+	.rail-nav::after {
+		top: 100%;
+		height: 100vh;
+	}
+	/* Next to the active tab the segment stops where the corner curve begins. */
+	.rail-item:has(+ .rail-item[aria-current='page'])::after {
+		bottom: 5px;
+	}
+	.rail-item[aria-current='page'] + .rail-item::after {
+		top: 5px;
+	}
+	.rail-nav:has(> .rail-item:first-child[aria-current='page'])::before {
+		bottom: calc(100% + 9px);
+	}
+	.rail-nav:has(> .rail-item:last-child[aria-current='page'])::after {
+		top: calc(100% + 9px);
+	}
 	.rail-item[aria-current='page'],
 	.rail-item[aria-current='page']:hover {
-		background: var(--bg);
-		background-image: linear-gradient(var(--page-tint), var(--page-tint));
+		background-color: var(--bg);
+		background-image:
+			linear-gradient(var(--page-tint), var(--page-tint)),
+			linear-gradient(var(--border-strong), var(--border-strong)),
+			linear-gradient(var(--border-strong), var(--border-strong));
+		background-size:
+			auto,
+			calc(100% - 9px) 1px,
+			calc(100% - 9px) 1px;
+		background-position:
+			0 0,
+			left top,
+			left bottom;
+		background-repeat: no-repeat;
 		border-color: var(--border-strong);
+		border-top-color: transparent;
+		border-bottom-color: transparent;
 		border-right: 0;
+		margin-right: -1px;
 		position: relative;
 		z-index: 2;
+	}
+	.rail-item[aria-current='page']::after {
+		content: none;
 	}
 	/* Concave corners where the active tab meets the rail edge. */
 	.rail-item[aria-current='page']::before,
@@ -1162,7 +1220,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		pointer-events: none;
 		background: radial-gradient(
 			circle at var(--corner-at),
-			var(--rail) 7.75px,
+			transparent 7.75px,
 			var(--page-edge) 8.25px 8.75px,
 			var(--page-surface) 9.25px
 		);

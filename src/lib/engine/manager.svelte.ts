@@ -1,7 +1,10 @@
 import type { GameType } from '#lib/types.js';
 import type { EngineController } from './types.js';
 import { failure, type EngineStatus } from './status.js';
-import { devicePack, type Pack } from './packs.js';
+import { devicePack, jieqiPack, type Pack } from './packs.js';
+
+/** Engines the manager owns. `jieqi` (Cờ Úp) is not a chooser game yet, so it is not in GAMES. */
+export type EngineId = GameType | 'jieqi';
 import {
 	dropDuplicateCaches,
 	engineRoot,
@@ -55,7 +58,9 @@ function blank(): EngineRecord {
 	};
 }
 
-const START_FEN: Record<GameType, string> = {
+const START_FEN: Record<EngineId, string> = {
+	jieqi:
+		'xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w R2A2C2P5N2B2r2a2c2p5n2b2 0 1',
 	chess: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
 	xiangqi: 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1'
 };
@@ -64,10 +69,14 @@ type Listener = () => void;
 
 /** Owns both engines and their status, shared by Play and Settings. */
 class EngineManager {
-	records: Record<GameType, EngineRecord> = $state({ chess: blank(), xiangqi: blank() });
-	private engines: Partial<Record<GameType, Promise<EngineController>>> = {};
+	records: Record<EngineId, EngineRecord> = $state({
+		chess: blank(),
+		xiangqi: blank(),
+		jieqi: blank()
+	});
+	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
 	private instances: Partial<
-		Record<GameType, EngineController & { source?: 'stored' | 'network' }>
+		Record<EngineId, EngineController & { source?: 'stored' | 'network' }>
 	> = {};
 	private listeners = new Set<Listener>();
 	version = 0;
@@ -82,11 +91,11 @@ class EngineManager {
 		for (const fn of this.listeners) fn();
 	}
 
-	pack(game: GameType): Pack {
-		return devicePack(game);
+	pack(game: EngineId): Pack {
+		return game === 'jieqi' ? jieqiPack() : devicePack(game);
 	}
 
-	private setStatus(game: GameType, status: EngineStatus) {
+	private setStatus(game: EngineId, status: EngineStatus) {
 		const rec = this.records[game];
 		rec.status = status;
 		if (status.phase === 'failed') {
@@ -95,14 +104,16 @@ class EngineManager {
 		this.changed();
 	}
 
-	engineFor(game: GameType): Promise<EngineController> {
+	engineFor(game: EngineId): Promise<EngineController> {
 		this.engines[game] ??= (async () => {
 			this.setStatus(game, { phase: 'starting' });
 			const onStatus = (status: EngineStatus) => this.setStatus(game, status);
 			const e =
-				game === 'xiangqi'
-					? new (await import('./pikafish.js')).PikafishController(onStatus)
-					: new (await import('./stockfish.js')).StockfishEngine(onStatus);
+				game === 'jieqi'
+					? new (await import('./jieqi.js')).JieqiEngine(onStatus)
+					: game === 'xiangqi'
+						? new (await import('./pikafish.js')).PikafishController(onStatus)
+						: new (await import('./stockfish.js')).StockfishEngine(onStatus);
 			this.instances[game] = e;
 			await e.init();
 			const rec = this.records[game];
@@ -123,7 +134,7 @@ class EngineManager {
 		return this.engines[game];
 	}
 
-	async refreshStored(game: GameType) {
+	async refreshStored(game: EngineId) {
 		const rec = this.records[game];
 		const root = await engineRoot();
 		rec.opfs = !!root;
@@ -137,7 +148,7 @@ class EngineManager {
 		this.changed();
 	}
 
-	async restart(game: GameType) {
+	async restart(game: EngineId) {
 		const old = this.engines[game];
 		delete this.engines[game];
 		(await old?.catch(() => null))?.terminate();
@@ -145,7 +156,7 @@ class EngineManager {
 		await this.engineFor(game);
 	}
 
-	async run(game: GameType, action: DoctorAction): Promise<void> {
+	async run(game: EngineId, action: DoctorAction): Promise<void> {
 		const rec = this.records[game];
 		if (rec.doctor.busy) return;
 		rec.doctor = { ...rec.doctor, busy: action, progress: null, result: null };

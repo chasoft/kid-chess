@@ -14,6 +14,8 @@ import {
 } from './types.js';
 
 const BASE = '/engines/jieqi/';
+/** Our host worker: same protocol as the engine's worker.js, with a 512 MB shared-memory cap. */
+const HOST = '/jieqi-host.js';
 
 /**
  * PikaJieQi (Pikafish jieqi_old) for Cờ Úp. The build uses pthreads, so it needs a
@@ -38,9 +40,8 @@ export class JieqiEngine implements EngineController {
 		return this.initPromise;
 	}
 
-	private async files(): Promise<{ worker: string; js: string; wasm: string }> {
+	private async files(): Promise<{ js: string; wasm: string }> {
 		const net = {
-			worker: BASE + 'worker.js',
 			js: BASE + 'pikajieqi.js',
 			wasm: BASE + 'pikajieqi.wasm'
 		};
@@ -54,12 +55,11 @@ export class JieqiEngine implements EngineController {
 			});
 			this.source = 'stored';
 			const urls = await Promise.all([
-				memoryUrl(files[0], 'text/javascript'),
 				memoryUrl(files[1], 'text/javascript'),
 				memoryUrl(files[2], 'application/wasm')
 			]);
 			this.urls.push(...urls);
-			return { worker: urls[0], js: urls[1], wasm: urls[2] };
+			return { js: urls[0], wasm: urls[1] };
 		} catch (err) {
 			if ((err as { reason?: string }).reason !== 'unavailable') throw err;
 			return net;
@@ -67,65 +67,111 @@ export class JieqiEngine implements EngineController {
 	}
 
 	private async start(): Promise<void> {
-		if (globalThis.crossOriginIsolated !== true || typeof SharedArrayBuffer === 'undefined')
-			throw new Error('Cờ Úp engine needs a cross-origin-isolated page');
+		if (globalThis.crossOriginIsolated !== true || typeof SharedArrayBuffer === 'undefined') {
+			const error = new Error(
+				'Cờ Úp engine failed while checking the page: it is not cross-origin isolated'
+			);
+			this.onStatus?.(failure(error));
+			throw error;
+		}
 		this.onStatus?.({ phase: 'starting' });
-		const f = await this.files();
-		const worker = new Worker(f.worker);
-		this.worker = worker;
-		const lines: string[] = [];
-		const waiters: ((line: string) => void)[] = [];
-		const onLine = (line: string) => {
-			const waiter = waiters.shift();
-			if (waiter) waiter(line);
-			else lines.push(line);
-		};
-		const nextLine = (ms: number) =>
-			new Promise<string>((resolve, reject) => {
-				const queued = lines.shift();
-				if (queued !== undefined) return resolve(queued);
-				const timer = setTimeout(() => reject(new Error('Cờ Úp engine did not answer')), ms);
-				waiters.push((line) => {
-					clearTimeout(timer);
-					resolve(line);
+		let step = 'loading the engine files';
+		let worker: Worker | null = null;
+		const stderr: string[] = [];
+		try {
+			const f = await this.files();
+			step = 'loading the engine worker';
+			worker = new Worker(HOST);
+			this.worker = worker;
+			const w = worker;
+			const lines: string[] = [];
+			const waiters: ((line: string) => void)[] = [];
+			let crash: ((err: Error) => void) | null = null;
+			const onLine = (line: string) => {
+				const waiter = waiters.shift();
+				if (waiter) waiter(line);
+				else lines.push(line);
+			};
+			const nextLine = (ms: number) =>
+				new Promise<string>((resolve, reject) => {
+					const queued = lines.shift();
+					if (queued !== undefined) return resolve(queued);
+					const timer = setTimeout(
+						() => reject(new Error('no answer within ' + ms / 1000 + 's')),
+						ms
+					);
+					const fail = (err: Error) => {
+						clearTimeout(timer);
+						reject(err);
+					};
+					crash = fail;
+					waiters.push((line) => {
+						clearTimeout(timer);
+						crash = null;
+						resolve(line);
+					});
 				});
+			const waitFor = async (want: string) => {
+				for (;;) if ((await nextLine(60000)).trim() === want) return;
+			};
+			step = 'starting the engine module';
+			await new Promise<void>((resolve, reject) => {
+				const timer = setTimeout(() => reject(new Error('no answer within 60s')), 60000);
+				w.onmessage = (
+					e: MessageEvent<{ type: string; line?: string; error?: string; message?: string }>
+				) => {
+					const d = e.data;
+					if (d.type === 'ready') {
+						clearTimeout(timer);
+						resolve();
+					} else if (d.type === 'error') {
+						clearTimeout(timer);
+						const err = new Error(d.error ?? d.message ?? 'engine worker failed');
+						if (crash) crash(err);
+						else reject(err);
+					} else if (d.type === 'stderr' && d.line !== undefined) {
+						stderr.push(d.line);
+						if (stderr.length > 3) stderr.shift();
+					} else if (d.line !== undefined) {
+						onLine(d.line);
+					}
+				};
+				w.onerror = (e) => {
+					clearTimeout(timer);
+					const err = new Error(e.message || 'engine worker failed to load');
+					if (crash) crash(err);
+					else reject(err);
+				};
+				w.postMessage({ type: 'init', jsUrl: f.js, wasmUrl: f.wasm });
 			});
-		const waitFor = async (want: string) => {
-			for (;;) if ((await nextLine(60000)).trim() === want) return;
-		};
-		await new Promise<void>((resolve, reject) => {
-			const timer = setTimeout(() => reject(new Error('Cờ Úp engine start timed out')), 60000);
-			worker.onmessage = (e: MessageEvent<{ type: string; line?: string; error?: string }>) => {
-				if (e.data.type === 'ready') {
-					clearTimeout(timer);
-					resolve();
+			// Full handshake, one thread: the pthread build can hang on iPad when it starts more.
+			step = 'waiting for uciok';
+			this.send('uci');
+			await waitFor('uciok');
+			step = 'waiting for readyok';
+			this.send('setoption name Threads value 1');
+			this.send('isready');
+			await waitFor('readyok');
+			w.onmessage = (e: MessageEvent<{ type: string; line?: string; error?: string }>) => {
+				if (e.data.line !== undefined && e.data.type !== 'stderr') {
+					for (const fn of this.listeners) fn(e.data.line);
 				} else if (e.data.type === 'error') {
-					clearTimeout(timer);
-					reject(new Error(e.data.error ?? 'Cờ Úp engine failed'));
-				} else if (e.data.line !== undefined) {
-					onLine(e.data.line);
+					this.current?.reject(new Error(e.data.error ?? 'Cờ Úp engine failed'));
 				}
 			};
-			worker.onerror = (e) => {
-				clearTimeout(timer);
-				reject(new Error(e.message || 'Cờ Úp engine worker failed'));
-			};
-			worker.postMessage({ type: 'init', jsUrl: f.js, wasmUrl: f.wasm });
-		});
-		// Full handshake, one thread: the pthread build can hang on iPad when it starts more.
-		this.send('uci');
-		await waitFor('uciok');
-		this.send('setoption name Threads value 1');
-		this.send('isready');
-		await waitFor('readyok');
-		worker.onmessage = (e: MessageEvent<{ type: string; line?: string; error?: string }>) => {
-			if (e.data.line !== undefined) {
-				for (const fn of this.listeners) fn(e.data.line);
-			} else if (e.data.type === 'error') {
-				this.current?.reject(new Error(e.data.error ?? 'Cờ Úp engine failed'));
-			}
-		};
-		this.onStatus?.({ phase: 'ready' });
+			this.onStatus?.({ phase: 'ready' });
+		} catch (err) {
+			worker?.terminate();
+			this.worker = null;
+			const why = err instanceof Error ? err.message : String(err);
+			const extra = stderr.length ? ' (' + stderr.join(' | ') + ')' : '';
+			const where = this.source === 'stored' ? 'saved files' : 'network files';
+			const error = new Error(
+				'Cờ Úp engine failed while ' + step + ', ' + where + ': ' + why + extra
+			);
+			this.onStatus?.(failure(error));
+			throw error;
+		}
 	}
 
 	private send(command: string): void {

@@ -415,6 +415,7 @@
 						onclick={toggleMaximize}
 					>
 						<Icon name={maximized ? 'minimize' : 'maximize'} size={15} />
+						<span class="vi-btn-label">{maximized ? t('vi.restore') : t('vi.maximize')}</span>
 					</button>
 					<button
 						type="button"
@@ -424,6 +425,7 @@
 						onclick={onclose}
 					>
 						<Icon name="close" size={16} />
+						<span class="vi-btn-label">{t('vi.closeShort')}</span>
 					</button>
 				</div>
 			</div>
@@ -598,10 +600,25 @@
 	}
 	.vi-icon-btn {
 		min-height: 32px;
-		width: 32px;
-		padding: 0;
+		width: auto;
+		padding: 0 9px;
+		gap: 5px;
 		border-radius: 6px;
 		flex-shrink: 0;
+	}
+	.vi-btn-label {
+		font-size: 13px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	@media (max-width: 560px) {
+		.vi-icon-btn {
+			width: 32px;
+			padding: 0;
+		}
+		.vi-btn-label {
+			display: none;
+		}
 	}
 	.vi-resize-handle {
 		position: absolute;

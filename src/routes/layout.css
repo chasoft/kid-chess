@@ -1243,8 +1243,4 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		padding-top: 6px;
 		padding-bottom: 6px;
 	}
-	.main-area {
-		position: relative;
-		z-index: 1;
-	}
 }

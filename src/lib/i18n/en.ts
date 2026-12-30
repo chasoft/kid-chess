@@ -237,6 +237,7 @@ export const en = {
 	'vi.maximize': 'Maximize',
 	'vi.restore': 'Restore',
 	'vi.close': 'Close variations',
+	'vi.closeShort': 'Close',
 	'vi.played': 'Played',
 	'vi.showing': 'Showing on board',
 	'vi.clickToView': 'Click to view',

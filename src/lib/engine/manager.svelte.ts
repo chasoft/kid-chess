@@ -57,7 +57,6 @@ function blank(): EngineRecord {
 	};
 }
 
-
 type Listener = () => void;
 
 /** Owns both engines and their status, shared by Play and Settings. */
@@ -207,7 +206,6 @@ class EngineManager {
 		this.records[game].status = null;
 		this.changed();
 	}
-
 }
 
 export const engineManager = new EngineManager();

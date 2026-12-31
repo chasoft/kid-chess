@@ -179,6 +179,8 @@ DESKTOP_JS
 # on iPad and phones) and choose a game tile.
 pick_game() {
 	ab eval "(() => { const t=[...document.querySelectorAll('[data-testid=game-picker-trigger],[data-testid=mobile-game-toggle]')].find(e => e.getClientRects().length); t?.click(); return !!t; })()" >/dev/null 2>&1
-	ab wait "[data-testid=game-$1]" >/dev/null 2>&1
-	ab click "[data-testid=game-$1]" >/dev/null 2>&1
+	ab wait "[data-testid=game-picker] [data-testid=game-$1]" >/dev/null 2>&1
+	# Clicking while the phone picker slides up can hit a different tile.
+	ab wait --fn "!document.querySelector('[data-testid=game-picker]')?.getAnimations({subtree:true}).some(a => a.playState === 'running')" >/dev/null 2>&1
+	ab click "[data-testid=game-picker] [data-testid=game-$1]" >/dev/null 2>&1
 }

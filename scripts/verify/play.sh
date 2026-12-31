@@ -206,10 +206,10 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 	ab wait "[data-testid=game-picker]" >/dev/null 2>&1
 	sleep 0.5
-	expect "phone game picker opens as a bottom sheet with every game tile" "document.querySelector('[data-testid=game-picker]')?.classList.contains('sheet') && document.querySelectorAll('[data-testid=game-picker] .tile').length === 4"
+	expect "phone game picker opens full screen with every game tile" "(() => { const p=document.querySelector('[data-testid=game-picker]'); if (!p) return false; const r=p.getBoundingClientRect(); const tiles=[...p.querySelectorAll('.tile')]; return p.classList.contains('sheet') && Math.abs(r.left) <= 1 && Math.abs(r.top) <= 1 && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - window.innerHeight) <= 1 && tiles.map(t => t.dataset.testid).join(',') === 'game-chess,game-xiangqi,game-jieqi,game-gomoku,game-checkers,game-go' && tiles.every(t => t.getClientRects().length > 0); })()"
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	sleep 0.9
-	expect "picking a tile in the phone sheet switches the game" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && !document.querySelector('[data-testid=game-picker]')"
+	expect "picking a tile in the phone picker switches the game" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && !document.querySelector('[data-testid=game-picker]')"
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 	ab wait "[data-testid=game-picker]" >/dev/null 2>&1
 	ab click "[data-testid=game-picker] .menu-close" >/dev/null 2>&1
@@ -217,7 +217,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	expect "closing the picker keeps the game" "!document.querySelector('[data-testid=game-picker]') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
 	pick_game "$G0"
 	sleep 0.9
-	expect "the picker switches back to the first game" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
+	expect "the picker switches back to the first game" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0' && !document.querySelector('[data-testid=game-picker]')"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1

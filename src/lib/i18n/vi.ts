@@ -166,6 +166,8 @@ export const vi: Record<MessageKey, string> = {
 	'play.hint': 'Gợi ý',
 	'play.showOnBoard': 'Hiện trên bàn cờ',
 	'play.showCoords': 'Hiện tọa độ trên bàn cờ',
+	'settings.coordsTitle': 'Tọa độ trên bàn',
+	'settings.appliesTo': 'Áp dụng cho:',
 	'settings.boardBackground': 'Nền bàn cờ',
 	'settings.boardBackgroundOn': 'Có nền',
 	'settings.boardBackgroundOff': 'Không có nền, chỉ có đường kẻ',

@@ -264,7 +264,7 @@ export class GoGame implements GameAdapter {
 
 	/** Size, then the moves, e.g. "9|e4 c2 pass". */
 	fen(): string {
-		return [String(this.size), ...this.moves.map((m) => m.uci)].join('|');
+		return this.size + '|' + this.moves.map((m) => m.uci).join(' ');
 	}
 
 	status(): GameStatus {
@@ -354,8 +354,9 @@ export interface GoScore {
 }
 
 /**
- * Area scoring from KataGo ownership: every point counts for the side that owns it, except
- * neutral points (|ownership| < 0.35). White gets komi 7.5.
+ * Area scoring from KataGo ownership: every stone counts for its side, and each empty point
+ * counts for the side that owns it, except neutral points (|ownership| < 0.35). A stone whose
+ * point KataGo gives to the other side is dead: it counts for that side and is marked. White gets komi 7.5.
  */
 export function scoreFromOwnership(game: GoGame, ownership: number[]): GoScore {
 	const size = game.size;
@@ -365,11 +366,13 @@ export function scoreFromOwnership(game: GoGame, ownership: number[]): GoScore {
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
 			const o = ownership[y * size + x] ?? 0;
-			if (Math.abs(o) < 0.35) continue;
-			const owner: Side = o > 0 ? 'w' : 'b';
+			const stone = game.stoneAt(x, y);
+			const confident = Math.abs(o) >= 0.35;
+			// A stone counts for its own side unless KataGo confidently gives its point to the other side.
+			if (!stone && !confident) continue;
+			const owner: Side = confident ? (o > 0 ? 'w' : 'b') : stone!;
 			if (owner === 'w') black++;
 			else white++;
-			const stone = game.stoneAt(x, y);
 			const square = goSquare(x, size - 1 - y);
 			if (!stone) marks.push({ square, owner, dead: false });
 			else if (stone !== owner) marks.push({ square, owner, dead: true });

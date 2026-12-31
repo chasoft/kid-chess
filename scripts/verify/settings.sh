@@ -240,6 +240,14 @@ browser_start settings
 		expect "game chips have distinct colours and AA contrast ($scheme $theme)" "$CHIP_CONTRAST"
 	done
 
+
+	ab open "$BASE/settings?lang=en&tab=general&scheme=light" >/dev/null 2>&1
+	ab wait "[data-testid=applies-idea] .game-chip[data-game=chess]" >/dev/null 2>&1
+	sleep 0.4
+	ab hover "[data-testid=applies-idea] .game-chip[data-game=chess]" >/dev/null 2>&1
+	sleep 0.3
+	expect "hovering a Chess chip highlights every Chess chip and dims Go" "(() => { const chess=[...document.querySelectorAll('.game-chip[data-game=chess]')]; const go=document.querySelector('.game-chip[data-game=go]'); if (chess.length < 2 || !go) return false; const lit=chess.every(c => { const cs=getComputedStyle(c); return cs.opacity === '1' && cs.boxShadow !== 'none'; }); return lit && getComputedStyle(go).opacity === '0.5'; })()"
+
 	axe_pages "settings|/settings?lang=vi"
 	browser_end
 

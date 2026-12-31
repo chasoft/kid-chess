@@ -10,6 +10,7 @@ import { isLocale, type Locale } from '#lib/i18n/types.js';
 import { isUpdateMode, type UpdateMode } from '#lib/pwa.svelte.js';
 import { isGameType, isThemeId, type GameType, type ThemeId } from '#lib/types.js';
 import { isCheckersRules, type CheckersRules } from '#lib/game/checkers.js';
+import type { GoSize } from '#lib/game/go.js';
 
 export type PlayMode = 'bot' | 'local';
 export type PlaySide = 'w' | 'b';
@@ -37,6 +38,8 @@ export interface Config {
 	talk: boolean;
 	/** Checkers board: 8×8 English or 10×10 International. */
 	rules: CheckersRules;
+	/** Go board: 9×9 or 13×13. */
+	size: GoSize;
 	coords: boolean;
 	boardbg: boolean;
 }
@@ -64,6 +67,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'human',
 	'talk',
 	'rules',
+	'size',
 	'coords',
 	'boardbg'
 ];
@@ -101,6 +105,7 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	human: bool,
 	talk: bool,
 	rules: pick(isCheckersRules),
+	size: (raw) => (raw === '9' || raw === '13' ? (Number(raw) as GoSize) : undefined),
 	coords: bool,
 	boardbg: bool
 };

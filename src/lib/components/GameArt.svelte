@@ -41,6 +41,15 @@
 		{ side: 'l', x: 53, y: 14 },
 		{ side: 'l', x: 66, y: 38 }
 	];
+	const goStones = [
+		{ side: 'b', x: 31.25, y: 31.25 },
+		{ side: 'w', x: 43.75, y: 31.25 },
+		{ side: 'b', x: 43.75, y: 43.75 },
+		{ side: 'w', x: 56.25, y: 43.75 },
+		{ side: 'b', x: 56.25, y: 56.25 },
+		{ side: 'w', x: 68.75, y: 56.25 },
+		{ side: 'b', x: 31.25, y: 56.25 }
+	];
 	const gmStones = [
 		{ side: 'b', x: 20, y: 20, win: true },
 		{ side: 'w', x: 35, y: 20 },
@@ -79,6 +88,12 @@
 					<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;--s:{p.s}"></span>
 				{/each}
 			{/if}
+		</span>
+	{:else if game === 'go'}
+		<span class="board go-board">
+			{#each goStones as s, i (i)}
+				<span class={['stone', 'go-stone', s.side]} style="left:{s.x}%;top:{s.y}%"></span>
+			{/each}
 		</span>
 	{:else if game === 'checkers'}
 		<span class="board ck-board">
@@ -196,6 +211,17 @@
 	}
 	.down.black {
 		background: radial-gradient(circle at 38% 32%, #4a5560, #1d262e 70%);
+	}
+	.go-board {
+		background-color: #e9c285;
+		background-image:
+			linear-gradient(to right, rgba(90, 58, 30, 0.75) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(90, 58, 30, 0.75) 1px, transparent 1px);
+		background-size: 12.5% 12.5%;
+		background-position: 6.25% 6.25%;
+	}
+	.go-stone {
+		width: 11%;
 	}
 	.gm-board {
 		background-color: #e9c285;

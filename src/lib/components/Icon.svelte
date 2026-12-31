@@ -6,6 +6,7 @@
 		| 'jieqi'
 		| 'gomoku'
 		| 'checkers'
+		| 'go'
 		| 'chart'
 		| 'users'
 		| 'switch-user'
@@ -100,6 +101,15 @@
 		<circle cx="12" cy="12" r="9" />
 		<path d="M8.5 8.5h7v7h-7z" />
 		<path d="M8.5 12h7M12 8.5v7" stroke-width={Math.max(1, strokeWidth - 0.8)} />
+	{:else if name === 'go'}
+		<path d="M4 4h16v16H4z" />
+		<path
+			d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"
+			stroke-width={Math.max(1, strokeWidth - 0.6)}
+		/>
+		<circle cx="9.3" cy="9.3" r="2.4" fill="currentColor" />
+		<circle cx="14.7" cy="14.7" r="2.4" />
+		<circle cx="14.7" cy="9.3" r="2.4" fill="currentColor" />
 	{:else if name === 'checkers'}
 		<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
 		<path

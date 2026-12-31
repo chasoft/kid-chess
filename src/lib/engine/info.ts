@@ -1,6 +1,6 @@
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { jieqiPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
+import { jieqiPack, katagoPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -83,6 +83,18 @@ export function engineCards(): EngineInfoCard[] {
 			license: 'MIT',
 			source: 'https://github.com/Stermere/Checkers-Engine',
 			also: { name: 'rapid-draughts', source: 'https://github.com/loks0n/rapid-draughts' }
+		},
+		{
+			game: 'go',
+			name: 'KataGo',
+			package: 'katago-wasm + g170-b6c96',
+			version: '1.18.2',
+			bytes: 7418536,
+			mode: 'threads',
+			files: katagoPack().files.map((f) => f.url),
+			license: 'MIT',
+			source: 'https://github.com/lightvector/KataGo',
+			also: { name: 'web-katrain', source: 'https://github.com/Sir-Teo/web-katrain' }
 		}
 	];
 }

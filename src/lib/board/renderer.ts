@@ -22,7 +22,11 @@ import {
 } from './xiangqi-styles.js';
 import { findCapturableSquares } from './capture-targets.js';
 import { gomokuLabel } from '#lib/game/gomoku.js';
+import { goLabel } from '#lib/game/go.js';
 import { checkersDarkFirst, checkersRulesOf } from '#lib/game/checkers.js';
+
+/** Gomoku and Go draw stones on line intersections. */
+const stoneGame = (gameType: string | undefined) => gameType === 'gomoku' || gameType === 'go';
 
 /** Checkers square number position (0-based) of a dark square, or null on a light square. */
 function checkersPosition(file: number, rank: number, n: number): number | null {
@@ -58,6 +62,10 @@ export interface BoardState {
 	over: boolean;
 	/** Gomoku: the winning row of stones to highlight. */
 	winLine?: string[];
+	/** Go: groups with one liberty, highlighted as atari. */
+	atari?: string[];
+	/** Go: territory and dead stones after scoring. */
+	territory?: { square: string; owner: 'w' | 'b'; dead: boolean }[];
 	/** Checkers: board size, '8' or '10'; International draws the first player light. */
 	setup?: unknown;
 	/** Checkers: pieces of the side to move that must make a capture. */
@@ -437,7 +445,7 @@ export class BoardRenderer {
 		if (
 			prev &&
 			!switched &&
-			next.gameType === 'gomoku' &&
+			stoneGame(next.gameType) &&
 			next.liveStones &&
 			next.ply === prev.ply + 1 &&
 			next.lastMove &&
@@ -452,7 +460,7 @@ export class BoardRenderer {
 			const from = this.center(next.lastMove.from);
 			const moved = next.pieces.find((p) => p.square === next.lastMove!.to);
 			if (from && moved) {
-				if (next.gameType !== 'gomoku' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+				if (!stoneGame(next.gameType) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
 					this.anim = { square: moved.square, fromX: from.x, fromY: from.y, start: this.time };
 			}
 			if (next.gameType === 'jieqi' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -595,8 +603,9 @@ export class BoardRenderer {
 		c.dataset.flipped = String(this.state.flipped);
 		c.dataset.mirrored = String(!!this.state.mirrored);
 		c.dataset.selected = this.state.selected ?? '';
-		c.dataset.boardBackground =
-			this.state.gameType === 'gomoku' ? String(this.state.boardBackground !== false) : 'true';
+		c.dataset.boardBackground = stoneGame(this.state.gameType)
+			? String(this.state.boardBackground !== false)
+			: 'true';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
 		c.dataset.xiangqiBoardStyle = this.xqBoardStyle;
@@ -941,7 +950,7 @@ export class BoardRenderer {
 			return;
 		}
 
-		if (s.gameType === 'gomoku') {
+		if (stoneGame(s.gameType)) {
 			this.drawGomokuBoard();
 			return;
 		}
@@ -996,13 +1005,33 @@ export class BoardRenderer {
 		ctx.stroke();
 		ctx.fillStyle = ink;
 		const mid = Math.floor(last / 2);
-		for (const [f, r] of [
-			[3, 3],
-			[last - 3, 3],
-			[mid, mid],
-			[3, s.ranks - 4],
-			[last - 3, s.ranks - 4]
-		]) {
+		// Go star points: 3-3 corners on 9×9, 4-4 corners on 13×13, plus the centre.
+		const edge = s.gameType === 'go' ? (s.files === 9 ? 2 : 3) : 3;
+		const stars =
+			s.gameType === 'go' && s.files === 9
+				? [
+						[edge, edge],
+						[last - edge, edge],
+						[mid, mid],
+						[edge, last - edge],
+						[last - edge, last - edge]
+					]
+				: [
+						[edge, edge],
+						[last - edge, edge],
+						[mid, mid],
+						[edge, s.ranks - 1 - edge],
+						[last - edge, s.ranks - 1 - edge],
+						...(s.gameType === 'go'
+							? [
+									[mid, edge],
+									[mid, s.ranks - 1 - edge],
+									[edge, mid],
+									[last - edge, mid]
+								]
+							: [])
+					];
+		for (const [f, r] of stars) {
 			ctx.beginPath();
 			ctx.arc(X(f), Y(r), Math.max(2, this.cell * 0.09), 0, Math.PI * 2);
 			ctx.fill();
@@ -1088,7 +1117,7 @@ export class BoardRenderer {
 
 	private drawStoneLabels(): void {
 		const s = this.state!;
-		const show = s.gameType === 'gomoku' && !!s.showCoords && this.cell >= GOMOKU_LABEL_MIN_CELL;
+		const show = stoneGame(s.gameType) && !!s.showCoords && this.cell >= GOMOKU_LABEL_MIN_CELL;
 		this.app.canvas.dataset.stoneLabels = show ? 'true' : 'false';
 		if (!show) {
 			this.clearStoneLabels();
@@ -1127,7 +1156,7 @@ export class BoardRenderer {
 				const square = this.name(file, rank);
 				if (hidden.has(square)) continue;
 				const c = this.center(square)!;
-				const label = gomokuLabel(square);
+				const label = s.gameType === 'go' ? goLabel(square, s.files) : gomokuLabel(square);
 				const m = ctx.measureText(label);
 				// Just below and left of the intersection, clear of both grid lines.
 				const x = c.x - gap - m.actualBoundingBoxRight;
@@ -1172,7 +1201,7 @@ export class BoardRenderer {
 
 	private onStoneHover = (e: PointerEvent): void => {
 		if (this.destroyed || !this.app.renderer) return;
-		if (this.state?.gameType !== 'gomoku') return;
+		if (!stoneGame(this.state?.gameType)) return;
 		// The event itself identifies the pointer, including a mouse attached to a tablet.
 		if (e.pointerType !== 'mouse') {
 			this.onStoneLeave();
@@ -1197,7 +1226,7 @@ export class BoardRenderer {
 
 	private positionStoneGhost(): boolean {
 		const s = this.state;
-		const side = s?.gameType === 'gomoku' && !this.paused ? s.liveStones?.preview : null;
+		const side = stoneGame(s?.gameType) && !this.paused ? s.liveStones?.preview : null;
 		let square: string | null = null;
 		if (side && this.hoverPoint && s) {
 			const r = this.app.canvas.getBoundingClientRect();
@@ -1298,7 +1327,7 @@ export class BoardRenderer {
 
 	private resetStoneMark(): void {
 		this.stoneMark.scale.set(1);
-		const last = this.state?.gameType === 'gomoku' ? this.state.lastMove : null;
+		const last = stoneGame(this.state?.gameType) ? this.state.lastMove : null;
 		const c = last ? this.center(last.to) : null;
 		if (c) this.stoneMark.position.set(c.x, c.y);
 	}
@@ -1352,11 +1381,46 @@ export class BoardRenderer {
 		g.stroke({ color, width, alpha, cap: 'round', join: 'round' });
 	}
 
+	/** Go: atari rings, and after scoring the territory squares and dead stones. */
+	private drawGoMarks(): void {
+		const s = this.state;
+		if (!s || s.gameType !== 'go') return;
+		const g = this.markG;
+		for (const sq of s.atari ?? []) {
+			const c = this.center(sq);
+			if (c)
+				g.circle(c.x, c.y, this.cell * 0.5).stroke({
+					color: '#f97316',
+					width: Math.max(2, this.cell * 0.07),
+					alpha: 0.95
+				});
+		}
+		for (const m of s.territory ?? []) {
+			const c = this.center(m.square);
+			if (!c) continue;
+			const black = m.owner === 'w';
+			if (m.dead) {
+				const r = this.cell * 0.26;
+				g.moveTo(c.x - r, c.y - r).lineTo(c.x + r, c.y + r);
+				g.moveTo(c.x + r, c.y - r).lineTo(c.x - r, c.y + r);
+				g.stroke({ color: '#ef4444', width: Math.max(2, this.cell * 0.07) });
+			} else {
+				const h = this.cell * 0.16;
+				g.rect(c.x - h, c.y - h, h * 2, h * 2).fill({
+					color: black ? '#1f2328' : '#ffffff',
+					alpha: 0.85
+				});
+				g.rect(c.x - h, c.y - h, h * 2, h * 2).stroke({ color: '#6b7280', width: 1 });
+			}
+		}
+	}
+
 	private drawMarks(): void {
 		const s = this.state!;
 		const g = this.markG;
 		g.clear();
 		this.checkPulseG.clear();
+		this.drawGoMarks();
 
 		const highlight = (sq: string, color: string, alpha: number) => {
 			const c = this.center(sq);
@@ -1372,7 +1436,7 @@ export class BoardRenderer {
 		};
 
 		this.stoneMark.clear();
-		if (s.lastMove && s.gameType === 'gomoku') {
+		if (s.lastMove && stoneGame(s.gameType)) {
 			const c = this.center(s.lastMove.to);
 			const stone = s.pieces.find((p) => p.square === s.lastMove!.to);
 			if (c && stone) {
@@ -1510,7 +1574,7 @@ export class BoardRenderer {
 		const s = this.state!;
 		const g = this.arrowG;
 		g.clear();
-		if (s.gameType === 'gomoku') {
+		if (stoneGame(s.gameType)) {
 			const mark = s.hintArrow ?? s.thinkingArrow;
 			const c = mark ? this.center(mark.to) : null;
 			if (c) {
@@ -1679,7 +1743,7 @@ export class BoardRenderer {
 			const node =
 				s.gameType === 'checkers'
 					? this.checkersPiece(piece)
-					: s.gameType === 'gomoku'
+					: stoneGame(s.gameType)
 						? this.gomokuStone(piece)
 						: s.intersections
 							? this.xiangqiPiece(piece)
@@ -2055,7 +2119,7 @@ export class BoardRenderer {
 		if (!pr || e.pointerId !== pr.id) return;
 		const { x, y } = this.local(e);
 		if (!pr.dragging && Math.hypot(x - pr.x, y - pr.y) > 6) {
-			if (this.state?.gameType === 'gomoku') return;
+			if (stoneGame(this.state?.gameType)) return;
 			const piece = this.state?.pieces.find((p) => p.square === pr.square);
 			if (!piece) return;
 			pr.dragging = true;

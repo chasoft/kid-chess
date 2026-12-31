@@ -55,6 +55,9 @@
 	import { createGame, gameSetupOf } from '#lib/game/index.js';
 	import { CheckersGame, checkersDarkFirst, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
+	import { GoGame, goLabel, GO_PASS, GO_RESIGN } from '#lib/game/go.js';
+	import type { GoScore } from '#lib/game/go.js';
+	import type { KatagoEngine } from '#lib/engine/katago.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
 	import {
@@ -330,9 +333,11 @@
 	const jieqi = $derived(game.gameType === 'jieqi');
 	const gomoku = $derived(game.gameType === 'gomoku');
 	const checkers = $derived(game.gameType === 'checkers');
+	const go = $derived(game.gameType === 'go');
+	const stones = $derived(gomoku || go);
 	/** Games whose first player `w` is drawn dark: Gomoku and Checkers. */
 	const darkFirst = $derived(
-		gomoku || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
+		stones || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
 	);
 	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
 	const plain = $derived(jieqi || gomoku);
@@ -528,6 +533,17 @@
 		};
 	});
 
+	// Go: changing size= in settings starts a new game of that size.
+	$effect(() => {
+		const size = config.size;
+		if (!untrack(() => restored) || game.gameType !== 'go') return;
+		if (game instanceof GoGame && game.size !== size) {
+			game = createGame('go', undefined, size);
+			startFen = game.fen();
+			resetRound();
+		}
+	});
+
 	// Checkers: changing rules= in settings starts a new game with those rules.
 	$effect(() => {
 		const rules = config.rules;
@@ -564,8 +580,13 @@
 		const savedRules = saved ? parseCheckersFen(saved.startFen).rules : undefined;
 		const dropSaved =
 			gt === 'checkers' && !!saved && urlRules !== undefined && urlRules !== savedRules;
+		const urlSize = readParam(page.url.searchParams, 'size');
+		const savedSize = Number(saved?.setup) === 13 ? 13 : 9;
+		const goDropSaved = gt === 'go' && !!saved && urlSize !== undefined && urlSize !== savedSize;
 		if (gt === 'checkers' && (!saved || dropSaved)) {
 			game = createGame('checkers', undefined, urlRules ?? '8');
+		} else if (gt === 'go' && (!saved || goDropSaved)) {
+			game = createGame('go', undefined, urlSize ?? 9);
 		} else {
 			game = createGame(gt, saved?.startFen, saved?.setup);
 			for (const uci of saved?.moves ?? []) game.play(uci);
@@ -604,6 +625,8 @@
 			game.rules !== '8'
 		)
 			if (game instanceof CheckersGame) patch.rules = game.rules;
+		if (game instanceof GoGame && readParam(params, 'size') === undefined && game.size === 13)
+			patch.size = 13;
 		if (Object.keys(patch).length) void setConfig(patch);
 		version++;
 		syncPanelsSoon();
@@ -758,7 +781,9 @@
 		'five-in-a-row': 'reason.fiveInARow',
 		'board-full': 'reason.boardFull',
 		'no-moves': 'reason.noMoves',
-		'checkers-draw': 'reason.checkersDraw'
+		'checkers-draw': 'reason.checkersDraw',
+		'go-score': 'reason.goScore',
+		resign: 'reason.resign'
 	};
 
 	const PIECE_KEYS: Record<string, MessageKey> = {
@@ -857,6 +882,8 @@
 			selected,
 			targets,
 			mustCapture: g instanceof CheckersGame ? g.mustCapture() : [],
+			atari: g instanceof GoGame && !g.status().over ? g.atari() : [],
+			territory: g instanceof GoGame && g.score ? g.score.marks : [],
 			setup: g instanceof CheckersGame ? g.rules : undefined,
 			victims: g instanceof CheckersGame && selected ? g.captureVictims(selected) : [],
 			lastMove: g.lastMove(),
@@ -867,7 +894,7 @@
 			threats: showThreats && !plain ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
 			winLine: g.winningLine?.() ?? [],
 			liveStones:
-				gomoku && !viewingHistory
+				stones && !viewingHistory
 					? {
 							preview:
 								active && !annotate && !st.over && !pendingPromotion && !botTurn && !thinking
@@ -1042,6 +1069,8 @@
 	const botTurn = $derived(!viewingHistory && mode === 'bot' && !status.over && turn !== kidSide);
 
 	function resetRound() {
+		goScore = null;
+		scoreShown = false;
 		epoch++;
 		selected = null;
 		pendingPromotion = null;
@@ -1200,7 +1229,7 @@
 			let uci: string | null;
 			let legal: MoveOption[];
 			// Rapfi has no MultiPV here, and full-strength analysis would ignore the level, so Gomoku uses its level limits.
-			if (config.human && !gomoku) {
+			if (config.human && !stones) {
 				// Full-strength MultiPV at the level's depth/time, then a human-like pick among the candidates.
 				const a = await engine.analyzeStrong(fen, {
 					depth: preset.depth,
@@ -1234,7 +1263,7 @@
 			// A random Gomoku stone anywhere on the board is not a playful slip, so levels use search limits only.
 			if (
 				!config.human &&
-				!gomoku &&
+				!stones &&
 				preset.slipChance > 0 &&
 				legal.length > 1 &&
 				Math.random() < preset.slipChance
@@ -1297,11 +1326,11 @@
 			});
 			if (mine !== epoch || displayGame.fen() !== targetFen || !a.bestMove) return;
 			hintArrow =
-				targetType === 'gomoku'
+				targetType === 'gomoku' || targetType === 'go'
 					? { from: a.bestMove, to: a.bestMove }
 					: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
 			const pvSteps =
-				targetType === 'gomoku'
+				targetType === 'gomoku' || targetType === 'go'
 					? []
 					: formatPvFromMoves(
 							targetType,
@@ -1311,7 +1340,11 @@
 							gameSetupOf(game)
 						);
 			const first =
-				targetType === 'gomoku' ? gomokuLabel(a.bestMove) : (pvSteps[0]?.label ?? a.bestMove);
+				targetType === 'go'
+					? goLabel(a.bestMove, game.files)
+					: targetType === 'gomoku'
+						? gomokuLabel(a.bestMove)
+						: (pvSteps[0]?.label ?? a.bestMove);
 			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
 			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
 			hintTip = { kind: 'best', move: first, rest: scoreStr + lineStr };
@@ -1389,7 +1422,7 @@
 
 	function onTap(square: string) {
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
-		if (gomoku) {
+		if (stones) {
 			if (displayGame.pieceAt(square)) return;
 			if (viewingHistory) commitVariation(square);
 			else commit(square);
@@ -1412,7 +1445,7 @@
 	}
 
 	function onDrop(from: string, to: string) {
-		if (gomoku) return;
+		if (stones) return;
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
 		const piece = displayGame.pieceAt(from);
 		if (!piece || piece.side !== displayGame.turn()) return;
@@ -1517,7 +1550,38 @@
 		);
 	}
 
+	let goScore = $state<GoScore | null>(null);
+	let scoring = $state(false);
+	let scoreShown = $state(false);
+
+	/** Two passes end a Go game: ask KataGo who owns each point, then show the territory. */
+	async function scoreGo() {
+		if (!(game instanceof GoGame) || !game.awaitingScore() || scoring) return;
+		const target = game;
+		scoring = true;
+		let ownership: number[];
+		let scoreLead: number | null = null;
+		try {
+			const engine = (await engineFor('go')) as KatagoEngine;
+			const scored = await engine.ownership(target.fen());
+			ownership = scored.ownership;
+			scoreLead = scored.scoreLead;
+		} catch {
+			ownership = [];
+		}
+		scoring = false;
+		if (game !== target || !target.awaitingScore()) return;
+		target.applyOwnership(ownership, scoreLead);
+		goScore = target.score;
+		scoreShown = true;
+		version++;
+	}
+
 	async function saveIfOver() {
+		if (game instanceof GoGame && game.awaitingScore()) {
+			await scoreGo();
+			if (game.awaitingScore()) return;
+		}
 		const s = game.status();
 		if (!s.over || finished) return;
 		const mine = epoch;
@@ -1600,7 +1664,7 @@
 	);
 	const wonId = $derived(won && finished ? finished.id : null);
 	$effect(() => {
-		if (!wonId) return;
+		if (!wonId || (go && scoreShown)) return;
 		return celebrate('win');
 	});
 
@@ -1808,7 +1872,10 @@
 									<span class="thinking-pill warn">{t('play.engineFailed')}</span>
 								{/if}
 								<div class="strip-caps" data-testid="captured">
-									{#each topCaptured as item, i (i)}
+									{#if go}<span class="go-caps" data-testid="go-captures-top">
+											{t('go.captures', { n: topCaptured.length })}
+										</span>{/if}
+									{#each go ? [] : topCaptured as item, i (i)}
 										{#if checkers}
 											<span
 												class={[
@@ -1903,6 +1970,21 @@
 					bind:this={boardWrap}
 					oncontextmenu={onBoardContextMenu}
 				>
+					{#if go && scoreShown && goScore}
+						<div class="go-score" data-testid="go-score" role="status">
+							<strong>{t('go.scoreTitle')}</strong>
+							<span>{t('side.black')}: {goScore.black} · {t('side.white')}: {goScore.white}</span>
+							<span class="muted">{t('go.scoreHint')}</span>
+							<button
+								type="button"
+								class="btn btn-primary"
+								data-testid="go-score-done"
+								onclick={() => (scoreShown = false)}
+							>
+								{t('go.seeResult')}
+							</button>
+						</div>
+					{/if}
 					{#if restored}<Board
 							{active}
 							board={boardState}
@@ -1968,7 +2050,10 @@
 									{sideName(bottomSide)}
 								</span>
 								<div class="strip-caps" data-testid="captured-bottom">
-									{#each bottomCaptured as item, i (i)}
+									{#if go}<span class="go-caps" data-testid="go-captures-bottom">
+											{t('go.captures', { n: bottomCaptured.length })}
+										</span>{/if}
+									{#each go ? [] : bottomCaptured as item, i (i)}
 										{#if checkers}
 											<span
 												class={[
@@ -2357,6 +2442,26 @@
 
 			<!-- 5. Action Footer -->
 			<div class="action-footer">
+				{#if go}
+					<button
+						type="button"
+						class="btn"
+						data-testid="go-pass"
+						onclick={() => commit(GO_PASS)}
+						disabled={displayStatus.over || botTurn || viewingHistory}
+					>
+						<span>{t('go.pass')}</span>
+					</button>
+					<button
+						type="button"
+						class="btn"
+						data-testid="go-resign"
+						onclick={() => commit(GO_RESIGN)}
+						disabled={displayStatus.over || botTurn || viewingHistory || history.length === 0}
+					>
+						<span>{t('go.resign')}</span>
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="btn"
@@ -2452,7 +2557,7 @@
 		{/if}
 
 		<!-- Game result dialog, shared by every game -->
-		{#if finished && !summaryHidden}
+		{#if finished && !summaryHidden && !(go && scoreShown)}
 			<ResultDialog
 				anchor={boardWrap}
 				outcome={resultOutcome}
@@ -3095,6 +3200,31 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+
+	.go-score {
+		position: absolute;
+		z-index: 4;
+		left: 50%;
+		bottom: 8px;
+		transform: translateX(-50%);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 6px 10px;
+		max-width: calc(100% - 16px);
+		padding: 8px 10px;
+		border: 1px solid var(--border, #d6d3cd);
+		border-radius: 8px;
+		background: var(--panel, #fff);
+		box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+		font-size: 14px;
+	}
+
+	.go-score .muted {
+		color: var(--muted);
+		font-size: 12px;
 	}
 
 	.board-wrap.xq {

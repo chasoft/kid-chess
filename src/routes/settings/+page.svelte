@@ -197,13 +197,36 @@
 							</div>
 						</section>
 					{/if}
+					{#if config.game === 'go'}
+						<section class="card" data-testid="go-size-setting">
+							<h2>
+								<Icon name="go" size={17} />
+								<span>{t('go.size')}</span>
+							</h2>
+							<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">{t('go.sizeHint')}</p>
+							<div class="choice-row" role="group" aria-label={t('go.size')}>
+								{#each [9, 13] as const as size (size)}
+									<button
+										type="button"
+										class="choice-btn"
+										aria-pressed={config.size === size}
+										data-testid="go-size-{size}"
+										onclick={() => void setConfig({ size })}
+									>
+										<span>{size === 9 ? t('go.size9') : t('go.size13')}</span>
+										{#if config.size === size}<Icon name="check" size={15} strokeWidth={2.8} />{/if}
+									</button>
+								{/each}
+							</div>
+						</section>
+					{/if}
 					<section class="card" data-testid="board-display-setting">
 						<h2>
 							<Icon name="eye" size={17} />
 							<span>{t('play.showOnBoard')}</span>
 						</h2>
 						<div class="board-display-options">
-							{#if config.game === 'gomoku'}
+							{#if config.game === 'gomoku' || config.game === 'go'}
 								<CheckboxOption
 									testid="toggle-coords"
 									label={t('play.showCoords')}
@@ -230,7 +253,7 @@
 							{/if}
 						</div>
 					</section>
-					{#if config.game === 'gomoku'}
+					{#if config.game === 'gomoku' || config.game === 'go'}
 						<section class="card" data-testid="board-background-setting">
 							<h2 id="board-background-heading">{t('settings.boardBackground')}</h2>
 							<div

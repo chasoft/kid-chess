@@ -77,6 +77,9 @@ export const config: Config = {
 	get rules() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).rules;
 	},
+	get size() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).size;
+	},
 	get coords() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
 	},

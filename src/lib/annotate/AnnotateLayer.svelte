@@ -38,6 +38,7 @@
 		files: number;
 		ranks: number;
 		flipped: boolean;
+		mirrored: boolean;
 		xq: boolean;
 	}
 
@@ -61,6 +62,7 @@
 			files: Number(d.files),
 			ranks: Number(d.ranks),
 			flipped: d.flipped === 'true',
+			mirrored: d.mirrored === 'true',
 			xq: d.game !== 'chess'
 		};
 	}
@@ -72,7 +74,7 @@
 			subtree: true,
 			childList: true,
 			attributes: true,
-			attributeFilter: ['data-cell', 'data-flipped', 'data-game', 'style']
+			attributeFilter: ['data-cell', 'data-flipped', 'data-mirrored', 'data-game', 'style']
 		});
 		const ro = new ResizeObserver(readGeom);
 		ro.observe(host);
@@ -88,7 +90,7 @@
 		if (file < 0 || file >= g.files) return null;
 		const rank = g.xq ? n : n - 1;
 		if (!Number.isInteger(rank) || rank < 0 || rank >= g.ranks) return null;
-		const f = g.flipped ? g.files - 1 - file : file;
+		const f = g.flipped !== g.mirrored ? g.files - 1 - file : file;
 		const r = g.flipped ? rank : g.ranks - 1 - rank;
 		if (g.xq) return { x: g.pad + f * g.cell, y: g.pad + r * g.cell };
 		return { x: (f + 0.5) * g.cell, y: (r + 0.5) * g.cell };
@@ -108,7 +110,7 @@
 		}
 		if (f < 0 || r < 0 || f >= g.files || r >= g.ranks) return null;
 		const rank = g.flipped ? r : g.ranks - 1 - r;
-		return FILES[g.flipped ? g.files - 1 - f : f] + String(g.xq ? rank : rank + 1);
+		return FILES[g.flipped !== g.mirrored ? g.files - 1 - f : f] + String(g.xq ? rank : rank + 1);
 	}
 
 	type Point = { x: number; y: number };

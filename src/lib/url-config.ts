@@ -20,6 +20,7 @@ export interface Config {
 	level: number;
 	side: PlaySide;
 	flip: boolean;
+	mirror: boolean;
 	threats: boolean;
 	think: boolean;
 	sound: boolean;
@@ -41,6 +42,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'level',
 	'side',
 	'flip',
+	'mirror',
 	'threats',
 	'think',
 	'sound',
@@ -72,6 +74,7 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	level: (raw) => (/^[1-6]$/.test(raw) ? Number(raw) : undefined),
 	side: pick((v): v is PlaySide => v === 'w' || v === 'b'),
 	flip: bool,
+	mirror: bool,
 	threats: bool,
 	think: bool,
 	sound: bool,

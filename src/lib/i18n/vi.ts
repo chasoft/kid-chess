@@ -154,6 +154,7 @@ export const vi: Record<MessageKey, string> = {
 	'play.focus': 'Tập trung',
 	'play.exitFocus': 'Thoát tập trung',
 	'play.flip': 'Xoay bàn',
+	'play.mirror': 'Lật bàn',
 	'note.title': 'Ghi chú',
 	'note.color': 'Màu',
 	'note.color.green': 'Xanh lá',

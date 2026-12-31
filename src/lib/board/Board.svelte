@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { config } from '#lib/url-config.svelte.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { BoardCallbacks, BoardRenderer, BoardState } from './renderer.js';
 	import {
@@ -13,7 +14,7 @@
 	import type { Mark, Note, NoteColor } from '#lib/annotate/model.js';
 
 	let {
-		board: view,
+		board,
 		ontap,
 		ondrop,
 		onresize,
@@ -41,6 +42,10 @@
 		onnoteremove?: (note: Note, afterFirstTap: boolean) => void;
 	} = $props();
 
+	// Mirror is a display setting shared by play, replay, library and preview boards.
+	const view = $derived({ ...board, mirrored: config.mirror });
+	const reverseFiles = $derived(view.flipped !== view.mirrored);
+
 	const loadLayer = () => import('#lib/annotate/AnnotateLayer.svelte');
 	let Layer = $state.raw<Awaited<ReturnType<typeof loadLayer>>['default'] | null>(null);
 	const wantsLayer = $derived(annotate || !!notes?.length);
@@ -64,14 +69,10 @@
 		return svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : undefined;
 	}
 	function placeholderPos(square: string): string {
-		let f = FILES.indexOf(square[0]);
-		let r = Number(square.slice(1)) - 1;
-		if (view.flipped) {
-			f = 7 - f;
-			r = 7 - r;
-		} else {
-			r = 7 - r;
-		}
+		const file = FILES.indexOf(square[0]);
+		const rank = Number(square.slice(1)) - 1;
+		const f = reverseFiles ? 7 - file : file;
+		const r = view.flipped ? rank : 7 - rank;
 		return `left:${f * 12.5}%;top:${r * 12.5}%`;
 	}
 
@@ -104,7 +105,7 @@
 	function xqPlaceholderPiece(piece: PieceView): { href: string; x: number; y: number } {
 		const file = FILES.indexOf(piece.square[0]);
 		const rank = Number(piece.square.slice(1));
-		const f = view.flipped ? 8 - file : file;
+		const f = reverseFiles ? 8 - file : file;
 		const r = view.flipped ? rank : 9 - rank;
 		const style = readXiangqiPieceStyle();
 		let href: string;
@@ -260,7 +261,7 @@
 								fill="var(--xq-line)"
 								opacity="0.72"
 							>
-								{view.flipped ? '漢 界' : '楚 河'}
+								{reverseFiles ? '漢 界' : '楚 河'}
 							</text>
 							<text
 								x={(xqX(5) + xqX(7)) / 2}
@@ -268,7 +269,7 @@
 								fill="var(--xq-line)"
 								opacity="0.72"
 							>
-								{view.flipped ? '楚 河' : '漢 界'}
+								{reverseFiles ? '楚 河' : '漢 界'}
 							</text>
 						</g>
 						<g
@@ -281,11 +282,12 @@
 							opacity="0.42"
 						>
 							{#each Array.from({ length: 9 }, (_, f) => f) as f (f)}
+								{@const file = reverseFiles ? 8 - f : f}
 								<text x={xqX(f)} y="24">
-									{view.flipped ? XQ_RED_FILES[8 - f] : XQ_BLACK_FILES[f]}
+									{view.flipped ? XQ_RED_FILES[file] : XQ_BLACK_FILES[file]}
 								</text>
 								<text x={xqX(f)} y="1011">
-									{view.flipped ? XQ_BLACK_FILES[8 - f] : XQ_RED_FILES[f]}
+									{view.flipped ? XQ_BLACK_FILES[file] : XQ_RED_FILES[file]}
 								</text>
 							{/each}
 						</g>

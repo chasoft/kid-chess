@@ -201,6 +201,11 @@ export const en = {
 
 	'turn.side': "{side}'s turn",
 	'turn.check': 'Check!',
+	'result.kidWin': 'You won!',
+	'result.kidLoss': 'So close!',
+	'result.tie': "It's a draw!",
+	'result.sideWins': '{side} wins!',
+	'result.moves': '{count} moves',
 	'result.wins': '{side} wins',
 	'result.draw': 'Draw',
 	'reason.checkmate': 'Checkmate',

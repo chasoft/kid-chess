@@ -86,7 +86,7 @@
 		sectionTabs.some((s) => s.id === sectionParam) ? (sectionParam as Section) : 'training'
 	);
 	function setSection(id: Section) {
-		const q = new URLSearchParams(page.url.searchParams);
+		const q = new URLSearchParams(page.url.searchParams.toString());
 		q.set('section', id);
 		sectionChoice = id;
 		void replaceState(resolve(('/progress?' + q.toString()) as '/progress'), {});

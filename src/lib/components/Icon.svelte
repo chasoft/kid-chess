@@ -4,6 +4,7 @@
 		| 'chess'
 		| 'xiangqi'
 		| 'jieqi'
+		| 'gomoku'
 		| 'chart'
 		| 'users'
 		| 'settings'
@@ -97,6 +98,10 @@
 		<circle cx="12" cy="12" r="9" />
 		<path d="M8.5 8.5h7v7h-7z" />
 		<path d="M8.5 12h7M12 8.5v7" stroke-width={Math.max(1, strokeWidth - 0.8)} />
+	{:else if name === 'gomoku'}
+		<path d="M4 9h16M4 15h16M9 4v16M15 4v16" />
+		<circle cx="9" cy="9" r="2.6" fill="currentColor" />
+		<circle cx="15" cy="15" r="2.6" />
 	{:else if name === 'chart'}
 		<path d="M3 3v18h18" />
 		<path d="m7 15 4-4 3 3 5-6" />

@@ -12,6 +12,7 @@ const sfBin = join(dirname(require.resolve('stockfish/package.json')), 'bin');
 const sfOut = join(root, 'static/engines/stockfish');
 const pikaOut = join(root, 'static/engines/pikafish');
 const jieqiOut = join(root, 'static/engines/jieqi');
+const gomokuOut = join(root, 'static/engines/gomoku');
 
 const RELEASE = 'https://github.com/Maicarons/pikafish-js/releases/download/v1.0.0/';
 const NETWORKS = 'https://github.com/Maicarons/pikafish-js/releases/download/networks/';
@@ -66,6 +67,7 @@ async function matches(path, hash) {
 await mkdir(sfOut, { recursive: true });
 await mkdir(pikaOut, { recursive: true });
 await mkdir(jieqiOut, { recursive: true });
+await mkdir(gomokuOut, { recursive: true });
 
 for (const name of [
 	'stockfish-19-lite.js',
@@ -120,6 +122,50 @@ if (!(await jieqiReady())) {
 	const { rm } = await import('node:fs/promises');
 	await rm(archive);
 	if (!(await jieqiReady())) throw new Error('PikaJieQi files do not match their checksums');
+}
+
+// Rapfi 0.44.01 browser builds (GPL-3.0) for Cờ ca rô, from the pinned npm tarball.
+const GOMOKU_URL =
+	'https://registry.npmjs.org/xiaokuihua-engine-gomoku/-/xiaokuihua-engine-gomoku-1.0.2.tgz';
+const GOMOKU_TGZ_SHA = 'd0f948d54ed01daab4007b04e6dd3bdde77704417cb99ec01b5d33fd7b0c805c';
+const GOMOKU = {
+	'rapfi.js': 'aeb3d62d2c77923852b56aa5411ca918e3c1cf1970afd3d7d962e577ec74e949',
+	'rapfi.wasm': 'a279b403b7c981801eaa2abe02f4de4174bc21927c3d9417d35ad87042e3ee48',
+	'rapfi-nosimd.js': '4fea23d393be5f0d8a1dc008842f7fd2ab5f9d22e57396305458d346febf8dec',
+	'rapfi-nosimd.wasm': 'd614f0319f16fe3aedbd81f66601980e084706ecb0ac49af5b15544f055b874b',
+	'config.data': '52a45f9845d5ea26c9243ad79cbe5ab6b39e6fe22d0c0861e4476839c05aa83b',
+	'model210901.data': 'b3425ab5dbb73b25aad6f1c816e4700438c1fca265bf7a9c42aa3c2c006444af',
+	'freestyle.net.data': '703a71814613a68b7618ce34e8abfb8cbeb5fdd09a1e030f1316c1cd09d9e6ae',
+	'unxz.wasm': 'c850ce4a2df7a85cc76d18c5e6763c8eb8f31cc252d6a4d6e001300b9c576e27',
+	'LICENSE.md': '857181f2d137388636547fe16063f35666acc494cc18d865440ef94f6fa19f6a',
+	'SOURCE.md': 'dcb755451764dcf15f171c29f0f3d69cd1e4c46f0c98a6b42b7e199e2cfa72af'
+};
+
+async function gomokuReady() {
+	for (const [name, hash] of Object.entries(GOMOKU))
+		if (!(await matches(join(gomokuOut, name), hash))) return false;
+	return true;
+}
+
+if (!(await gomokuReady())) {
+	const res = await fetch(GOMOKU_URL);
+	if (!res.ok) throw new Error('Could not download Rapfi (' + res.status + ')');
+	const tgz = Buffer.from(await res.arrayBuffer());
+	if (sha256(tgz) !== GOMOKU_TGZ_SHA) throw new Error('Checksum mismatch for the Rapfi package');
+	const archive = join(gomokuOut, 'rapfi.tgz');
+	await writeFile(archive, tgz);
+	const { execFileSync } = await import('node:child_process');
+	execFileSync('tar', [
+		'-xzf',
+		archive,
+		'-C',
+		gomokuOut,
+		'--strip-components=1',
+		...Object.keys(GOMOKU).map((n) => 'package/' + n)
+	]);
+	const { rm } = await import('node:fs/promises');
+	await rm(archive);
+	if (!(await gomokuReady())) throw new Error('Rapfi files do not match their checksums');
 }
 
 console.log('engine assets ready in static/engines');

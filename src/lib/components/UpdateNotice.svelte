@@ -2,7 +2,9 @@
 	import { version } from '$app/env';
 	import { pwa } from '#lib/pwa.svelte.js';
 	import { config } from '#lib/url-config.svelte.js';
-	import { t } from '#lib/i18n/index.svelte.js';
+	import { t, i18n } from '#lib/i18n/index.svelte.js';
+	import Icon from '#lib/components/Icon.svelte';
+	import type { IconName } from '#lib/components/Icon.svelte';
 
 	let { where }: { where: 'phone' | 'desktop' } = $props();
 	let open = $state(false);
@@ -24,19 +26,34 @@
 		if (open && event.key === 'Escape') open = false;
 	}
 
-	function builtTime(iso: string): string {
-		if (!iso) return '';
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return '';
-		return new Intl.DateTimeFormat('vi-VN', {
-			timeZone: 'Asia/Saigon',
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).format(d);
+	type Note = { icon: IconName; en: string; vi: string };
+	let notes = $state<Note[]>([]);
+
+	$effect(() => {
+		if (!pwa.waiting) {
+			notes = [];
+			return;
+		}
+		const next = pwa.nextVersion?.version;
+		let cancelled = false;
+		fetch('/version.json', { cache: 'no-store' })
+			.then((res) => (res.ok ? res.json() : null))
+			.then((body: { version?: string; notes?: Note[] } | null) => {
+				if (cancelled || !body) return;
+				if (next && body.version !== next) return;
+				notes = Array.isArray(body.notes) ? body.notes.slice(0, 3) : [];
+			})
+			.catch(() => {
+				if (!cancelled) notes = [];
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	function shortVersion(value: string): string {
+		const cut = value.lastIndexOf('-');
+		return cut >= 0 ? value.slice(cut + 1) : value;
 	}
 </script>
 
@@ -70,34 +87,65 @@
 			<div
 				class="popover"
 				role="dialog"
-				aria-label={t('update.available')}
+				aria-label={t('update.availableTitle')}
 				data-testid="update-popover"
 			>
-				<p class="title">{t('update.available')}</p>
-				{#if pwa.nextVersion}
-					<p data-testid="update-next">
-						{t('update.newVersion', { version: pwa.nextVersion.version })}
-						{#if builtTime(pwa.nextVersion.builtAt)}<span>
-								· {builtTime(pwa.nextVersion.builtAt)}
-							</span>{/if}
+				<div class="popover-head">
+					<svg class="gift" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
+						<rect x="3" y="10" width="18" height="11" rx="2" fill="#ffffff" />
+						<rect x="2" y="7" width="20" height="4.5" rx="1.4" fill="#ffffff" />
+						<rect x="10.6" y="7" width="2.8" height="14" fill="#c2410c" />
+						<path
+							d="M12 7C9.5 7 7 6.4 7 4.6 7 3.2 8.8 2.8 10 3.8c1 .8 1.6 2 2 3.2 0.4-1.2 1-2.4 2-3.2 1.2-1 3-.6 3 .8C17 6.4 14.5 7 12 7Z"
+							fill="#ffedd5"
+						/>
+						<path d="m20.2 1 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="#ffffff" />
+					</svg>
+					<p class="title">{t('update.availableTitle')}</p>
+				</div>
+				<div class="popover-body">
+					<div class="versions">
+						<span class="badge old" title={version} data-testid="update-current">
+							{shortVersion(version)}
+						</span>
+						{#if pwa.nextVersion}
+							<span class="arrow" aria-hidden="true">→</span>
+							<span class="badge new" title={pwa.nextVersion.version} data-testid="update-next">
+								{shortVersion(pwa.nextVersion.version)}
+							</span>
+						{/if}
+					</div>
+					{#if notes.length}
+						<div class="whats-new" data-testid="update-notes">
+							<p class="whats-new-title">{t('update.whatsNew')}</p>
+							<ul>
+								{#each notes as note (note.en)}
+									<li>
+										<Icon name={note.icon} size={16} />
+										<span>{i18n.locale === 'vi' ? note.vi : note.en}</span>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+					{#if pwa.applying}<p data-testid="update-applying">{t('update.applying')}</p>{/if}
+					<div class="actions">
+						<button type="button" class="btn" data-testid="update-later" onclick={later}>
+							{t('update.later')}
+						</button>
+						<button
+							type="button"
+							class="btn btn-primary"
+							data-testid="update-now"
+							disabled={pwa.applying}
+							onclick={() => void pwa.updateNow()}
+						>
+							{t('update.now')}
+						</button>
+					</div>
+					<p class="next-note">
+						{config.updates === 'press' ? t('update.onlyPressed') : t('update.nextOpen')}
 					</p>
-				{/if}
-				<p>{t('update.currentVersion', { version })}</p>
-				<p>{config.updates === 'press' ? t('update.onlyPressed') : t('update.nextOpen')}</p>
-				{#if pwa.applying}<p data-testid="update-applying">{t('update.applying')}</p>{/if}
-				<div class="actions">
-					<button type="button" data-testid="update-later" onclick={later}>
-						{t('update.later')}
-					</button>
-					<button
-						type="button"
-						class="primary"
-						data-testid="update-now"
-						disabled={pwa.applying}
-						onclick={() => void pwa.updateNow()}
-					>
-						{t('update.now')}
-					</button>
 				</div>
 			</div>
 		{/if}
@@ -213,8 +261,10 @@
 	}
 	.popover {
 		position: absolute;
-		width: min(300px, calc(100vw - 16px));
-		padding: 12px;
+		width: min(320px, calc(100vw - 16px));
+		max-height: calc(100dvh - 16px);
+		overflow: auto;
+		padding: 0;
 		border: 1px solid var(--border-strong);
 		border-radius: 8px;
 		background: var(--surface);
@@ -232,29 +282,125 @@
 		left: calc(100% + 8px);
 		bottom: 0;
 	}
-	.popover p {
-		margin: 0 0 6px;
+	.popover-head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 14px 16px;
+		background: color-mix(in srgb, #c2410c 16%, var(--surface));
+		border-bottom: 1px solid color-mix(in srgb, #c2410c 22%, var(--border));
+	}
+	.gift {
+		display: block;
+		flex: none;
+		padding: 6px;
+		border-radius: 8px;
+		background: #c2410c;
+		box-sizing: content-box;
+		transform-origin: 50% 80%;
+		animation: gift-wiggle 2.4s ease-in-out infinite;
+	}
+	@keyframes gift-wiggle {
+		0%,
+		70%,
+		100% {
+			transform: rotate(0deg);
+		}
+		76% {
+			transform: rotate(-8deg);
+		}
+		82% {
+			transform: rotate(7deg);
+		}
+		88% {
+			transform: rotate(-4deg);
+		}
+		94% {
+			transform: rotate(2deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.gift {
+			animation: none;
+		}
 	}
 	.title {
+		margin: 0;
+		font-size: 18px;
 		font-weight: 800;
+	}
+	.popover-body {
+		padding: 12px 14px 12px;
+	}
+	.versions {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		margin-bottom: 10px;
+	}
+	.badge {
+		display: inline-flex;
+		align-items: center;
+		min-height: 28px;
+		padding: 0 10px;
+		border-radius: 6px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.badge.old {
+		background: var(--surface-2);
+		color: var(--muted);
+		border: 1px solid var(--border);
+	}
+	.badge.new {
+		background: var(--accent);
+		color: var(--accent-text);
+	}
+	.arrow {
+		color: var(--muted);
+		font-weight: 800;
+	}
+	.whats-new {
+		margin: 0 0 10px;
+	}
+	.whats-new-title {
+		margin: 0 0 6px;
+		font-size: 12px;
+		font-weight: 800;
+		color: var(--muted);
+	}
+	.whats-new ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.whats-new li {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		font-weight: 700;
+		line-height: 1.3;
+	}
+	.whats-new li :global(svg) {
+		margin-top: 1px;
+		color: var(--accent);
 	}
 	.actions {
 		display: flex;
 		gap: 8px;
-		margin-top: 8px;
+		margin-top: 4px;
 	}
-	.actions button {
+	.actions .btn {
 		flex: 1;
-		min-height: 40px;
-		border: 1px solid var(--border-strong);
-		border-radius: 5px;
-		background: var(--surface-2);
-		color: inherit;
-		font: inherit;
-		font-weight: 700;
 	}
-	.actions .primary {
-		border-color: var(--accent);
-		background: var(--accent-soft);
+	.next-note {
+		margin: 8px 0 0;
+		font-size: 12px;
+		color: var(--muted);
+		text-align: center;
 	}
 </style>

@@ -5,6 +5,7 @@
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';
+	import { gameInfo } from '#lib/game/catalog.js';
 	import { app } from '#lib/app.svelte.js';
 	import { readRememberChoice, saveDefaultGame } from '#lib/default-game.js';
 
@@ -44,6 +45,22 @@
 		{ side: 'red', x: 8, y: 50, s: 18 },
 		{ side: 'red', x: 30, y: 48, s: 17 },
 		{ side: 'red', x: 56, y: 54, s: 18 }
+	];
+
+	// A short Gomoku game: Black makes five in a row on the diagonal.
+	const gmStones = [
+		{ side: 'b', x: 20, y: 20, win: true },
+		{ side: 'w', x: 35, y: 20 },
+		{ side: 'w', x: 50, y: 20 },
+		{ side: 'b', x: 35, y: 35, win: true },
+		{ side: 'w', x: 50, y: 35 },
+		{ side: 'b', x: 65, y: 35 },
+		{ side: 'b', x: 50, y: 50, win: true },
+		{ side: 'w', x: 65, y: 50 },
+		{ side: 'b', x: 80, y: 50 },
+		{ side: 'b', x: 65, y: 65, win: true },
+		{ side: 'w', x: 35, y: 65 },
+		{ side: 'b', x: 80, y: 80, win: true }
 	];
 
 	let remember = $state(readRememberChoice());
@@ -86,8 +103,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.chess')}</strong>
-					<span>{t('chooser.chessTag')}</span>
+					<strong>{t(gameInfo('chess').name)}</strong>
+					<span>{t(gameInfo('chess').tagline)}</span>
 				</span>
 			</button>
 
@@ -107,8 +124,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.xiangqi')}</strong>
-					<span>{t('chooser.xiangqiTag')}</span>
+					<strong>{t(gameInfo('xiangqi').name)}</strong>
+					<span>{t(gameInfo('xiangqi').tagline)}</span>
 				</span>
 			</button>
 
@@ -131,8 +148,28 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.jieqi')}</strong>
-					<span>{t('chooser.jieqiTag')}</span>
+					<strong>{t(gameInfo('jieqi').name)}</strong>
+					<span>{t(gameInfo('jieqi').tagline)}</span>
+				</span>
+			</button>
+
+			<button
+				type="button"
+				class="choice gomoku"
+				data-testid="choose-gomoku"
+				onclick={() => pick('gomoku')}
+			>
+				<span class="scene" aria-hidden="true">
+					<span class="tilt gm-board">
+						{#each gmStones as s, i (i)}
+							<span class={['stone', s.side, { win: s.win }]} style="left:{s.x}%;top:{s.y}%"></span>
+						{/each}
+					</span>
+				</span>
+				<span class="shade"></span>
+				<span class="copy">
+					<strong>{t(gameInfo('gomoku').name)}</strong>
+					<span>{t(gameInfo('gomoku').tagline)}</span>
 				</span>
 			</button>
 		</div>
@@ -221,7 +258,7 @@
 		width: 100%;
 		flex: 0 1 auto;
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: clamp(12px, 1.6vw, 24px);
 	}
 	.choice {
@@ -395,7 +432,7 @@
 			flex: 1 1 auto;
 			min-height: 0;
 			max-height: 760px;
-			grid-template-rows: repeat(3, 1fr);
+			grid-template-rows: repeat(2, 1fr);
 		}
 		.tilt {
 			transform: perspective(900px) rotateX(24deg) rotateZ(-6deg) scale(1.12);
@@ -412,11 +449,37 @@
 			display: none; /* the top bar already says aChess */
 		}
 		.choices {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(2, 1fr);
 		}
 		.choice {
 			min-height: 0;
 			height: 46dvh;
 		}
+	}
+	.gm-board {
+		background-color: #e9c285;
+		background-image:
+			linear-gradient(to right, rgba(90, 58, 30, 0.75) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(90, 58, 30, 0.75) 1px, transparent 1px);
+		background-size: 15% 15%;
+		background-position: 5% 5%;
+		border: 1px solid rgba(90, 58, 30, 0.8);
+	}
+	.gm-board .stone {
+		position: absolute;
+		width: 12%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		transform: translate(-50%, -50%);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+	}
+	.gm-board .stone.b {
+		background: radial-gradient(circle at 35% 30%, #555b63, #15181c 70%);
+	}
+	.gm-board .stone.w {
+		background: radial-gradient(circle at 35% 30%, #ffffff, #e4e0d8 75%);
+	}
+	.gm-board .stone.win {
+		outline: 2px solid #16a34a;
 	}
 </style>

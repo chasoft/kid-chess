@@ -4,9 +4,11 @@ import { JieqiAdapter, isJieqiSetup } from './jieqi-adapter.js';
 import type { JieqiSetup } from './jieqi.js';
 import type { GameAdapter } from './types.js';
 import { XiangqiGame } from './xiangqi.js';
+import { GomokuGame } from './gomoku.js';
 
 export function createGame(type: GameType, fen?: string, setup?: unknown): GameAdapter {
 	if (type === 'jieqi') return new JieqiAdapter(isJieqiSetup(setup) ? setup : undefined);
+	if (type === 'gomoku') return new GomokuGame();
 	return type === 'xiangqi' ? new XiangqiGame(fen) : new ChessGame(fen);
 }
 

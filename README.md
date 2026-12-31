@@ -15,6 +15,8 @@ aChess is a free, open-source web app that helps kids play and learn chess — b
 
 ## Develop
 
+When you ship a feature, update `release-notes.json` with 2–3 short kid-friendly highlights in English and Vietnamese. The update popover shows the notes from the new version.
+
 ```sh
 npm install
 npm run dev

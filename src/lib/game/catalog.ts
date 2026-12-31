@@ -16,7 +16,15 @@ export interface GameInfo {
 }
 
 export const GAMES: readonly GameInfo[] = [
-	{ type: 'chess', name: 'game.chess', icon: 'chess', tagline: 'chooser.chessTag', isNew: false, color: '#1d4ed8', colorDark: '#93c5fd' },
+	{
+		type: 'chess',
+		name: 'game.chess',
+		icon: 'chess',
+		tagline: 'chooser.chessTag',
+		isNew: false,
+		color: '#1d4ed8',
+		colorDark: '#93c5fd'
+	},
 	{
 		type: 'xiangqi',
 		name: 'game.xiangqi',
@@ -26,7 +34,15 @@ export const GAMES: readonly GameInfo[] = [
 		color: '#9f1239',
 		colorDark: '#fda4af'
 	},
-	{ type: 'jieqi', name: 'game.jieqi', icon: 'jieqi', tagline: 'chooser.jieqiTag', isNew: false, color: '#7e22ce', colorDark: '#d8b4fe' },
+	{
+		type: 'jieqi',
+		name: 'game.jieqi',
+		icon: 'jieqi',
+		tagline: 'chooser.jieqiTag',
+		isNew: false,
+		color: '#7e22ce',
+		colorDark: '#d8b4fe'
+	},
 	{
 		type: 'gomoku',
 		name: 'game.gomoku',

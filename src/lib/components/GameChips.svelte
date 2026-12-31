@@ -16,7 +16,11 @@
 	<p class="applies" data-testid="applies-{setting}">
 		<span class="applies-label">{t('settings.appliesTo')}</span>
 		{#each games as game (game.type)}
-			<span class="game-chip" data-game={game.type} style="--game-light: {game.color}; --game-dark: {game.colorDark}">
+			<span
+				class="game-chip"
+				data-game={game.type}
+				style="--game-light: {game.color}; --game-dark: {game.colorDark}"
+			>
 				<Icon name={game.icon} size={13} />
 				<span>{t(game.name)}</span>
 			</span>

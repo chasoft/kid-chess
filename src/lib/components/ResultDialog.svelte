@@ -33,7 +33,8 @@
 	const mascot = $derived(mascotById(mascotId));
 	// One random pose per dialog opening.
 	const slot = $derived(pickSlot(mascot, outcome));
-	const pose = $derived(mascot.poses[slot] ?? {});
+	const layers = $derived(mascot.layers[slot] ?? []);
+	const MascotView = $derived(mascot.view);
 
 	let cheer = $state(false);
 	let stage: HTMLDivElement | undefined = $state();
@@ -102,8 +103,8 @@
 		style:--s={box?.scale ?? 1}
 		style:visibility={box ? 'visible' : 'hidden'}
 	>
-		{#if pose.back}
-			<div class="mascot mascot-back">{@html pose.back}</div>
+		{#if layers.includes('back')}
+			<div class="mascot mascot-back"><MascotView {slot} layer="back" /></div>
 		{/if}
 		<div
 			class="result-card"
@@ -157,8 +158,8 @@
 				</button>
 			</div>
 		</div>
-		{#if pose.front}
-			<div class="mascot mascot-front">{@html pose.front}</div>
+		{#if layers.includes('front')}
+			<div class="mascot mascot-front"><MascotView {slot} layer="front" /></div>
 		{/if}
 	</div>
 </div>

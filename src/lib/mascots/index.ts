@@ -1,7 +1,7 @@
 import { kid } from './kid.js';
 import type { Mascot, MascotSlot, Outcome } from './types.js';
 
-export type { Mascot, MascotPose, MascotSlot, Outcome } from './types.js';
+export type { Mascot, MascotLayer, MascotSlot, Outcome } from './types.js';
 
 /** Every character. Add a new one by adding its module here. */
 export const MASCOTS: Record<string, Mascot> = { kid };

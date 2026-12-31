@@ -13,7 +13,9 @@ const CHESS_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 1
  * attacked by a cheaper enemy piece. Kings are skipped (check has its own glow).
  */
 export function hangingPieces(gameType: GameType, fen: string, side: Side): string[] {
-	return gameType === 'xiangqi' ? xiangqiHanging(fen, side) : chessHanging(fen, side);
+	if (gameType === 'xiangqi') return xiangqiHanging(fen, side);
+	if (gameType === 'chess') return chessHanging(fen, side);
+	return [];
 }
 
 function chessHanging(fen: string, side: Side): string[] {

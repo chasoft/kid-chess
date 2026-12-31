@@ -211,7 +211,7 @@
 									onchange={(checked: boolean) => void setConfig({ coords: checked })}
 								/>
 							{:else}
-								{#if config.game !== 'jieqi'}
+								{#if config.game !== 'jieqi' && config.game !== 'checkers'}
 									<CheckboxOption
 										testid="threats"
 										label={t('play.showThreats')}

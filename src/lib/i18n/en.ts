@@ -253,9 +253,8 @@ export const en = {
 	'opp.start': 'Start Game',
 	'opp.human': 'Play like a human',
 	'opp.talk': 'Bot talks',
-	'opp.talkTitle': 'The computer shows a speech bubble with friendly comments',
-	'opp.humanTitle':
-		'The computer plays a bit unevenly, like a person: sometimes sharp, sometimes careless',
+	'opp.talkHint': 'The computer shows friendly comments in a speech bubble.',
+	'opp.humanHint': 'The computer plays like a person, so it sometimes misses a good move.',
 	'play.moodFocused': 'Focused',
 	'play.moodCareless': 'A bit careless',
 	'play.moodInspired': 'Inspired!',

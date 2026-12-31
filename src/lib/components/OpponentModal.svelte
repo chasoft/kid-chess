@@ -181,24 +181,36 @@
 						</div>
 					</div>
 
-					<label class="human-toggle" title={t('opp.humanTitle')}>
-						<input
-							type="checkbox"
-							data-testid="human-toggle"
-							checked={config.human}
-							onchange={(e) => void setConfig({ human: e.currentTarget.checked })}
-						/>
-						<span>{t('opp.human')}</span>
-					</label>
-					<label class="human-toggle" title={t('opp.talkTitle')}>
-						<input
-							type="checkbox"
-							data-testid="talk-toggle"
-							checked={config.talk}
-							onchange={(e) => void setConfig({ talk: e.currentTarget.checked })}
-						/>
-						<span>{t('opp.talk')}</span>
-					</label>
+					<div class="bot-options">
+						<label class="human-toggle">
+							<input
+								type="checkbox"
+								data-testid="human-toggle"
+								aria-labelledby="opp-human-label"
+								aria-describedby="opp-human-hint"
+								checked={config.human}
+								onchange={(e) => void setConfig({ human: e.currentTarget.checked })}
+							/>
+							<span class="option-text">
+								<span id="opp-human-label">{t('opp.human')}</span>
+								<span class="option-hint" id="opp-human-hint">{t('opp.humanHint')}</span>
+							</span>
+						</label>
+						<label class="human-toggle">
+							<input
+								type="checkbox"
+								data-testid="talk-toggle"
+								aria-labelledby="opp-talk-label"
+								aria-describedby="opp-talk-hint"
+								checked={config.talk}
+								onchange={(e) => void setConfig({ talk: e.currentTarget.checked })}
+							/>
+							<span class="option-text">
+								<span id="opp-talk-label">{t('opp.talk')}</span>
+								<span class="option-hint" id="opp-talk-hint">{t('opp.talkHint')}</span>
+							</span>
+						</label>
+					</div>
 				{:else}
 					<div class="hotseat-card">
 						<BotAvatar variant="hotseat" size={56} />
@@ -385,23 +397,41 @@
 		gap: 12px;
 		flex-wrap: wrap;
 	}
+	.opp-body > * {
+		flex-shrink: 0;
+	}
+	.bot-options {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
 	.human-toggle {
 		display: flex;
-		width: fit-content;
-		align-items: center;
+		align-items: flex-start;
 		gap: 8px;
-		margin-top: 12px;
 		font-size: 14px;
 		font-weight: 650;
+		line-height: 20px;
 		cursor: pointer;
-	}
-	.human-toggle + .human-toggle {
-		margin-top: 8px;
 	}
 	.human-toggle input {
 		width: 18px;
 		height: 18px;
+		margin: 1px 0 0;
+		flex-shrink: 0;
 		accent-color: var(--accent);
+	}
+	.option-text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.option-hint {
+		font-size: 12.5px;
+		font-weight: 400;
+		line-height: 1.4;
+		color: var(--muted);
 	}
 	.side-label {
 		font-weight: 700;

@@ -239,6 +239,7 @@ export const vi: Record<MessageKey, string> = {
 	'vi.maximize': 'Phóng to',
 	'vi.restore': 'Thu nhỏ',
 	'vi.close': 'Đóng các biến',
+	'vi.closeShort': 'Đóng',
 	'vi.played': 'Đã đi',
 	'vi.showing': 'Đang hiện trên bàn',
 	'vi.clickToView': 'Bấm để xem',

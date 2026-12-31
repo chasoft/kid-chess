@@ -296,7 +296,9 @@
 					<GamePicker
 						game={playHeader.gameType}
 						testid="mobile-game-toggle"
-						onpick={(next: GameType) => playHeader.chooseGame(next)}
+						onpick={(next: GameType | 'all') => {
+							if (next !== 'all') playHeader.chooseGame(next);
+						}}
 					/>
 				</div>
 			{/if}

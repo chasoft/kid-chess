@@ -9,13 +9,19 @@
 		game,
 		onpick,
 		testid,
-		variant = 'header'
+		variant = 'header',
+		allowAll = false
 	}: {
-		game: GameType;
-		onpick: (game: GameType) => void;
+		game: GameType | 'all';
+		onpick: (game: GameType | 'all') => void;
 		testid: string;
 		variant?: 'header' | 'panel';
+		allowAll?: boolean;
 	} = $props();
+
+	type Choice = GameType | 'all';
+	const label = (choice: Choice) =>
+		choice === 'all' ? t('progress.all') : t(gameInfo(choice).name);
 
 	let open = $state(false);
 	let sheet = $state(false);
@@ -41,7 +47,7 @@
 		if (refocus) trigger?.focus();
 	}
 
-	function pick(next: GameType) {
+	function pick(next: Choice) {
 		close();
 		if (next !== game) onpick(next);
 	}
@@ -78,11 +84,20 @@
 		data-game={game}
 		aria-haspopup="dialog"
 		aria-expanded={open}
-		aria-label={t('game.choose') + ': ' + t(gameInfo(game).name)}
+		aria-label={t('game.choose') + ': ' + label(game)}
 		onclick={toggle}
 	>
-		<Icon name={gameInfo(game).icon} size={16} />
-		<span class="game-toggle-label">{t(gameInfo(game).name)}</span>
+		{#if game === 'all'}
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+				<rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+				<rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+				<rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+				<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+			</svg>
+		{:else}
+			<Icon name={gameInfo(game).icon} size={16} />
+		{/if}
+		<span class="game-toggle-label">{label(game)}</span>
 		<span class={['chev', { open }]}><Icon name="chevron-down" size={14} /></span>
 	</button>
 
@@ -113,11 +128,28 @@
 				</button>
 			</div>
 			<div class="tiles">
+				{#if allowAll}
+					<button
+						type="button"
+						class={['tile', { current: game === 'all' }]}
+						style:--i={0}
+						aria-pressed={game === 'all'}
+						data-testid="game-all"
+						onclick={() => pick('all')}
+					>
+						<span class="tile-art all-art">
+							{#each GAMES as g (g.type)}
+								<span><GameArt game={g.type} /></span>
+							{/each}
+						</span>
+						<span class="tile-name">{t('progress.all')}</span>
+					</button>
+				{/if}
 				{#each GAMES as g, i (g.type)}
 					<button
 						type="button"
 						class={['tile', { current: g.type === game }]}
-						style:--i={i}
+						style:--i={allowAll ? i + 1 : i}
 						aria-pressed={g.type === game}
 						data-testid={'game-' + g.type}
 						onclick={() => pick(g.type)}
@@ -266,6 +298,18 @@
 	.tile:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 1px;
+	}
+	.tile-art.all-art {
+		grid-template-rows: 1fr 1fr;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 2px;
+	}
+	.all-art span {
+		position: relative;
+		display: block;
+		overflow: hidden;
+		min-height: 0;
 	}
 	.tile-art {
 		position: relative;

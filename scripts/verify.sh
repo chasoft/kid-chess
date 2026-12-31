@@ -4,14 +4,15 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-AREAS=(static settings profiles play progress library engine update perf annotate jieqi mirror gomoku checkers go)
+AREAS=(static settings profiles play chooser progress library engine update perf annotate jieqi mirror gomoku checkers go)
 
 describe() {
 	case "$1" in
 		static) echo "typecheck, lint, unit tests, build, file size" ;;
 		settings) echo "language, appearance, styles, URL config, settings tabs, fun UI" ;;
 		profiles) echo "profiles, PIN, lock screen, PIN motion and keys" ;;
-		play) echo "board, moves, bot, inspector, chooser, mobile layout, keep game" ;;
+		play) echo "board, moves, bot, inspector, mobile layout, keep game" ;;
+		chooser) echo "game chooser: grid/list, language toggle, columns, hover dim, remember choice" ;;
 		progress) echo "dashboard, post-game summary, replay, saved games" ;;
 		library) echo "shelves, books, reader, offline" ;;
 		engine) echo "engine start, doctor, recovery, status bar" ;;

@@ -9,6 +9,7 @@ import { isColorMode, type ColorMode } from '#lib/color-mode.js';
 import { isLocale, type Locale } from '#lib/i18n/types.js';
 import { isUpdateMode, type UpdateMode } from '#lib/pwa.svelte.js';
 import { isGameType, isThemeId, type GameType, type ThemeId } from '#lib/types.js';
+import { isCheckersRules, type CheckersRules } from '#lib/game/checkers.js';
 
 export type PlayMode = 'bot' | 'local';
 export type PlaySide = 'w' | 'b';
@@ -34,6 +35,8 @@ export interface Config {
 	annotate: boolean;
 	human: boolean;
 	talk: boolean;
+	/** Checkers board: 8×8 English or 10×10 International. */
+	rules: CheckersRules;
 }
 
 export type ConfigKey = keyof Config;
@@ -57,7 +60,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'updates',
 	'annotate',
 	'human',
-	'talk'
+	'talk',
+	'rules'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -91,7 +95,8 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	updates: pick(isUpdateMode),
 	annotate: bool,
 	human: bool,
-	talk: bool
+	talk: bool,
+	rules: pick(isCheckersRules)
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

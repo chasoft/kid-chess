@@ -168,6 +168,35 @@
 							</p>
 						{/if}
 					</section>
+					{#if config.game === 'checkers'}
+						<section class="card" data-testid="checkers-rules-setting">
+							<h2>
+								<Icon name="checkers" size={17} />
+								<span>{t('checkers.rules')}</span>
+							</h2>
+							<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
+								{t('checkers.rulesHint')}
+							</p>
+							<div class="choice-row" role="group" aria-label={t('checkers.rules')}>
+								{#each ['8', '10'] as const as rules (rules)}
+									<button
+										type="button"
+										class="choice-btn"
+										aria-pressed={config.rules === rules}
+										data-testid="checkers-rules-{rules}"
+										onclick={() => void setConfig({ rules })}
+									>
+										<span>{rules === '8' ? t('checkers.rules8') : t('checkers.rules10')}</span>
+										{#if config.rules === rules}<Icon
+												name="check"
+												size={15}
+												strokeWidth={2.8}
+											/>{/if}
+									</button>
+								{/each}
+							</div>
+						</section>
+					{/if}
 					{#if config.game !== 'gomoku'}
 						<section class="card" data-testid="board-display-setting">
 							<h2>

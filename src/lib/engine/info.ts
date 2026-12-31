@@ -69,6 +69,17 @@ export function engineCards(): EngineInfoCard[] {
 			files: rapfiPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/dhbloo/rapfi'
+		},
+		{
+			game: 'checkers',
+			name: 'Marcher · rapid-draughts',
+			package: 'marcher-wasm + rapid-draughts',
+			version: '2026-08-15 · 2.0.1',
+			bytes: 201308,
+			mode: 'single',
+			files: [],
+			license: 'MIT',
+			source: 'https://github.com/loks0n/rapid-draughts'
 		}
 	];
 }

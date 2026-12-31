@@ -114,7 +114,8 @@ class AppState {
 			),
 			lang: p?.locale ?? readStoredLocale(store),
 			scheme: p?.colorMode ?? readStoredColorMode(store),
-			updates: storedUpdateMode()
+			updates: storedUpdateMode(),
+			rules: '8'
 		};
 	}
 

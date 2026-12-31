@@ -42,7 +42,9 @@ export type EndReason =
 	| 'perpetual-check'
 	| 'sixty-move'
 	| 'five-in-a-row'
-	| 'board-full';
+	| 'board-full'
+	| 'no-moves'
+	| 'checkers-draw';
 
 export interface GameStatus {
 	over: boolean;

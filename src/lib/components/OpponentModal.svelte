@@ -44,7 +44,7 @@
 		}
 	});
 
-	const gomoku = $derived(gameType === 'gomoku');
+	const gomoku = $derived(gameType === 'gomoku' || gameType === 'checkers');
 	const firstSideName = $derived(
 		gameType === 'gomoku' ? t('side.black') : gameType !== 'chess' ? t('side.red') : t('side.white')
 	);

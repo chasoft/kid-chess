@@ -73,6 +73,9 @@ export const config: Config = {
 	},
 	get talk() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).talk;
+	},
+	get rules() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).rules;
 	}
 };
 

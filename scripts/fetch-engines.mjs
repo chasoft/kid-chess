@@ -13,6 +13,7 @@ const sfOut = join(root, 'static/engines/stockfish');
 const pikaOut = join(root, 'static/engines/pikafish');
 const jieqiOut = join(root, 'static/engines/jieqi');
 const gomokuOut = join(root, 'static/engines/gomoku');
+const checkersOut = join(root, 'static/engines/checkers');
 
 const RELEASE = 'https://github.com/Maicarons/pikafish-js/releases/download/v1.0.0/';
 const NETWORKS = 'https://github.com/Maicarons/pikafish-js/releases/download/networks/';
@@ -166,6 +167,38 @@ if (!(await gomokuReady())) {
 	const { rm } = await import('node:fs/promises');
 	await rm(archive);
 	if (!(await gomokuReady())) throw new Error('Rapfi files do not match their checksums');
+}
+
+// Marcher browser builds (MIT) for 8×8 English checkers, from the engine's release asset.
+const MARCHER_URL =
+	'https://github.com/Stermere/Checkers-Engine/releases/download/engine-latest/marcher-wasm.tar.gz';
+const MARCHER_TGZ_SHA = '4f615f8a92be7c77c9acb2748bc5ad829b3a98a7a6b7c8a36425d1715e4eaf62';
+const MARCHER = {
+	'marcher.js': '1833036c5069c26d57ee9f8c889d05e7ae8d56359c8cf982aaf1aa8b18a36500',
+	'marcher.wasm': '21b44a3b5724848f420d5c44961aa8c762766a506ab84a7c0123f97ea333ce42',
+	'marcher-scalar.js': '27fb33dbd875c35f4301997c56c34777285c8aa0908cb2ab0d7b4614a0fda9c3',
+	'marcher-scalar.wasm': '6b3d8ad660e362ced20a394ea39067b96f3a93647eedf5fcfa7025b129c6c45d'
+};
+
+async function marcherReady() {
+	for (const [name, hash] of Object.entries(MARCHER))
+		if (!(await matches(join(checkersOut, name), hash))) return false;
+	return true;
+}
+
+if (!(await marcherReady())) {
+	await mkdir(checkersOut, { recursive: true });
+	const res = await fetch(MARCHER_URL);
+	if (!res.ok) throw new Error('Could not download Marcher (' + res.status + ')');
+	const tgz = Buffer.from(await res.arrayBuffer());
+	if (sha256(tgz) !== MARCHER_TGZ_SHA) throw new Error('Checksum mismatch for the Marcher package');
+	const archive = join(checkersOut, 'marcher.tgz');
+	await writeFile(archive, tgz);
+	const { execFileSync } = await import('node:child_process');
+	execFileSync('tar', ['-xzf', archive, '-C', checkersOut, ...Object.keys(MARCHER)]);
+	const { rm } = await import('node:fs/promises');
+	await rm(archive);
+	if (!(await marcherReady())) throw new Error('Marcher files do not match their checksums');
 }
 
 console.log('engine assets ready in static/engines');

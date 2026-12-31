@@ -1444,11 +1444,18 @@
 		border-color: var(--tone);
 	}
 	.pair {
-		display: grid;
-		grid-template-columns: minmax(2ch, auto) 1fr;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
-		column-gap: 6px;
+		gap: 2px 6px;
 		width: 100%;
+	}
+	.pair > b {
+		flex: none;
+	}
+	.pair > span {
+		flex: 1 1 auto;
+		min-width: min(max-content, 100%);
 	}
 	.kpi-item .kpi-label {
 		color: var(--text);
@@ -1466,9 +1473,6 @@
 		flex-direction: column;
 		width: 100%;
 		align-items: stretch;
-	}
-	.wdl-stack .pair {
-		grid-template-columns: 2.5ch 1fr;
 	}
 	.wdl-stack b {
 		margin-right: 0;

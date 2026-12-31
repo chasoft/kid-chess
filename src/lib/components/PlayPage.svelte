@@ -1829,17 +1829,13 @@
 				{#if !app.active}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="btn quick-profile-link"
+						class="btn btn-icon quick-profile-link"
 						data-testid="choose-profile"
 						href={keepParams(resolve('/profiles'))}
+						title={t('play.chooseProfile')}
 						aria-label={t('play.chooseProfile')}
 					>
-						<span>
-							{t('play.chooseProfile').split(' ')[0]}<br />{t('play.chooseProfile')
-								.split(' ')
-								.slice(1)
-								.join(' ')}
-						</span>
+						<Icon name="switch-user" size={24} />
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
@@ -2862,16 +2858,12 @@
 		width: auto;
 	}
 	.quick-profile-link {
-		padding: 6px 8px;
+		width: 48px;
+		min-width: 48px;
+		aspect-ratio: 1;
+		padding: 0;
 		background: var(--surface);
-		font-size: 11.5px;
-		line-height: 1.2;
-		text-align: center;
 		flex-shrink: 0;
-	}
-
-	.quick-profile-link:hover {
-		text-decoration: underline;
 	}
 
 	.turn-pill {

@@ -7,6 +7,7 @@
 		| 'gomoku'
 		| 'chart'
 		| 'users'
+		| 'switch-user'
 		| 'settings'
 		| 'bot'
 		| 'computer'
@@ -110,6 +111,11 @@
 		<circle cx="9" cy="7" r="4" />
 		<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
 		<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+	{:else if name === 'switch-user'}
+		<circle cx="7" cy="7" r="3.5" />
+		<path d="M2 21v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2" />
+		<path d="M16 8h6m-3-3 3 3-3 3" />
+		<path d="M22 16h-6m3-3-3 3 3 3" />
 	{:else if name === 'settings'}
 		<circle cx="12" cy="12" r="3" />
 		<path

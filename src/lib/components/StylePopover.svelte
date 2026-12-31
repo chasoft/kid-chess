@@ -64,7 +64,7 @@
 
 <div class="style-layer" class:phone data-testid="style-layer" bind:this={layer} {@attach portal}>
 	<div
-		class="style-popover"
+		class="dialog-shell style-popover"
 		role="dialog"
 		aria-modal="false"
 		aria-label={t('settings.appearance')}
@@ -110,7 +110,8 @@
 	.style-popover {
 		position: absolute;
 		pointer-events: auto;
-		width: min(560px, 100dvw - 2rem);
+		--dialog-width: min(560px, 100dvw - 2rem);
+		width: var(--dialog-width);
 		max-height: calc(100dvh - 2rem);
 		display: flex;
 		flex-direction: column;

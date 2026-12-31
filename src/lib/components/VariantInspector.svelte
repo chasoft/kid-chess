@@ -623,8 +623,14 @@
 	}
 	@media (max-width: 560px) {
 		.vi-icon-btn {
-			width: 32px;
+			width: var(--btn-icon-size);
+			min-width: var(--btn-icon-size);
+			height: var(--btn-icon-size);
+			min-height: var(--btn-icon-size);
 			padding: 0;
+			flex: none;
+			align-self: center;
+			aspect-ratio: 1;
 		}
 		.vi-btn-label {
 			display: none;

@@ -410,7 +410,7 @@
 					<span>{t('progress.ladder')}</span>
 					<button
 						type="button"
-						class="help"
+						class="btn-icon help"
 						aria-label={t('progress.ladderHelp')}
 						data-testid="ladder-help"
 						onclick={() => explain('ladder')}
@@ -709,7 +709,7 @@
 
 <dialog
 	bind:this={dialogEl}
-	class="explain"
+	class="dialog-shell explain"
 	data-testid="explain-dialog"
 	onclose={() => (topic = null)}
 	onclick={(e) => {
@@ -722,7 +722,7 @@
 				<h2>{t(('explain.' + topic + '.title') as 'explain.games.title')}</h2>
 				<button
 					type="button"
-					class="help"
+					class="btn-icon help"
 					aria-label={t('opp.close')}
 					onclick={() => dialogEl?.close()}
 				>
@@ -1529,8 +1529,6 @@
 	}
 	.help {
 		margin-left: auto;
-		width: 26px;
-		height: 26px;
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
@@ -1767,7 +1765,8 @@
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		padding: 0;
-		width: min(440px, calc(100vw - 32px));
+		--dialog-width: min(440px, calc(100vw - 32px));
+		width: var(--dialog-width);
 		background: var(--card-surface);
 		color: var(--text);
 	}
@@ -1775,6 +1774,9 @@
 		background: rgb(0 0 0 / 0.35);
 	}
 	.explain-body {
+		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
 		padding: 16px 18px;
 		display: flex;
 		flex-direction: column;

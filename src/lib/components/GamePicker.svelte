@@ -124,7 +124,7 @@
 				<strong>{t('game.choose')}</strong>
 				<button
 					type="button"
-					class="menu-close"
+					class="btn-icon menu-close"
 					aria-label={t('picker.close')}
 					onclick={() => close(true)}
 				>
@@ -244,9 +244,6 @@
 		font-size: 15px;
 	}
 	.menu-close {
-		width: 32px;
-		height: 32px;
-		min-height: 0;
 		display: grid;
 		place-items: center;
 		border-radius: 6px;

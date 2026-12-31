@@ -73,7 +73,7 @@
 		}}
 	>
 		<div
-			class="modal-panel opp-modal"
+			class="modal-panel dialog-shell opp-modal"
 			role="dialog"
 			aria-modal="true"
 			aria-label={t('opp.title')}
@@ -89,7 +89,12 @@
 						})}
 					</p>
 				</div>
-				<button type="button" class="icon-close" aria-label={t('opp.close')} onclick={onclose}>
+				<button
+					type="button"
+					class="btn-icon icon-close"
+					aria-label={t('opp.close')}
+					onclick={onclose}
+				>
 					<Icon name="close" size={18} />
 				</button>
 			</div>
@@ -285,8 +290,6 @@
 		font-size: 13px;
 	}
 	.icon-close {
-		width: 34px;
-		height: 34px;
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);

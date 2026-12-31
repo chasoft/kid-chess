@@ -78,6 +78,7 @@
 
 	const board = $derived.by((): BoardState => ({
 		gameType,
+		setup,
 		files: built.files,
 		ranks: built.ranks,
 		intersections: built.intersections,

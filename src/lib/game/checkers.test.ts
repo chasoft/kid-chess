@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CheckersGame, positionSquare, squarePosition } from './checkers.js';
+import { CheckersGame, checkersDarkFirst, positionSquare, squarePosition } from './checkers.js';
 import { createGame, gameSetupOf } from './index.js';
 import { readParam, resolveConfig, writeConfig, type Config } from '../url-config.js';
 
@@ -105,5 +105,11 @@ describe('checkers rules URL param', () => {
 		expect(
 			writeConfig(new URLSearchParams('rules=10'), { rules: '8' }, fallback).has('rules')
 		).toBe(false);
+	});
+
+	it('English starts with the dark pieces, International with the light ones', () => {
+		expect(checkersDarkFirst('8')).toBe(true);
+		expect(checkersDarkFirst('10')).toBe(false);
+		expect(new CheckersGame('10').turn()).toBe('w');
 	});
 });

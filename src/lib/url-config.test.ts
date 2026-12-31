@@ -22,6 +22,8 @@ const fallback: Config = {
 	annotate: false,
 	human: true,
 	talk: true,
+	coords: false,
+	boardbg: true,
 	think: true,
 	sound: true,
 	theme: 'classic-wood',

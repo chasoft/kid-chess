@@ -168,13 +168,20 @@
 							</p>
 						{/if}
 					</section>
-					{#if config.game !== 'gomoku'}
-						<section class="card" data-testid="board-display-setting">
-							<h2>
-								<Icon name="eye" size={17} />
-								<span>{t('play.showOnBoard')}</span>
-							</h2>
-							<div class="board-display-options">
+					<section class="card" data-testid="board-display-setting">
+						<h2>
+							<Icon name="eye" size={17} />
+							<span>{t('play.showOnBoard')}</span>
+						</h2>
+						<div class="board-display-options">
+							{#if config.game === 'gomoku'}
+								<CheckboxOption
+									testid="toggle-coords"
+									label={t('play.showCoords')}
+									checked={config.coords}
+									onchange={(checked: boolean) => void setConfig({ coords: checked })}
+								/>
+							{:else}
 								{#if config.game !== 'jieqi'}
 									<CheckboxOption
 										testid="threats"
@@ -190,6 +197,35 @@
 									hint={t('play.showIdeaHint')}
 									checked={config.think}
 									onchange={(checked: boolean) => void setConfig({ think: checked })}
+								/>
+							{/if}
+						</div>
+					</section>
+					{#if config.game === 'gomoku'}
+						<section class="card" data-testid="board-background-setting">
+							<h2 id="board-background-heading">{t('settings.boardBackground')}</h2>
+							<div
+								class="board-display-options"
+								role="radiogroup"
+								aria-labelledby="board-background-heading"
+							>
+								<CheckboxOption
+									type="radio"
+									name="board-background"
+									value="1"
+									testid="board-background-on"
+									label={t('settings.boardBackgroundOn')}
+									checked={config.boardbg}
+									onchange={() => void setConfig({ boardbg: true })}
+								/>
+								<CheckboxOption
+									type="radio"
+									name="board-background"
+									value="0"
+									testid="board-background-off"
+									label={t('settings.boardBackgroundOff')}
+									checked={!config.boardbg}
+									onchange={() => void setConfig({ boardbg: false })}
 								/>
 							</div>
 						</section>

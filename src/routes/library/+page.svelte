@@ -484,7 +484,7 @@
 			</aside>
 		</div>
 	{:else}
-		<div class="browse">
+		<div class="browse page-body">
 			<header class="browse-head">
 				<h1 class="page-title"><Icon name="book" size={22} /><span>{t('library.title')}</span></h1>
 				<div class="game-switch" role="group" aria-label={t('game.choose')}>
@@ -639,7 +639,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-		padding: 16px 20px;
 		overflow: hidden;
 	}
 	.browse-head {
@@ -700,6 +699,9 @@
 		}
 	}
 	@media (max-width: 899px) {
+		.browse {
+			padding: 16px 20px;
+		}
 		.seg {
 			min-height: 52px;
 			gap: 8px;
@@ -1089,9 +1091,11 @@
 			display: none;
 		}
 	}
-	@media (min-width: 900px) and (max-width: 1100px) {
-		.shelves {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+	@media (min-width: 900px) {
+		.library .browse > :global(*) {
+			width: 100%;
+			max-width: var(--page-content-width);
+			margin-inline: auto;
 		}
 	}
 

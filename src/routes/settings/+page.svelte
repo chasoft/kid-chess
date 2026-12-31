@@ -111,7 +111,7 @@
 		</div>
 	</div>
 
-	<div class="page-scroll" bind:this={body}>
+	<div class="page-scroll page-body" bind:this={body}>
 		<div
 			class={['page-inner', { wide: tab === 'appearance' || tab === 'engines' }]}
 			role="tabpanel"
@@ -779,9 +779,6 @@
 	}
 
 	@media (min-width: 900px) {
-		.page-scroll {
-			padding: 12px 24px;
-		}
 		.appearance-grid {
 			gap: 10px;
 		}

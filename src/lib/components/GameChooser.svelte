@@ -552,10 +552,6 @@
 		flex-direction: column;
 		gap: 8px;
 		padding: 2px 6px 2px 2px;
-		scrollbar-width: auto;
-	}
-	.list::-webkit-scrollbar {
-		width: 14px;
 	}
 	.row {
 		position: relative;

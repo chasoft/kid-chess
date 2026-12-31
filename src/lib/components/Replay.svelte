@@ -85,6 +85,7 @@
 		targets: [],
 		lastMove: frame.lastMove,
 		checkedKing: frame.checkedKing,
+		winLine: frame.winLine,
 		flipped,
 		ply: at,
 		over: frame.over
@@ -167,7 +168,7 @@
 			</button>
 		</div>
 
-		{#if gameType !== 'jieqi'}<div class="summary-line">
+		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="summary-line">
 				<span class="acc" data-testid="replay-accuracy">
 					<Icon name="target" size={14} />
 					{accuracy === null ? '–' : accuracy + '%'}
@@ -187,7 +188,7 @@
 				</div>
 			</div>{/if}
 
-		{#if gameType !== 'jieqi'}<div class="graph-box">
+		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="graph-box">
 				<EvalGraph
 					{evals}
 					plies={lastPly}

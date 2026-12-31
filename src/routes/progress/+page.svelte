@@ -22,7 +22,8 @@
 	import { LEVELS } from '#lib/engine/levels.js';
 	import { replayFrames } from '#lib/analytics/analytics.js';
 	import type { EvalPoint } from '#lib/analytics/analytics.js';
-	import type { Game, GameType } from '#lib/types.js';
+	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
+	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
@@ -72,13 +73,8 @@
 	const trendX = (i: number) => (trend.length < 2 ? 50 : 2 + (i / (trend.length - 1)) * 96);
 	const countLabel = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many);
 
-	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' | 'jieqi' }[] = [
-		{ type: 'chess', icon: 'chess' },
-		{ type: 'xiangqi', icon: 'xiangqi' },
-		{ type: 'jieqi', icon: 'jieqi' }
-	];
-	const variantName = (type: GameType) =>
-		t(type === 'xiangqi' ? 'game.xiangqi' : type === 'jieqi' ? 'game.jieqi' : 'game.chess');
+	const VARIANTS = GAMES;
+	const variantName = (type: GameType) => t(gameInfo(type).name);
 
 	function levelName(level: number) {
 		return tDynamic('level.' + level + '.name');
@@ -256,7 +252,7 @@
 			{
 				fresh: app.active && stats.played === 0,
 				guest: !app.active,
-				story: !!picked && picked.gameType !== 'jieqi'
+				story: !!picked && picked.gameType !== 'jieqi' && picked.gameType !== 'gomoku'
 			}
 		]}
 		data-testid="progress-page"
@@ -443,7 +439,7 @@
 
 			{#if stats.played > 0}
 				<section class="card chart" data-testid="progress-chart">
-					{#if picked && picked.gameType !== 'jieqi'}
+					{#if picked && picked.gameType !== 'jieqi' && picked.gameType !== 'gomoku'}
 						<div class="chart-head">
 							<h2>{replayTitle(picked)}</h2>
 							<button type="button" class="btn small" onclick={() => (pickedId = null)}>
@@ -573,7 +569,7 @@
 							{t('progress.recent', { count: listed.length })}
 						</h2>
 						<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
-							{#each ['all', 'chess', 'xiangqi', 'jieqi'] as const as f (f)}
+							{#each ['all', ...GAME_TYPES] as const as f (f)}
 								<button
 									type="button"
 									aria-pressed={filter === f}
@@ -614,7 +610,7 @@
 										</span>
 										<span class="g-sub">
 											<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
-											{#if g.gameType !== 'jieqi' && g.accuracy !== null}<span>
+											{#if g.gameType !== 'jieqi' && g.gameType !== 'gomoku' && g.accuracy !== null}<span>
 													{t('progress.accuracy')}
 													{g.accuracy}%
 												</span>{/if}

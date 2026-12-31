@@ -232,7 +232,7 @@ try {
 	await sleep(300);
 	report('popover opens', await has(tab, '[data-testid=update-popover]'));
 	const popText = await tab.ev(
-		"document.querySelector('[data-testid=update-popover]')?.innerText ?? ''"
+		"(() => { const p = document.querySelector('[data-testid=update-popover]'); if (!p) return ''; return p.innerText + ' ' + [...p.querySelectorAll('[title]')].map((el) => el.title).join(' '); })()"
 	);
 	report(
 		'popover names the new version',

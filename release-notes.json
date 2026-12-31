@@ -1,0 +1,17 @@
+[
+	{
+		"icon": "bot",
+		"en": "The computer plays more like a person, with moods.",
+		"vi": "Máy chơi giống người hơn, có tâm trạng."
+	},
+	{
+		"icon": "mirror",
+		"en": "Mirror flips the board from left to right.",
+		"vi": "Gương lật bàn cờ từ trái sang phải."
+	},
+	{
+		"icon": "pencil",
+		"en": "Annotation icons highlight the square you point at.",
+		"vi": "Biểu tượng ghi chú tô sáng ô bạn đang chỉ."
+	}
+]

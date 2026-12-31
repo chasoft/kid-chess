@@ -51,8 +51,15 @@ export function buildInfo(now = new Date()) {
 		...commit,
 		commitsThisMonth,
 		engines: { stockfish: installed('stockfish'), pikafish: installed('pikafish-js') },
-		source: 'https://github.com/chasoft/kid-chess'
+		source: 'https://github.com/chasoft/kid-chess',
+		notes: releaseNotes()
 	};
+}
+
+/** Kid-friendly highlights shown in the update popover of the version that ships them. */
+function releaseNotes(): { icon: string; en: string; vi: string }[] {
+	const file = new URL('../release-notes.json', import.meta.url);
+	return JSON.parse(readFileSync(file, 'utf8')) as { icon: string; en: string; vi: string }[];
 }
 
 /** Writes `/version.json`. */

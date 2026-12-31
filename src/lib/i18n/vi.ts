@@ -66,6 +66,8 @@ export const vi: Record<MessageKey, string> = {
 	'update.failed': 'Cập nhật thất bại',
 	'update.dismiss': 'Đóng',
 	'update.available': 'Có bản mới',
+	'update.availableTitle': 'Có bản mới!',
+	'update.whatsNew': 'Có gì mới',
 	'update.rail': 'Bản mới',
 	'update.newVersion': 'Bản mới {version}',
 	'update.currentVersion': 'Bản hiện tại {version}',

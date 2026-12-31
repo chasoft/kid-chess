@@ -70,6 +70,9 @@ export const config: Config = {
 	},
 	get human() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).human;
+	},
+	get talk() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).talk;
 	}
 };
 

@@ -244,6 +244,8 @@ export const en = {
 		'Take turns playing with Dad, a sibling, or a friend on the same device. Undo, hints, and threat highlights are available whenever you want!',
 	'opp.start': 'Start Game',
 	'opp.human': 'Play like a human',
+	'opp.talk': 'Bot talks',
+	'opp.talkTitle': 'The computer shows a speech bubble with friendly comments',
 	'opp.humanTitle':
 		'The computer plays a bit unevenly, like a person: sometimes sharp, sometimes careless',
 	'play.moodFocused': 'Focused',

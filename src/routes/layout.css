@@ -1103,7 +1103,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	border-top: 1px solid var(--border-strong);
 	overflow: visible;
 	height: auto;
-	padding: 0 0 env(safe-area-inset-bottom, 0px);
+	padding: 0 0 calc(7px + env(safe-area-inset-bottom, 0px));
 	gap: 4px;
 }
 .tab {
@@ -1114,9 +1114,11 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	margin-top: -1px;
 	padding-top: 10px;
 }
-.tab:hover {
+.tab:hover:not([aria-current='page']) {
 	background: var(--nav-tint);
 	color: var(--nav);
+	border-radius: 6px;
+	margin: 4px 2px 0;
 }
 .tab[aria-current='page'],
 .tab[aria-current='page']:hover {
@@ -1156,10 +1158,6 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	--corner-at: 100% 100%;
 	--corner-dir: to bottom;
 	left: 100%;
-}
-.tab:hover + .tab[aria-current='page']::before,
-.tab[aria-current='page']:has(+ .tab:hover)::after {
-	--corner-fill: var(--hover-fill);
 }
 
 @media (min-width: 900px) {

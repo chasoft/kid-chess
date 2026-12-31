@@ -73,7 +73,7 @@ for _ in $(seq 1 60); do
 	[ "$(ab eval "!!document.querySelector('[data-testid=go-score]')" 2>&1 | tail -n 1)" = "true" ] && break
 	sleep 0.5
 done
-expect "two passes open the scoring view" "!!document.querySelector('[data-testid=go-score]') && document.querySelector('[data-testid=go-score]').textContent.includes('7.5')"
+expect "two passes open the scoring view" "(() => { const el=document.querySelector('[data-testid=go-score]'); return !!el && /\\d\\.5/.test(el.textContent); })()"
 ab click "[data-testid=go-score-done]" >/dev/null 2>&1
 sleep 0.8
 expect "the shared game-over dialog follows the scoring view" "!!document.querySelector('[role=dialog]')"

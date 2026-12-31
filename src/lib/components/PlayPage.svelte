@@ -1854,7 +1854,9 @@
 				game={gameType}
 				variant="panel"
 				testid="game-picker-trigger"
-				onpick={(next: GameType) => void choose(next)}
+				onpick={(next: GameType | 'all') => {
+					if (next !== 'all') void choose(next);
+				}}
 			/>
 
 			<!-- 2. Opponent Card -->

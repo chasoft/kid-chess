@@ -11,6 +11,7 @@
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import GamePicker from '#lib/components/GamePicker.svelte';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -46,6 +47,26 @@
 
 	type Filter = 'all' | GameType;
 	let filter = $state<Filter>('all');
+	let gamesHead: HTMLDivElement | undefined = $state();
+	let filterMeasure: HTMLDivElement | undefined = $state();
+	let filterWide = $state(true);
+
+	function fitFilter() {
+		if (!gamesHead || !filterMeasure) return;
+		const title = gamesHead.querySelector('h2');
+		const gap = 8;
+		const avail = gamesHead.clientWidth - (title?.getBoundingClientRect().width ?? 0) - gap;
+		filterWide = avail >= filterMeasure.scrollWidth;
+	}
+
+	$effect(() => {
+		if (!gamesHead) return;
+		const ro = new ResizeObserver(() => fitFilter());
+		ro.observe(gamesHead);
+		if (filterMeasure) ro.observe(filterMeasure);
+		fitFilter();
+		return () => ro.disconnect();
+	});
 	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
 
 	let pickedId = $state<string | null>(null);
@@ -438,7 +459,7 @@
 			</section>
 
 			{#if stats.played > 0}
-				<section class="card chart" data-testid="progress-chart">
+				<section class="card chart" data-testid="progress-chart" tabindex="0">
 					{#if picked && picked.gameType !== 'jieqi' && picked.gameType !== 'gomoku'}
 						<div class="chart-head">
 							<h2>{replayTitle(picked)}</h2>
@@ -563,23 +584,40 @@
 				</section>
 
 				<section class="card games" data-testid="saved-games">
-					<div class="games-head">
+					<div class="games-head" bind:this={gamesHead}>
 						<h2>
 							<span class="sec-icon tone-purple"><Icon name="book" size={22} /></span>
 							{t('progress.recent', { count: listed.length })}
 						</h2>
-						<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
+						<div class="segmented mini filter-measure" aria-hidden="true" bind:this={filterMeasure}>
 							{#each ['all', ...GAME_TYPES] as const as f (f)}
-								<button
-									type="button"
-									aria-pressed={filter === f}
-									data-testid={'filter-' + f}
-									onclick={() => (filter = f)}
-								>
+								<button type="button" tabindex="-1">
 									{f === 'all' ? t('progress.all') : variantName(f)}
 								</button>
 							{/each}
 						</div>
+						{#if filterWide}
+							<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
+								{#each ['all', ...GAME_TYPES] as const as f (f)}
+									<button
+										type="button"
+										aria-pressed={filter === f}
+										data-testid={'filter-' + f}
+										onclick={() => (filter = f)}
+									>
+										{f === 'all' ? t('progress.all') : variantName(f)}
+									</button>
+								{/each}
+							</div>
+						{:else}
+							<GamePicker
+								game={filter}
+								allowAll
+								variant="header"
+								testid="progress-filter-picker"
+								onpick={(next: Filter) => (filter = next)}
+							/>
+						{/if}
 					</div>
 					{#if listed.length === 0}
 						<div class="empty-list" data-testid="progress-empty">
@@ -1064,6 +1102,16 @@
 		justify-content: space-between;
 		gap: 8px;
 		margin-bottom: 8px;
+		position: relative;
+	}
+	.filter-measure {
+		position: absolute;
+		visibility: hidden;
+		pointer-events: none;
+		white-space: nowrap;
+	}
+	.games-head :global(.picker.header .trigger) {
+		height: var(--btn-height);
 	}
 	.chart-head h2,
 	.games-head h2 {

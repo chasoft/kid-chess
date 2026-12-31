@@ -20,6 +20,7 @@
 	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
+	import MoveList from '#lib/components/MoveList.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import {
 		MOVE_QUALITIES,
@@ -273,25 +274,22 @@
 				onclear={() => commitNotes(clearNotes(noteState, noteKey))}
 			/>
 		{/if}
-		<ol class="moves" data-testid="replay-moves">
-			{#each built.frames.slice(1) as f (f.ply)}
-				{@const ev = evals.find((e) => e.ply === f.ply)}
-				<li>
-					<button
-						type="button"
-						class={['mv', { current: at === f.ply }]}
-						data-testid={'replay-ply-' + f.ply}
-						onclick={() => go(f.ply)}
-					>
-						<span class="muted">{f.side === 'w' ? Math.ceil(f.ply / 2) + '.' : ''}</span>
-						<span>{f.label}</span>
-						{#if ev?.quality}
-							<span class="q-dot" style:background={QUALITY_INFO[ev.quality].color}></span>
-						{/if}
-					</button>
-				</li>
-			{/each}
-		</ol>
+		<MoveList
+			items={built.frames.slice(1).map((f) => {
+				const ev = evals.find((e) => e.ply === f.ply);
+				return {
+					ply: f.ply,
+					label: f.label,
+					side: f.side,
+					color: ev?.quality ? QUALITY_INFO[ev.quality].color : undefined,
+					quality: ev?.quality ? t(('quality.' + ev.quality) as MessageKey) : null
+				};
+			})}
+			current={at}
+			onselect={go}
+			testid="replay-moves"
+			plyTestid="replay-ply-"
+		/>
 	</aside>
 </div>
 
@@ -392,45 +390,6 @@
 		grid-template-columns: repeat(4, 1fr);
 		gap: 6px;
 	}
-	.moves {
-		list-style: none;
-		margin: 0;
-		padding: 4px;
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		display: flex;
-		flex-wrap: wrap;
-		align-content: flex-start;
-		gap: 4px;
-		border-radius: 8px;
-		background: var(--bg);
-		border: 1px solid var(--border);
-	}
-	.mv {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 4px 8px;
-		border-radius: 6px;
-		border: 1px solid transparent;
-		background: transparent;
-		font-size: 12.5px;
-		font-weight: 700;
-	}
-	.mv:hover {
-		background: var(--surface-2);
-	}
-	.mv.current {
-		background: var(--accent-soft);
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-	.q-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-	}
 	@media (max-width: 899px) {
 		.replay {
 			grid-template-columns: 1fr;
@@ -442,8 +401,9 @@
 			padding: 10px;
 			gap: 8px;
 		}
-		.moves {
-			display: none;
+		.panel :global(.ml-wrap) {
+			flex: none;
+			height: 150px;
 		}
 		.graph-box {
 			height: 54px;
@@ -464,7 +424,7 @@
 	.panel.annotating > :global(.note-tools) {
 		order: -1;
 	}
-	.panel.annotating > :not(:global(.note-tools), .moves, .controls, .note-toggle) {
+	.panel.annotating > :not(:global(.note-tools), :global(.ml-wrap), .controls, .note-toggle) {
 		display: none;
 	}
 	.panel.annotating > .note-toggle {

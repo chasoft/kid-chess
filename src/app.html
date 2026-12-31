@@ -65,7 +65,7 @@
 				var lang = q.get('lang') || localStorage.getItem('kid-chess-locale');
 				if (lang !== 'en' && lang !== 'vi') lang = localStorage.getItem('kid-chess-locale');
 				document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'vi');
-				var cm = q.get('mode') || localStorage.getItem('kid-chess-color-mode');
+				var cm = q.get('scheme') || localStorage.getItem('kid-chess-color-mode');
 				if (['light', 'dark', 'system'].indexOf(cm) === -1)
 					cm = localStorage.getItem('kid-chess-color-mode');
 				if (['light', 'dark', 'system'].indexOf(cm) === -1) cm = 'system';

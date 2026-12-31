@@ -110,7 +110,7 @@ class AppState {
 				p ? p.xiangqiBoardStyle : readStoredXiangqiBoardStyle(store)
 			),
 			lang: p?.locale ?? readStoredLocale(store),
-			mode: p?.colorMode ?? readStoredColorMode(store),
+			scheme: p?.colorMode ?? readStoredColorMode(store),
 			updates: storedUpdateMode()
 		};
 	}
@@ -135,7 +135,7 @@ class AppState {
 			xiangqiPieceStyle: input.xiangqiPieceStyle ?? this.fallbackConfig.xqpieces,
 			xiangqiBoardStyle: input.xiangqiBoardStyle ?? this.fallbackConfig.xqboard,
 			locale: input.locale ?? this.fallbackConfig.lang,
-			colorMode: input.colorMode ?? this.fallbackConfig.mode
+			colorMode: input.colorMode ?? this.fallbackConfig.scheme
 		});
 		await this.refresh();
 		this.switchTo(profile.id);

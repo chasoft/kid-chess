@@ -115,7 +115,7 @@
 		applyXiangqiPieceStyle(config.xqpieces);
 		applyXiangqiBoardStyle(config.xqboard);
 		applyLocale(config.lang);
-		applyColorMode(config.mode);
+		applyColorMode(config.scheme);
 	});
 
 	$effect(() => {

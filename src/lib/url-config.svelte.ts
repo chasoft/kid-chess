@@ -56,8 +56,8 @@ export const config: Config = {
 	get lang() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).lang;
 	},
-	get mode() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).mode;
+	get scheme() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).scheme;
 	},
 	get updates() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).updates;

@@ -21,6 +21,7 @@ const fallback: Config = {
 	threats: false,
 	annotate: false,
 	human: true,
+	talk: true,
 	think: true,
 	sound: true,
 	theme: 'classic-wood',

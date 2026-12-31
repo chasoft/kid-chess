@@ -239,6 +239,8 @@ export const vi: Record<MessageKey, string> = {
 	'opp.hotseatText':
 		'Luân phiên chơi với Ba, anh chị em hoặc bạn bè trên cùng một máy. Đi lại, gợi ý và tô sáng đe dọa luôn sẵn sàng khi bạn cần!',
 	'opp.human': 'Chơi như người',
+	'opp.talk': 'Máy nói chuyện',
+	'opp.talkTitle': 'Máy hiện bong bóng nói với mấy câu bình luận vui vẻ',
 	'opp.humanTitle': 'Máy chơi lúc hay lúc dở giống người: khi tập trung, khi lơ đễnh',
 	'play.moodFocused': 'Tập trung',
 	'play.moodCareless': 'Hơi lơ đễnh',

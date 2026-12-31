@@ -1116,7 +1116,8 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	border-top: 1px solid var(--border-strong);
 	overflow: visible;
 	height: auto;
-	padding: 0 0 calc(7px + env(safe-area-inset-bottom, 0px));
+	padding: 0 calc(10px + env(safe-area-inset-right, 0px))
+		calc(7px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
 	gap: 4px;
 }
 :where(.tabbar) .tab {
@@ -1179,10 +1180,6 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	--corner-at: 100% 100%;
 	--corner-dir: to bottom;
 	left: 100%;
-}
-.tabbar .tab:first-child[aria-current='page']::before,
-.tabbar .tab:last-child[aria-current='page']::after {
-	display: none;
 }
 
 @media (min-width: 900px) {

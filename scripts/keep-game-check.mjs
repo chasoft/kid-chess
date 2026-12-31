@@ -105,7 +105,7 @@ try {
 		"document.querySelector('[data-testid=play-keep]:not([hidden]) [data-testid=board-canvas]')?.dataset.boardReady === 'true'";
 	const history = async () =>
 		ev(
-			"(document.querySelector('[data-testid=play-keep] [data-testid=move-history]')?.innerText || '').replace(/\\s+/g, ' ').trim()"
+			"(() => { const root = document.querySelector('[data-testid=play-keep] [data-testid=move-history]'); if (!root) return ''; return [...root.querySelectorAll('.move-row')].map((row) => { const n = row.querySelector('.move-num')?.textContent.trim() || ''; const labels = [...row.querySelectorAll('.move-btn > span:first-child')].map((el) => el.textContent.trim()); return [n, ...labels].join(' '); }).join(' ').replace(/\\s+/g, ' ').trim(); })()"
 		);
 	const go = async (url) => {
 		await send('Page.navigate', { url }, s);

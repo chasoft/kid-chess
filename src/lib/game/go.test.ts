@@ -39,9 +39,11 @@ describe('go rules', () => {
 		expect(g.awaitingScore()).toBe(true);
 		const own = new Array<number>(81).fill(0);
 		// top-left of ownership is top row
-		ownershipFill(own);
+		own[0] = 1;
+		own[1] = 1;
 		const score = g.applyOwnership(own);
-		expect(score.black).toBe(2);
+		// the Black stone e4 plus the two owned empty points
+		expect(score.black).toBe(3);
 		expect(score.white).toBe(7.5);
 		expect(g.status().winner).toBe('b');
 	});
@@ -75,9 +77,43 @@ describe('go rules', () => {
 	});
 });
 
-function ownershipFill(own: number[]) {
-	own[0] = 1;
-	own[1] = 1;
-}
+describe('go scoring', () => {
+	// Black stones c2, c6; White stone g4 plus a dead White stone b4 inside Black's area.
+	function position(): GoGame {
+		const g = new GoGame(9);
+		for (const m of ['c2', 'g4', 'c6', 'b4']) expect(g.play(m)).not.toBeNull();
+		return g;
+	}
 
-void scoreFromOwnership;
+	it('round-trips its own fen, so the engine sees the same position', () => {
+		const g = position();
+		const again = createGame('go', g.fen());
+		expect(again.history().map((m) => m.uci)).toEqual(['c2', 'g4', 'c6', 'b4']);
+		expect(again.pieces()).toHaveLength(4);
+	});
+
+	it('counts stones plus territory, with komi for White', () => {
+		const g = position();
+		// Columns A-D belong to Black, F-J to White, column E is neutral.
+		const own: number[] = [];
+		for (let y = 0; y < 9; y++)
+			for (let x = 0; x < 9; x++) own.push(x < 4 ? 0.9 : x > 4 ? -0.9 : 0.05);
+		const score = scoreFromOwnership(g, own);
+		// Black: 36 points (its 2 stones + 1 dead White stone + 33 empty). White: 36 + 7.5.
+		expect(score.black).toBe(36);
+		expect(score.white).toBe(43.5);
+		expect(score.marks.filter((m) => m.dead).map((m) => m.square)).toEqual(['b4']);
+		g.applyOwnership(own, -7.5);
+		expect(g.status()).toMatchObject({ over: false });
+	});
+
+	it('does not award territory on a nearly empty board', () => {
+		const g = new GoGame(9);
+		g.play('e4');
+		const own = Array.from({ length: 81 }, (_, i) => (i % 2 ? 0.2 : -0.25));
+		const score = scoreFromOwnership(g, own);
+		expect(score.black).toBe(1);
+		expect(score.white).toBe(7.5);
+		expect(score.marks).toEqual([]);
+	});
+});

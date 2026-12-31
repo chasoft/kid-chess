@@ -252,6 +252,9 @@ export class BoardRenderer {
 	private sprites = new Map<string, Container>();
 	private stoneGhost = new Graphics();
 	private stoneGhostKey = '';
+	private ghostTarget: { x: number; y: number } | null = null;
+	private ghostAlphaTarget = 0;
+	private ghostMotion = false;
 	private hoverPoint: { x: number; y: number } | null = null;
 	private stoneLabels: Sprite | null = null;
 	private stoneLabelsKey = '';
@@ -1224,10 +1227,33 @@ export class BoardRenderer {
 		return changed;
 	}
 
+	private reducedMotion(): boolean {
+		return matchMedia('(prefers-reduced-motion: reduce)').matches;
+	}
+
+	private hideStoneGhost(immediate: boolean): boolean {
+		const before = this.app.canvas.dataset.stoneGhost ?? '';
+		this.app.canvas.dataset.stoneGhost = '';
+		this.ghostTarget = null;
+		if (immediate || this.reducedMotion() || !this.stoneGhost.visible) {
+			this.ghostMotion = false;
+			this.ghostAlphaTarget = 0;
+			this.stoneGhost.alpha = 1;
+			this.stoneGhost.visible = false;
+			this.syncTicker();
+			return before !== '' || this.stoneGhost.visible;
+		}
+		this.ghostAlphaTarget = 0;
+		this.ghostMotion = true;
+		this.syncTicker();
+		return before !== '';
+	}
+
 	private positionStoneGhost(): boolean {
 		const s = this.state;
 		const side = stoneGame(s?.gameType) && !this.paused ? s.liveStones?.preview : null;
 		let square: string | null = null;
+		let occupied = false;
 		if (side && this.hoverPoint && s) {
 			const r = this.app.canvas.getBoundingClientRect();
 			const { x, y } = this.hoverPoint;
@@ -1236,15 +1262,16 @@ export class BoardRenderer {
 					((x - r.left) * this.width) / r.width,
 					((y - r.top) * this.height) / r.height
 				);
-				if (square && s.pieces.some((p) => p.square === square)) square = null;
+				if (square && s.pieces.some((p) => p.square === square)) {
+					square = null;
+					occupied = true;
+				}
 			}
 		}
 		const before = this.app.canvas.dataset.stoneGhost ?? '';
 		const after = square && side ? square + ':' + side : '';
 		if (!square || !side) {
-			this.stoneGhost.visible = false;
-			this.app.canvas.dataset.stoneGhost = '';
-			return before !== '';
+			return this.hideStoneGhost(occupied || this.paused);
 		}
 		const plainDark = this.state?.boardBackground === false && isDarkColor(this.theme.pageBg);
 		const key = side + ':' + this.cell + ':' + plainDark;
@@ -1266,11 +1293,50 @@ export class BoardRenderer {
 			changed = true;
 		}
 		const c = this.center(square)!;
-		if (this.stoneGhost.x !== c.x || this.stoneGhost.y !== c.y) changed = true;
-		this.stoneGhost.position.set(c.x, c.y);
+		const appearing = !this.stoneGhost.visible;
+		this.ghostTarget = { x: c.x, y: c.y };
+		this.ghostAlphaTarget = 1;
+		if (this.reducedMotion()) {
+			if (this.stoneGhost.x !== c.x || this.stoneGhost.y !== c.y) changed = true;
+			this.stoneGhost.position.set(c.x, c.y);
+			this.stoneGhost.alpha = 1;
+			this.ghostMotion = false;
+		} else {
+			if (appearing) {
+				this.stoneGhost.position.set(c.x, c.y);
+				this.stoneGhost.alpha = 0;
+			}
+			this.ghostMotion = true;
+			changed = true;
+			this.syncTicker();
+		}
 		this.stoneGhost.visible = true;
 		this.app.canvas.dataset.stoneGhost = after;
 		return changed;
+	}
+
+	private tickStoneGhost(dtMs: number): void {
+		if (!this.ghostMotion) return;
+		const dt = Math.min(Math.max(dtMs, 0), 64);
+		// tau 28ms reaches ~95% in about 85ms, independent of frame rate.
+		const k = 1 - Math.exp(-dt / 28);
+		if (this.ghostTarget) {
+			const dx = this.ghostTarget.x - this.stoneGhost.x;
+			const dy = this.ghostTarget.y - this.stoneGhost.y;
+			this.stoneGhost.position.set(this.stoneGhost.x + dx * k, this.stoneGhost.y + dy * k);
+		}
+		// tau 40ms fades in about 120ms.
+		const ka = 1 - Math.exp(-dt / 40);
+		this.stoneGhost.alpha += (this.ghostAlphaTarget - this.stoneGhost.alpha) * ka;
+		const dist = this.ghostTarget
+			? Math.hypot(this.ghostTarget.x - this.stoneGhost.x, this.ghostTarget.y - this.stoneGhost.y)
+			: 0;
+		if (dist < 0.35 && Math.abs(this.stoneGhost.alpha - this.ghostAlphaTarget) < 0.02) {
+			if (this.ghostTarget) this.stoneGhost.position.set(this.ghostTarget.x, this.ghostTarget.y);
+			this.stoneGhost.alpha = this.ghostAlphaTarget;
+			if (this.ghostAlphaTarget === 0) this.stoneGhost.visible = false;
+			this.ghostMotion = false;
+		}
 	}
 
 	private applyStoneAnimation(): void {
@@ -2040,7 +2106,12 @@ export class BoardRenderer {
 	private animating(): boolean {
 		const pulse = !!this.state?.checkedKing && !!this.state.intersections;
 		return (
-			!!this.stoneAnim || !!this.anim || this.flips.length > 0 || this.particles.length > 0 || pulse
+			!!this.stoneAnim ||
+			!!this.anim ||
+			this.flips.length > 0 ||
+			this.particles.length > 0 ||
+			this.ghostMotion ||
+			pulse
 		);
 	}
 
@@ -2058,6 +2129,7 @@ export class BoardRenderer {
 	private tick(dtMs: number): void {
 		this.time += dtMs;
 		if (this.stoneAnim) this.applyStoneAnimation();
+		this.tickStoneGhost(dtMs);
 		if (this.state?.checkedKing && this.state.intersections) {
 			this.checkPulseG.alpha = 0.55 + 0.45 * Math.sin(this.time * 0.007);
 		}

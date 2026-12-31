@@ -33,7 +33,8 @@ const fallback: Config = {
 	lang: 'vi',
 	scheme: 'system',
 	updates: 'open',
-	rules: '8'
+	rules: '8',
+	size: 9
 };
 
 describe('url config', () => {

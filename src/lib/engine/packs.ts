@@ -113,3 +113,14 @@ export function jieqiPack(): Pack {
 		base + 'pikajieqi.wasm'
 	]);
 }
+
+/** KataGo browser builds (MIT) for Cờ Vây, with the small b6c96 network (MIT). */
+export function katagoPack(): Pack {
+	const base = '/engines/go/';
+	return pack('go', 'katago', [
+		base + 'katago.mjs',
+		base + 'katago.wasm',
+		base + 'katago-relaxed.wasm',
+		base + 'model.bin.gz'
+	]);
+}

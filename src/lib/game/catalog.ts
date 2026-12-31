@@ -34,6 +34,13 @@ export const GAMES: readonly GameInfo[] = [
 		icon: 'checkers',
 		tagline: 'chooser.checkersTag',
 		isNew: true
+	},
+	{
+		type: 'go',
+		name: 'game.go',
+		icon: 'go',
+		tagline: 'chooser.goTag',
+		isNew: true
 	}
 ];
 

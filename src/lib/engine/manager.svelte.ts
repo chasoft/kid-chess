@@ -1,7 +1,7 @@
 import type { GameType } from '#lib/types.js';
 import type { EngineController } from './types.js';
 import { failure, type EngineStatus } from './status.js';
-import { devicePack, jieqiPack, rapfiPack, type Pack } from './packs.js';
+import { devicePack, jieqiPack, katagoPack, rapfiPack, type Pack } from './packs.js';
 
 /** Engines the manager owns. `jieqi` (Cờ Úp) is not a chooser game yet, so it is not in GAMES. */
 export type EngineId = GameType;
@@ -66,7 +66,8 @@ class EngineManager {
 		xiangqi: blank(),
 		jieqi: blank(),
 		gomoku: blank(),
-		checkers: blank()
+		checkers: blank(),
+		go: blank()
 	});
 	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
 	private listeners = new Set<Listener>();
@@ -85,6 +86,7 @@ class EngineManager {
 	pack(game: EngineId): Pack {
 		if (game === 'jieqi') return jieqiPack();
 		if (game === 'gomoku') return rapfiPack();
+		if (game === 'go') return katagoPack();
 		if (game === 'checkers')
 			return { game: 'checkers', id: 'rapid-draughts', version: '2.0.1', files: [] };
 		return devicePack(game);
@@ -104,15 +106,17 @@ class EngineManager {
 			this.setStatus(game, { phase: 'starting' });
 			const onStatus = (status: EngineStatus) => this.setStatus(game, status);
 			const e =
-				game === 'checkers'
-					? new (await import('./draughts.js')).DraughtsEngine(onStatus)
-					: game === 'gomoku'
-						? new (await import('./rapfi.js')).RapfiEngine(onStatus)
-						: game === 'jieqi'
-							? new (await import('./jieqi.js')).JieqiEngine(onStatus)
-							: game === 'xiangqi'
-								? new (await import('./pikafish.js')).PikafishController(onStatus)
-								: new (await import('./stockfish.js')).StockfishEngine(onStatus);
+				game === 'go'
+					? new (await import('./katago.js')).KatagoEngine(onStatus)
+					: game === 'checkers'
+						? new (await import('./draughts.js')).DraughtsEngine(onStatus)
+						: game === 'gomoku'
+							? new (await import('./rapfi.js')).RapfiEngine(onStatus)
+							: game === 'jieqi'
+								? new (await import('./jieqi.js')).JieqiEngine(onStatus)
+								: game === 'xiangqi'
+									? new (await import('./pikafish.js')).PikafishController(onStatus)
+									: new (await import('./stockfish.js')).StockfishEngine(onStatus);
 			await e.init();
 			const rec = this.records[game];
 			rec.source = e.source;

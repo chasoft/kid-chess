@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-AREAS=(static settings profiles play progress library engine update perf annotate jieqi mirror gomoku checkers)
+AREAS=(static settings profiles play progress library engine update perf annotate jieqi mirror gomoku checkers go)
 
 describe() {
 	case "$1" in
@@ -22,6 +22,7 @@ describe() {
 		mirror) echo "Mirror combined with Flip: chess, xiangqi and jieqi moves and annotations" ;;
 		gomoku) echo "Cờ ca rô (Gomoku): place stones, Rapfi reply, undo, hint, reload, five in a row, Progress" ;;
 		checkers) echo "Checkers (Cờ Đam): move, engine reply, forced capture, undo, hint, reload, 10×10 rules" ;;
+		go) echo "Go (Cờ Vây): place a stone, KataGo reply, pass, resign, scoring, 13×13" ;;
 	esac
 }
 

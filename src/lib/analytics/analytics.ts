@@ -137,7 +137,14 @@ export function summarize(games: readonly Game[]): Summary {
 
 /** Highest Beat Dad level the kid has beaten (won as bot opponent) per variant, 0 if none. */
 export function levelsBeaten(games: readonly Game[]): Record<GameType, number> {
-	const out: Record<GameType, number> = { chess: 0, xiangqi: 0, jieqi: 0, gomoku: 0, checkers: 0 };
+	const out: Record<GameType, number> = {
+		chess: 0,
+		xiangqi: 0,
+		jieqi: 0,
+		gomoku: 0,
+		checkers: 0,
+		go: 0
+	};
 	for (const g of games) {
 		if (g.mode === 'bot' && g.result === 'win' && g.botLevel) {
 			out[g.gameType] = Math.max(out[g.gameType], Math.min(6, g.botLevel));

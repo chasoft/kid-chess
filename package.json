@@ -47,6 +47,7 @@
 	},
 	"dependencies": {
 		"@pikafish-js/rules": "^1.0.0",
+		"@sabaki/go-board": "^1.5.0",
 		"canvas-confetti": "^1.9.4",
 		"chessops": "^0.15.2",
 		"dexie": "^4.4.7",

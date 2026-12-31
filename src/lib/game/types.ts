@@ -44,7 +44,9 @@ export type EndReason =
 	| 'five-in-a-row'
 	| 'board-full'
 	| 'no-moves'
-	| 'checkers-draw';
+	| 'checkers-draw'
+	| 'go-score'
+	| 'resign';
 
 export interface GameStatus {
 	over: boolean;

@@ -14,6 +14,7 @@ const pikaOut = join(root, 'static/engines/pikafish');
 const jieqiOut = join(root, 'static/engines/jieqi');
 const gomokuOut = join(root, 'static/engines/gomoku');
 const checkersOut = join(root, 'static/engines/checkers');
+const goOut = join(root, 'static/engines/go');
 
 const RELEASE = 'https://github.com/Maicarons/pikafish-js/releases/download/v1.0.0/';
 const NETWORKS = 'https://github.com/Maicarons/pikafish-js/releases/download/networks/';
@@ -199,6 +200,48 @@ if (!(await marcherReady())) {
 	const { rm } = await import('node:fs/promises');
 	await rm(archive);
 	if (!(await marcherReady())) throw new Error('Marcher files do not match their checksums');
+}
+
+// KataGo 1.18.2 browser builds (MIT) from web-katrain, plus the small b6c96 network from KataGo's tests.
+const WK =
+	'https://raw.githubusercontent.com/Sir-Teo/web-katrain/f0b22932552adda150ca7cf9b251934faef580bd/public/native/';
+const GO = [
+	[
+		'katago.mjs',
+		WK + 'katago.mjs',
+		'33c93aa74f7f660ff032fd2bb45e59b84c4716121b1f9320ceee6b61a24b8911'
+	],
+	[
+		'katago.wasm',
+		WK + 'katago.wasm',
+		'd91d76b410c87048b8637916cdcd9f91697484b1e846339dd7afef5c412a6876'
+	],
+	[
+		'katago-relaxed.wasm',
+		WK + 'katago-relaxed.wasm',
+		'a6a7823260d429dd9b96ff93469f17cdb680cece22b1cdf02175495b60ef10bb'
+	],
+	[
+		'NOTICE.txt',
+		WK + 'NOTICE.txt',
+		'69ec0c63c6d796c86a2c7bf63d27111abf0e93f5e5e92c9e5be9a96122416308'
+	],
+	[
+		'model.bin.gz',
+		'https://raw.githubusercontent.com/lightvector/KataGo/05561c53dee2a950c5213c9f3dbd999bc0a69f6a/cpp/tests/models/g170-b6c96-s175395328-d26788732.bin.gz',
+		'f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d'
+	]
+];
+
+await mkdir(goOut, { recursive: true });
+for (const [name, url, hash] of GO) {
+	const path = join(goOut, name);
+	if (await matches(path, hash)) continue;
+	const res = await fetch(url);
+	if (!res.ok) throw new Error('Could not download ' + name + ' (' + res.status + ')');
+	const data = Buffer.from(await res.arrayBuffer());
+	if (sha256(data) !== hash) throw new Error('Checksum mismatch for ' + name);
+	await writeFile(path, data);
 }
 
 console.log('engine assets ready in static/engines');

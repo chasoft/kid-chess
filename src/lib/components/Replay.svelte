@@ -165,7 +165,7 @@
 		<div class="head">
 			<strong class="title" data-testid="replay-title">{title}</strong>
 			<button type="button" class="btn" data-testid="replay-close" onclick={onclose}>
-				<Icon name="close" size={14} />
+				<Icon name={closeLabel ? 'arrow-left' : 'close'} size={14} />
 				<span>{closeLabel ?? t('replay.close')}</span>
 			</button>
 		</div>

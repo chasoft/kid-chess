@@ -109,7 +109,7 @@
 					oncancel?.();
 				}}
 			>
-				{t('pin.cancel')}
+				{t('pin.close')}
 			</button>
 		{:else}
 			<span></span>

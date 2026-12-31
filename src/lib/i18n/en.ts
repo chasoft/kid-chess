@@ -54,7 +54,7 @@ export const en = {
 	'lock.greeting': 'Hi {name}! Enter your PIN',
 	'lock.wrongPin': 'Wrong PIN, try again!',
 	'pin.enter': 'Enter PIN',
-	'pin.cancel': 'Cancel',
+	'pin.close': 'Close',
 	'pin.delete': 'Delete',
 	'pin.digits': '{count} of {total} digits',
 
@@ -236,7 +236,6 @@ export const en = {
 	'opp.hotseatTitle': 'Pass & Play on one screen',
 	'opp.hotseatText':
 		'Take turns playing with Dad, a sibling, or a friend on the same device. Undo, hints, and threat highlights are available whenever you want!',
-	'opp.cancel': 'Cancel',
 	'opp.start': 'Start Game',
 
 	'vi.title': "Computer's idea · {move}",
@@ -311,7 +310,8 @@ export const en = {
 	'profiles.favoriteGame': 'Favorite Game',
 	'profiles.nameRequired': 'Please type a name.',
 	'profiles.save': 'Save Profile',
-	'profiles.cancel': 'Cancel',
+	'profiles.close': 'Close',
+	'profiles.keep': 'Keep it',
 	'profiles.saved': 'Saved Players',
 	'profiles.empty':
 		'No profiles yet.\nTap New Profile to save your games and climb the Road to Dad!',

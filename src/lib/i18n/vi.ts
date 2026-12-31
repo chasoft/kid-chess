@@ -56,7 +56,7 @@ export const vi: Record<MessageKey, string> = {
 	'lock.greeting': 'Chào {name}! Nhập mã PIN của bạn',
 	'lock.wrongPin': 'Sai mã PIN, thử lại nhé!',
 	'pin.enter': 'Nhập mã PIN',
-	'pin.cancel': 'Hủy',
+	'pin.close': 'Đóng',
 	'pin.delete': 'Xóa',
 	'pin.digits': '{count} trên {total} chữ số',
 
@@ -238,7 +238,6 @@ export const vi: Record<MessageKey, string> = {
 	'opp.hotseatTitle': 'Chơi thay phiên trên một màn hình',
 	'opp.hotseatText':
 		'Luân phiên chơi với Ba, anh chị em hoặc bạn bè trên cùng một máy. Đi lại, gợi ý và tô sáng đe dọa luôn sẵn sàng khi bạn cần!',
-	'opp.cancel': 'Hủy',
 	'opp.start': 'Bắt đầu',
 
 	'vi.title': 'Ý tưởng của máy · {move}',
@@ -313,7 +312,8 @@ export const vi: Record<MessageKey, string> = {
 	'profiles.favoriteGame': 'Trò chơi yêu thích',
 	'profiles.nameRequired': 'Bạn hãy nhập tên nhé.',
 	'profiles.save': 'Lưu hồ sơ',
-	'profiles.cancel': 'Hủy',
+	'profiles.close': 'Đóng',
+	'profiles.keep': 'Không xoá',
 	'profiles.saved': 'Người chơi đã lưu',
 	'profiles.empty': 'Chưa có hồ sơ nào.\nChạm Hồ sơ mới để lưu ván đấu và chinh phục Đường tới Ba!',
 	'profiles.active': 'Đang dùng',

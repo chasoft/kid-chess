@@ -291,7 +291,7 @@
 							editingId = null;
 						}}
 					>
-						{t('profiles.cancel')}
+						{t('profiles.close')}
 					</button>
 				</div>
 			</section>
@@ -371,7 +371,7 @@
 										{t('profiles.confirmDelete')}
 									</button>
 									<button type="button" class="btn" onclick={() => (confirmDelete = null)}>
-										{t('profiles.cancel')}
+										{t('profiles.keep')}
 									</button>
 								{:else}
 									<button

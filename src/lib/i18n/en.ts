@@ -58,7 +58,9 @@ export const en = {
 	'pin.delete': 'Delete',
 	'pin.digits': '{count} of {total} digits',
 
-	'update.updated': 'aChess updated!',
+	'update.celebrateTitle': 'aChess just got better!',
+	'update.version': 'Version {version}',
+	'update.keepPlaying': 'Keep playing',
 	'update.failed': 'Update failed',
 	'update.dismiss': 'Dismiss',
 	'update.available': 'New version',

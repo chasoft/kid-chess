@@ -218,7 +218,6 @@ export class BoardRenderer {
 	/** Cờ Úp: squares whose piece just turned face up. */
 	private flips: { square: string; start: number }[] = [];
 	private particles: Particle[] = [];
-	private celebrated = false;
 	private time = 0;
 
 	private press: { square: string; x: number; y: number; id: number; dragging: boolean } | null =
@@ -389,11 +388,6 @@ export class BoardRenderer {
 				if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.burst(at, false);
 			}
 		}
-		if (prev && !prev.over && next.over && next.checkedKing && !this.celebrated) {
-			this.celebrated = true;
-			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.confetti();
-		}
-		if (!next.over) this.celebrated = false;
 		this.placePieces();
 		this.syncTicker();
 	}
@@ -1398,23 +1392,6 @@ export class BoardRenderer {
 				size: Math.max(3, this.cell * 0.09),
 				gravity: 240,
 				spin: 0
-			});
-		}
-	}
-
-	private confetti(): void {
-		for (let i = 0; i < 48; i++) {
-			this.particles.push({
-				x: Math.random() * this.width,
-				y: -10 - Math.random() * 40,
-				vx: (Math.random() - 0.5) * 90,
-				vy: 70 + Math.random() * 140,
-				life: 0,
-				max: 1500 + Math.random() * 700,
-				color: CONFETTI[i % CONFETTI.length],
-				size: Math.max(4, this.cell * 0.12),
-				gravity: 160,
-				spin: (Math.random() - 0.5) * 6
 			});
 		}
 	}

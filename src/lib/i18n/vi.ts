@@ -60,7 +60,9 @@ export const vi: Record<MessageKey, string> = {
 	'pin.delete': 'Xóa',
 	'pin.digits': '{count} trên {total} chữ số',
 
-	'update.updated': 'Đã cập nhật aChess!',
+	'update.celebrateTitle': 'aChess vừa được nâng cấp!',
+	'update.version': 'Bản {version}',
+	'update.keepPlaying': 'Chơi tiếp',
 	'update.failed': 'Cập nhật thất bại',
 	'update.dismiss': 'Đóng',
 	'update.available': 'Có bản mới',

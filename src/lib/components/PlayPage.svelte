@@ -1813,7 +1813,11 @@
 							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
 						/>{/if}
 					{#if styleOpen}
-						<StylePopover game={game.gameType} onclose={() => (styleOpen = false)} />
+						<StylePopover
+							game={game.gameType}
+							anchor={boardWrap}
+							onclose={() => (styleOpen = false)}
+						/>
 					{/if}
 				</div>
 			</div>

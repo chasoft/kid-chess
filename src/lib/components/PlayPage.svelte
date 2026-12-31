@@ -71,6 +71,7 @@
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import StylePopover from '#lib/components/StylePopover.svelte';
 	import { celebrate } from '#lib/celebration.js';
 	import { trapDialog } from '#lib/dialog.js';
 	import {
@@ -389,6 +390,70 @@
 		}
 	}
 
+	let styleOpen = $state(false);
+	let boardWrap: HTMLDivElement | undefined = $state();
+	let pressTimer: ReturnType<typeof setTimeout> | undefined;
+	let pressStart: { x: number; y: number; id: number } | null = null;
+	let suppressTap = false;
+
+	function onBoardContextMenu(event: MouseEvent) {
+		event.preventDefault();
+		if (annotate) return;
+		styleOpen = true;
+	}
+
+	function clearPress() {
+		clearTimeout(pressTimer);
+		pressTimer = undefined;
+		pressStart = null;
+	}
+
+	$effect(() => {
+		const wrap = boardWrap;
+		if (!wrap) return;
+		const down = (event: PointerEvent) => {
+			suppressTap = false;
+			if (event.pointerType === 'mouse' || annotate || styleOpen) return;
+			if (event.button !== 0) return;
+			pressStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+			clearTimeout(pressTimer);
+			pressTimer = setTimeout(() => {
+				if (!pressStart || annotate) return;
+				suppressTap = true;
+				styleOpen = true;
+			}, 500);
+		};
+		const move = (event: PointerEvent) => {
+			if (!pressStart || event.pointerId !== pressStart.id) return;
+			if (Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > 8) clearPress();
+		};
+		const up = (event: PointerEvent) => {
+			clearPress();
+			if (!suppressTap) return;
+			event.stopPropagation();
+			event.preventDefault();
+		};
+		const click = (event: MouseEvent) => {
+			if (!suppressTap) return;
+			suppressTap = false;
+			event.stopPropagation();
+			event.preventDefault();
+		};
+		wrap.addEventListener('pointerdown', down);
+		wrap.addEventListener('pointermove', move);
+		wrap.addEventListener('pointerup', up, true);
+		wrap.addEventListener('click', click, true);
+		wrap.addEventListener('pointercancel', clearPress);
+		return () => {
+			clearPress();
+			wrap.removeEventListener('pointerdown', down);
+			wrap.removeEventListener('pointermove', move);
+			wrap.removeEventListener('pointerup', up, true);
+			wrap.removeEventListener('click', click, true);
+			wrap.removeEventListener('pointercancel', clearPress);
+		};
+	});
+
 	function leaveFocus() {
 		void setFocusMode(false);
 		if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -397,7 +462,12 @@
 	onMount(() => {
 		// Esc leaves focus mode on desktop.
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape' && focusMode.on && !document.querySelector('dialog[open]'))
+			if (
+				e.key === 'Escape' &&
+				focusMode.on &&
+				!document.querySelector('dialog[open]') &&
+				!document.querySelector('[data-testid=style-popover]')
+			)
 				leaveFocus();
 		};
 		window.addEventListener('keydown', onKey);
@@ -1723,7 +1793,11 @@
 				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live-region">
 					{liveText}
 				</div>
-				<div class={['board-wrap', { xq: xiangqiLike }]}>
+				<div
+					class={['board-wrap', { xq: xiangqiLike }]}
+					bind:this={boardWrap}
+					oncontextmenu={onBoardContextMenu}
+				>
 					{#if restored}<Board
 							{active}
 							board={boardState}
@@ -1738,6 +1812,9 @@
 							onnoteremove={noteRemove}
 							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
 						/>{/if}
+					{#if styleOpen}
+						<StylePopover game={game.gameType} onclose={() => (styleOpen = false)} />
+					{/if}
 				</div>
 			</div>
 
@@ -2972,6 +3049,7 @@
 	}
 
 	.board-wrap {
+		position: relative;
 		flex: 0 0 auto;
 		width: min(calc(100cqw - var(--eval-gutter)), 100cqh);
 		height: min(calc(100cqw - var(--eval-gutter)), 100cqh);

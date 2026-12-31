@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxOption from './CheckboxOption.svelte';
 	import { LEVELS } from '#lib/engine/levels.js';
 	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import type { Side } from '#lib/game/types.js';
@@ -182,34 +183,20 @@
 					</div>
 
 					<div class="bot-options">
-						<label class="human-toggle">
-							<input
-								type="checkbox"
-								data-testid="human-toggle"
-								aria-labelledby="opp-human-label"
-								aria-describedby="opp-human-hint"
-								checked={config.human}
-								onchange={(e) => void setConfig({ human: e.currentTarget.checked })}
-							/>
-							<span class="option-text">
-								<span id="opp-human-label">{t('opp.human')}</span>
-								<span class="option-hint" id="opp-human-hint">{t('opp.humanHint')}</span>
-							</span>
-						</label>
-						<label class="human-toggle">
-							<input
-								type="checkbox"
-								data-testid="talk-toggle"
-								aria-labelledby="opp-talk-label"
-								aria-describedby="opp-talk-hint"
-								checked={config.talk}
-								onchange={(e) => void setConfig({ talk: e.currentTarget.checked })}
-							/>
-							<span class="option-text">
-								<span id="opp-talk-label">{t('opp.talk')}</span>
-								<span class="option-hint" id="opp-talk-hint">{t('opp.talkHint')}</span>
-							</span>
-						</label>
+						<CheckboxOption
+							testid="human-toggle"
+							label={t('opp.human')}
+							hint={t('opp.humanHint')}
+							checked={config.human}
+							onchange={(checked: boolean) => void setConfig({ human: checked })}
+						/>
+						<CheckboxOption
+							testid="talk-toggle"
+							label={t('opp.talk')}
+							hint={t('opp.talkHint')}
+							checked={config.talk}
+							onchange={(checked: boolean) => void setConfig({ talk: checked })}
+						/>
 					</div>
 				{:else}
 					<div class="hotseat-card">
@@ -403,35 +390,7 @@
 	.bot-options {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-	}
-	.human-toggle {
-		display: flex;
-		align-items: flex-start;
-		gap: 8px;
-		font-size: 14px;
-		font-weight: 650;
-		line-height: 20px;
-		cursor: pointer;
-	}
-	.human-toggle input {
-		width: 18px;
-		height: 18px;
-		margin: 1px 0 0;
-		flex-shrink: 0;
-		accent-color: var(--accent);
-	}
-	.option-text {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-	.option-hint {
-		font-size: 12.5px;
-		font-weight: 400;
-		line-height: 1.4;
-		color: var(--muted);
+		gap: 4px;
 	}
 	.side-label {
 		font-weight: 700;

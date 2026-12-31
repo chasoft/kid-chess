@@ -14,6 +14,8 @@ export interface EngineInfoCard {
 	files: string[];
 	license: string;
 	source: string;
+	/** A second project this game's engine relies on. */
+	also?: { name: string; source: string };
 }
 
 const PIKAFISH = '/engines/pikafish/';
@@ -79,7 +81,8 @@ export function engineCards(): EngineInfoCard[] {
 			mode: 'single',
 			files: [],
 			license: 'MIT',
-			source: 'https://github.com/loks0n/rapid-draughts'
+			source: 'https://github.com/Stermere/Checkers-Engine',
+			also: { name: 'rapid-draughts', source: 'https://github.com/loks0n/rapid-draughts' }
 		}
 	];
 }

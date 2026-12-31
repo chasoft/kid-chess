@@ -169,6 +169,10 @@
 						<a href={engine.source} target="_blank" rel="noreferrer">
 							{t('engine.source')}<Icon name="arrow-right" size={12} />
 						</a>
+						{#if engine.also}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external site -->
+							<a href={engine.also.source} target="_blank" rel="noreferrer">{engine.also.name}</a>
+						{/if}
 					</dd>
 				</div>
 			</dl>

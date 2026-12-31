@@ -447,6 +447,11 @@ PY
 	expect "fresh / shows the game chooser" "!!document.querySelector('[data-testid=game-chooser]') && !document.querySelector('[data-testid=board-canvas]') && document.querySelector('[data-testid=choose-chess]').textContent.includes('Cờ Vua') && document.querySelector('[data-testid=choose-xiangqi]').textContent.includes('Cờ Tướng')"
 	expect "game chooser shows the app version in view" "(() => { const v=document.querySelector('[data-testid=app-version]'); return / \\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(v.textContent) && v.getBoundingClientRect().bottom <= innerHeight; })()"
 	expect "chooser has no page scrollbar at 1280x800" "document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1"
+	ab click "[data-testid=chooser-lang-en]" >/dev/null 2>&1
+	sleep 0.4
+	expect "chooser language toggle changes copy and URL lang" "document.querySelector('[data-testid=game-chooser] .lead').textContent.trim() === 'Choose a game' && new URLSearchParams(location.search).get('lang') === 'en' && document.querySelector('[data-testid=chooser-lang-en]').getAttribute('aria-pressed') === 'true'"
+	ab click "[data-testid=chooser-lang-vi]" >/dev/null 2>&1
+	sleep 0.4
 	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.5

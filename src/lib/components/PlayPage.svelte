@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
 	import { moveKey, scrollMoveIntoView } from '#lib/move-navigation.js';
 	import { page } from '$app/state';
 	import {
@@ -205,6 +204,9 @@
 	let hintArrow = $state<{ from: string; to: string } | null>(null);
 	let thinkingArrow = $state<{ from: string; to: string } | null>(null);
 	const showThinkingArrow = $derived(config.think);
+	$effect(() => {
+		if (!showThinkingArrow) thinkingArrow = null;
+	});
 
 	type Mode = 'bot' | 'hotseat';
 	const mode = $derived<Mode>(config.play === 'local' ? 'hotseat' : 'bot');
@@ -2041,46 +2043,15 @@
 			</div>
 
 			<!-- 3. Coach Strip -->
-			<div class="panel-section coach-section" data-testid="coach">
-				<button
-					type="button"
-					class="btn btn-primary hint-btn"
-					data-testid="hint"
-					onclick={showHint}
-					disabled={displayStatus.over || botTurn}
-					title={t('play.hintTitle')}
-				>
-					<Icon name="hint" size={15} />
-					<span>{t('play.hint')}</span>
-				</button>
-				{#if !gomoku}<div class="show-board">
-						<div class="show-board-title">{t('play.showOnBoard')}</div>
-						{#if !jieqi}<CheckboxOption
-								testid="threats"
-								label={t('play.showThreats')}
-								hint={t('play.showThreatsHint')}
-								checked={showThreats}
-								onchange={(checked: boolean) => void setConfig({ threats: checked })}
-							/>{/if}
-						<CheckboxOption
-							testid="toggle-thinking-arrow"
-							label={t('play.showIdea')}
-							hint={t('play.showIdeaHint')}
-							checked={showThinkingArrow}
-							onchange={(checked: boolean) => {
-								void setConfig({ think: checked });
-								if (checked) thinkingArrow = null;
-							}}
-						/>
-					</div>{/if}
-				{#if !plain || hintTip}<div class="coach-tip" data-testid="move-badge">
+			{#if !plain || hintTip}<div class="panel-section coach-section" data-testid="coach">
+					<div class="coach-tip" data-testid="move-badge">
 						{#if hintTip}
 							<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
 						{:else if !plain}
 							{latestBadge}
 						{/if}
-					</div>{/if}
-			</div>
+					</div>
+				</div>{/if}
 
 			{#if xiangqiLike}
 				<details class="xq-guide" data-testid="xiangqi-legend">
@@ -2312,12 +2283,13 @@
 				<button
 					type="button"
 					class="btn"
-					data-testid="annotate-toggle"
-					aria-pressed={annotate}
-					onclick={() => void setConfig({ annotate: !annotate })}
+					data-testid="hint"
+					onclick={showHint}
+					disabled={displayStatus.over || botTurn}
+					title={t('play.hintTitle')}
 				>
-					<Icon name="pencil" size={15} />
-					<span>{t('note.title')}</span>
+					<Icon name="hint" size={15} />
+					<span>{t('play.hint')}</span>
 				</button>
 				<button
 					type="button"
@@ -2328,6 +2300,30 @@
 				>
 					<Icon name={viewingHistory ? 'skip-forward' : 'undo'} size={15} />
 					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="focus-toggle"
+					aria-pressed={focusMode.on}
+					onclick={() => enterFocus()}
+				>
+					<Icon name="maximize" size={15} />
+					<span>{t('play.focus')}</span>
+				</button>
+				<button type="button" class="btn btn-primary" data-testid="new-game" onclick={newGame}>
+					<Icon name="refresh" size={15} />
+					<span>{t('play.new')}</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="annotate-toggle"
+					aria-pressed={annotate}
+					onclick={() => void setConfig({ annotate: !annotate })}
+				>
+					<Icon name="pencil" size={15} />
+					<span>{t('note.title')}</span>
 				</button>
 				<button
 					type="button"
@@ -2347,20 +2343,6 @@
 				>
 					<Icon name="mirror" size={15} />
 					<span>{t('play.mirror')}</span>
-				</button>
-				<button
-					type="button"
-					class="btn"
-					data-testid="focus-toggle"
-					aria-pressed={focusMode.on}
-					onclick={() => enterFocus()}
-				>
-					<Icon name="maximize" size={15} />
-					<span>{t('play.focus')}</span>
-				</button>
-				<button type="button" class="btn btn-primary" data-testid="new-game" onclick={newGame}>
-					<Icon name="refresh" size={15} />
-					<span>{t('play.new')}</span>
 				</button>
 			</div>
 		</aside>
@@ -3113,29 +3095,6 @@
 		text-overflow: ellipsis;
 	}
 
-	.hint-btn {
-		width: 100%;
-		min-height: 40px;
-		border-radius: 6px;
-		font-weight: 800;
-	}
-
-	.show-board {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 8px 10px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface-2);
-	}
-
-	.show-board-title {
-		font-size: 12px;
-		font-weight: 800;
-		color: var(--muted);
-	}
-
 	.coach-tip {
 		padding: 7px 10px;
 		border-radius: 6px;
@@ -3442,8 +3401,9 @@
 
 	.action-footer {
 		display: grid;
-		grid-template-columns: repeat(2, 1fr);
-		gap: 8px;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		grid-auto-rows: 1fr;
+		gap: 6px;
 		flex-shrink: 0;
 	}
 
@@ -3452,9 +3412,27 @@
 		background: var(--surface);
 	}
 	.action-footer .btn {
-		min-height: 38px;
+		grid-column: span 3;
+		min-width: 0;
+		min-height: 42px;
 		font-size: 13px;
-		padding: 0 8px;
+		padding: 6px 8px;
+		border-radius: 6px;
+	}
+	.action-footer .btn[data-testid='annotate-toggle'],
+	.action-footer .btn[data-testid='flip'],
+	.action-footer .btn[data-testid='mirror'] {
+		grid-column: span 2;
+		padding-left: 4px;
+		padding-right: 4px;
+		gap: 4px;
+	}
+	@media (max-width: 899px), (pointer: coarse) {
+		.action-footer .btn {
+			min-height: var(--btn-height-touch);
+			padding: 8px 4px;
+			gap: 5px;
+		}
 	}
 
 	/* ---------- Post-Game Summary Overlay ---------- */
@@ -3658,6 +3636,7 @@
 		.play-panel.annotating .history-table {
 			max-height: 64px;
 		}
+		.coach-section,
 		.coach-tip {
 			display: none;
 		}
@@ -3690,7 +3669,6 @@
 			font-size: 11.5px;
 		}
 		.action-footer .btn {
-			min-height: 34px;
 			font-size: 12px;
 		}
 	}

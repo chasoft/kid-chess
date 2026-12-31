@@ -163,9 +163,21 @@ browser_start settings
 	ab click "[data-testid=flip]" >/dev/null 2>&1
 	sleep 0.4
 	expect "flip writes flip into the URL" "location.search.includes('flip=1') && document.querySelector('[data-testid=board-canvas]').dataset.flipped === 'true'"
+	ab open "$BASE/settings?game=chess&lang=en" >/dev/null 2>&1
+	ab wait "[data-testid=board-display-setting]" >/dev/null 2>&1
+	expect "settings thinking arrow defaults on" "document.querySelector('[data-testid=toggle-thinking-arrow]')?.checked === true"
 	ab click "[data-testid=threats]" >/dev/null 2>&1
 	sleep 0.3
 	expect "threats toggle writes threats into the URL" "location.search.includes('threats=1')"
+	ab click "[data-testid=toggle-thinking-arrow]" >/dev/null 2>&1
+	sleep 0.3
+	expect "thinking arrow toggle writes think into the URL" "location.search.includes('think=0')"
+	ab open "$BASE/settings?game=jieqi&lang=en" >/dev/null 2>&1
+	ab wait "[data-testid=board-display-setting]" >/dev/null 2>&1
+	expect "jieqi settings show only the thinking arrow option" "!document.querySelector('[data-testid=threats]') && !!document.querySelector('[data-testid=toggle-thinking-arrow]')"
+	ab open "$BASE/settings?game=gomoku&lang=en" >/dev/null 2>&1
+	ab wait "[data-testid=language-section]" >/dev/null 2>&1
+	expect "gomoku settings hide board display options" "!document.querySelector('[data-testid=threats]') && !document.querySelector('[data-testid=toggle-thinking-arrow]')"
 	ab open "$BASE/?game=nope&level=99&lang=zz&scheme=purple" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.6

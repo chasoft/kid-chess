@@ -61,3 +61,32 @@ export function t(key: MessageKey, vars?: Vars): string {
 export function tDynamic(key: string, fallback = key): string {
 	return key in en ? t(key as MessageKey) : fallback;
 }
+
+/** Translate a message into text and structured values, keeping the locale's word order. */
+export function tParts<T extends object>(
+	key: MessageKey,
+	vars: Record<string, string | number | T>
+): ({ text: string } | { move: T })[] {
+	const template = MESSAGES[i18n.locale][key] ?? en[key] ?? key;
+	const parts: ({ text: string } | { move: T })[] = [];
+	let last = 0;
+	const add = (text: string) => {
+		if (!text) return;
+		const prev = parts[parts.length - 1];
+		if (prev && 'text' in prev) prev.text += text;
+		else parts.push({ text });
+	};
+	for (const match of template.matchAll(/\{(\w+)\}/g)) {
+		const index = match.index ?? 0;
+		add(template.slice(last, index));
+		const name = match[1];
+		if (name in vars) {
+			const value = vars[name];
+			if (typeof value === 'object') parts.push({ move: value });
+			else add(String(value));
+		} else add(match[0]);
+		last = index + match[0].length;
+	}
+	add(template.slice(last));
+	return parts;
+}

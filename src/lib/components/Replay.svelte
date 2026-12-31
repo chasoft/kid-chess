@@ -23,6 +23,8 @@
 	import MoveList from '#lib/components/MoveList.svelte';
 	import { moveKey } from '#lib/move-navigation.js';
 	import Icon from '#lib/components/Icon.svelte';
+	import MoveBadge from '#lib/components/MoveBadge.svelte';
+	import { numberedMove } from '#lib/move-text.js';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -206,7 +208,7 @@
 			{#if at === 0}
 				{t('replay.start')}
 			{:else}
-				{Math.ceil(at / 2)}. {frame.side === 'b' ? '… ' : ''}{frame.label}
+				<MoveBadge move={numberedMove(frame.label, at, frame.side, point?.quality)} />
 				{#if point?.quality}
 					· {t(('quality.' + point.quality) as MessageKey)}
 				{/if}

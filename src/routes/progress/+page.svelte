@@ -11,6 +11,9 @@
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import MoveBadge from '#lib/components/MoveBadge.svelte';
+	import MoveText from '#lib/components/MoveText.svelte';
+	import { numberedMove, type MoveData, type TextPart } from '#lib/move-text.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
 	import { watchSegmentFit } from '#lib/fit-segmented.js';
 	import {
@@ -26,7 +29,7 @@
 	import type { EvalPoint } from '#lib/analytics/analytics.js';
 	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
-	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import { i18n, t, tParts, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
 
@@ -182,6 +185,18 @@
 		if (!name) return t('chart.moveN', { n: Math.ceil(ply / 2) });
 		return Math.ceil(ply / 2) + (black ? '… ' : '. ') + name;
 	}
+	function moveData(ply: number, alternative?: string): MoveData {
+		const f = pickedFrames[ply];
+		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
+		const name = alternative ?? (f?.label || (uci ? '(' + uci + ')' : ''));
+		const quality = alternative ? 'best' : picked?.evals.find((e) => e.ply === ply)?.quality;
+		if (!name)
+			return { label: t('chart.moveN', { n: Math.ceil(ply / 2) }), quality, selectPly: ply };
+		return numberedMove(name, ply, f?.side, quality, alternative ? undefined : ply);
+	}
+	function storyMove(key: 'chart.turned' | 'chart.slips', ply: number): TextPart[] {
+		return tParts(key, { move: moveData(ply) });
+	}
 	function slipDrop(e: EvalPoint) {
 		const before = picked?.evals.find((b) => b.ply === e.ply - 1);
 		return (
@@ -189,9 +204,9 @@
 			kidEval(e, picked?.playerSide ?? 'w')
 		);
 	}
-	const story = $derived.by(() => {
-		if (!picked) return '';
-		if (!picked.evals.some((e) => e.quality)) return t('chart.noAnalysis');
+	const story = $derived.by((): TextPart[] => {
+		if (!picked) return [];
+		if (!picked.evals.some((e) => e.quality)) return [{ text: t('chart.noAnalysis') }];
 		const side = picked.playerSide;
 		const points = [...picked.evals].sort((a, b) => a.ply - b.ply);
 		let worst: { ply: number; drop: number } | null = null;
@@ -201,13 +216,13 @@
 			const drop = (before ? kidEval(before, side) : 0) - kidEval(e, side);
 			if (drop >= 150 && (!worst || drop > worst.drop)) worst = { ply: e.ply, drop };
 		}
-		if (worst) return t('chart.turned', { move: moveLabel(worst.ply) });
+		if (worst) return storyMove('chart.turned', worst.ply);
 		if (mistakes.length) {
 			const top = [...mistakes].sort((a, b) => slipDrop(b) - slipDrop(a))[0];
-			return t('chart.slips', { move: moveLabel(top.ply) });
+			return storyMove('chart.slips', top.ply);
 		}
-		if (picked.result === 'win') return t('chart.steadyWin');
-		return t('chart.noTurn');
+		if (picked.result === 'win') return [{ text: t('chart.steadyWin') }];
+		return [{ text: t('chart.noTurn') }];
 	});
 	function openReplayAt(ply: number) {
 		replayAt = ply;
@@ -466,7 +481,9 @@
 								{t('progress.backToTrend')}
 							</button>
 						</div>
-						<p class="story" data-testid="chart-story">{story}</p>
+						<p class="story" data-testid="chart-story">
+							<MoveText parts={story} onselect={(ply: number) => (markPly = ply)} />
+						</p>
 						<div class="chart-box game-chart">
 							<EvalGraph
 								evals={picked.evals}
@@ -521,10 +538,14 @@
 						{#if marked}
 							<div class="mark-detail" data-testid="chart-detail">
 								<p>
-									<b>{moveLabel(marked.ply)}</b>
+									<MoveBadge move={moveData(marked.ply)} onselect={openReplayAt} />
 									· {t(('chart.what.' + marked.quality) as 'chart.what.mistake')}
 									{#if marked.bestMove}
-										{t('chart.better', { move: marked.bestMove })}
+										<MoveText
+											parts={tParts('chart.better', {
+												move: moveData(marked.ply, marked.bestMove)
+											})}
+										/>
 									{/if}
 								</p>
 								<button type="button" class="btn small" onclick={() => openReplayAt(marked.ply)}>

@@ -6,7 +6,9 @@
 	import type { PlayedMove } from '#lib/game/types.js';
 	import { formatPvFromMoves, type PvStep } from '#lib/game/variations.js';
 	import type { GameType } from '#lib/types.js';
-	import { t } from '#lib/i18n/index.svelte.js';
+	import { t, tParts } from '#lib/i18n/index.svelte.js';
+	import MoveText from './MoveText.svelte';
+	import { numberedMove } from '#lib/move-text.js';
 	import Icon from './Icon.svelte';
 
 	let {
@@ -401,7 +403,15 @@
 				<div class="vi-title">
 					<Icon name="branch" size={18} />
 					<div>
-						<h2>{t('vi.title', { move: moveLabel })}</h2>
+						<h2>
+							<MoveText
+								parts={tParts('vi.title', {
+									move: actualMove
+										? numberedMove(actualMove.label, ply, actualMove.side)
+										: { label: moveLabel }
+								})}
+							/>
+						</h2>
 						<p class="muted">{t('vi.subtitle')}</p>
 					</div>
 				</div>

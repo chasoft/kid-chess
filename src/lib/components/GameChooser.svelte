@@ -349,7 +349,7 @@
 		display: inline-flex;
 		gap: 4px;
 		padding: 3px;
-		height: var(--btn-height);
+		height: var(--btn-height-touch);
 		margin-left: auto;
 		box-sizing: border-box;
 		border-radius: 8px;
@@ -545,7 +545,7 @@
 	.list {
 		flex: 0 1 auto;
 		min-height: 0;
-		width: min(1200px, 100%);
+		width: min(720px, 100%);
 		margin-top: auto;
 		overflow-y: auto;
 		display: flex;

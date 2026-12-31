@@ -3,6 +3,7 @@
 	import { keepParams } from '#lib/url-config.svelte.js';
 	import { writeConfig } from '#lib/url-config.js';
 	import { replaceState } from '$app/navigation';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liveQuery } from 'dexie';
@@ -90,7 +91,7 @@
 		sectionTabs.some((s) => s.id === sectionParam) ? (sectionParam as Section) : 'training'
 	);
 	function setSection(id: Section) {
-		const q = new URLSearchParams(page.url.searchParams.toString());
+		const q = new SvelteURLSearchParams(page.url.searchParams.toString());
 		q.set('section', id);
 		sectionChoice = id;
 		void replaceState(resolve(('/progress?' + q.toString()) as '/progress'), {});

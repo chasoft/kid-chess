@@ -1172,6 +1172,10 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	--corner-dir: to bottom;
 	left: 100%;
 }
+.tabbar .tab:first-child[aria-current='page']::before,
+.tabbar .tab:last-child[aria-current='page']::after {
+	display: none;
+}
 
 @media (min-width: 900px) {
 	.rail {

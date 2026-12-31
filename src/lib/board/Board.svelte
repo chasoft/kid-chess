@@ -9,7 +9,7 @@
 		xiangqiPieceDataUrl
 	} from './xiangqi-styles.js';
 	import type { PieceView } from '#lib/game/types.js';
-	import type { Mark, Note, NoteColor } from '#lib/annotate/model.js';
+	import { NOTE_COLOR_HEX, type Mark, type Note, type NoteColor } from '#lib/annotate/model.js';
 
 	let {
 		board: view,
@@ -174,6 +174,17 @@
 	$effect(() => {
 		renderer?.setPaused(!active);
 	});
+
+	/** Solid circle in the annotation colour, with a white outline and a thin dark ring. */
+	function annotationCursor(color: NoteColor) {
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">' +
+			'<circle cx="12" cy="12" r="10" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="1"/>' +
+			'<circle cx="12" cy="12" r="9" fill="' +
+			NOTE_COLOR_HEX[color] +
+			'" stroke="#fff" stroke-width="2"/></svg>';
+		return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 12 12, crosshair';
+	}
 </script>
 
 <div
@@ -182,6 +193,7 @@
 	data-testid="board-host"
 	role="img"
 	aria-label={t('board.label')}
+	style:cursor={annotate ? annotationCursor(noteColor) : undefined}
 >
 	{#if !renderer && !failed}
 		<!-- Starting position drawn with DOM/SVG until the Pixi board is ready; same geometry, no jump. -->

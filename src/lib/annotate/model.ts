@@ -6,6 +6,14 @@
 export const NOTE_COLORS = ['green', 'red', 'blue', 'yellow'] as const;
 export type NoteColor = (typeof NOTE_COLORS)[number];
 
+/** Annotation palette colours, shared by the tools, the drawn notes and the cursor. */
+export const NOTE_COLOR_HEX: Record<NoteColor, string> = {
+	green: '#16a34a',
+	red: '#e11d48',
+	blue: '#2563eb',
+	yellow: '#f59e0b'
+};
+
 export const MARKS = [
 	'circle',
 	'star',

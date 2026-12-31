@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { NOTE_COLORS, type Mark, type Note, type NoteColor } from './model.js';
+	import { NOTE_COLORS, NOTE_COLOR_HEX, type Mark, type Note, type NoteColor } from './model.js';
 	import { noteTool } from './session.svelte.js';
 
 	let {
@@ -25,12 +25,7 @@
 	} = $props();
 
 	const FILES = 'abcdefghi';
-	const COLOR: Record<NoteColor, string> = {
-		green: '#16a34a',
-		red: '#e11d48',
-		blue: '#2563eb',
-		yellow: '#f59e0b'
-	};
+	const COLOR = NOTE_COLOR_HEX;
 
 	interface Geom {
 		left: number;

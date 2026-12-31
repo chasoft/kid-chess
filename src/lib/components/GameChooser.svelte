@@ -272,16 +272,13 @@
 		color: #fff;
 		text-align: left;
 		box-shadow: var(--shadow);
-		transition:
-			transform 0.16s ease,
-			box-shadow 0.16s ease;
+		transition: box-shadow 0.16s ease;
 	}
 	.choice:hover {
-		transform: translateY(-3px);
 		box-shadow: var(--shadow-lg);
 	}
 	.choice:active {
-		transform: translateY(-1px) scale(0.99);
+		box-shadow: var(--shadow);
 	}
 	.choice:focus-visible {
 		outline: 2px solid var(--accent);

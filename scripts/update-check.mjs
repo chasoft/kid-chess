@@ -232,11 +232,13 @@ try {
 	await sleep(300);
 	report('popover opens', await has(tab, '[data-testid=update-popover]'));
 	const popText = await tab.ev(
-		"(() => { const p = document.querySelector('[data-testid=update-popover]'); if (!p) return ''; return p.innerText + ' ' + [...p.querySelectorAll('[title]')].map((el) => el.title).join(' '); })()"
+		"(() => { const cur = document.querySelector('[data-testid=update-current]'); const next = document.querySelector('[data-testid=update-next]'); return (cur?.textContent ?? '').replace(/\\s+/g, '') + '|' + (cur?.title ?? '') + '|' + (next?.textContent ?? '').trim() + '|' + (next?.title ?? ''); })()"
 	);
 	report(
 		'popover names the new version',
-		popText.includes(releases.b.version),
+		popText.split('|')[1] === releases.a.version &&
+			popText.split('|')[3] === releases.b.version &&
+			popText.split('|')[0].includes(releases.a.version),
 		popText.replace(/\s+/g, ' ')
 	);
 	await click(tab, '[data-testid=update-later]');

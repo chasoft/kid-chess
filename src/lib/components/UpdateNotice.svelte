@@ -4,6 +4,7 @@
 	import { config } from '#lib/url-config.svelte.js';
 	import { t, i18n } from '#lib/i18n/index.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
+	import { versionDiff } from '#lib/version-diff.js';
 	import type { IconName } from '#lib/components/Icon.svelte';
 
 	let { where }: { where: 'phone' | 'desktop' } = $props();
@@ -51,10 +52,7 @@
 		};
 	});
 
-	function shortVersion(value: string): string {
-		const cut = value.lastIndexOf('-');
-		return cut >= 0 ? value.slice(cut + 1) : value;
-	}
+	const diff = $derived(versionDiff(version, pwa.nextVersion?.version ?? version));
 </script>
 
 <svelte:window onpointerdown={onWindow} onkeydown={onKey} />
@@ -106,12 +104,14 @@
 				<div class="popover-body">
 					<div class="versions">
 						<span class="badge old" title={version} data-testid="update-current">
-							{shortVersion(version)}
+							{#if diff.prefix}<span class="same">{diff.prefix}</span>{/if}<span class="changed">
+								{diff.changed}
+							</span>
 						</span>
 						{#if pwa.nextVersion}
 							<span class="arrow" aria-hidden="true">→</span>
 							<span class="badge new" title={pwa.nextVersion.version} data-testid="update-next">
-								{shortVersion(pwa.nextVersion.version)}
+								{diff.next}
 							</span>
 						{/if}
 					</div>
@@ -334,6 +334,7 @@
 	}
 	.versions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
@@ -352,6 +353,12 @@
 		background: var(--surface-2);
 		color: var(--muted);
 		border: 1px solid var(--border);
+	}
+	.badge.old .changed {
+		color: var(--accent);
+		font-weight: 800;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 	.badge.new {
 		background: var(--accent);

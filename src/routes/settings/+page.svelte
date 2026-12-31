@@ -487,7 +487,6 @@
 		border-radius: 8px;
 		background: var(--surface-2);
 	}
-	/* Overrides the bottom-nav .tab rule in layout.css, which stacks icon over text. */
 	.tabs .tab {
 		display: inline-flex;
 		flex-direction: row;
@@ -498,7 +497,7 @@
 		gap: 7px;
 		min-height: 44px;
 		padding: 11px 16px;
-		border: 1px solid transparent;
+		border: var(--btn-border-width) solid transparent;
 		border-radius: 5px;
 		background: transparent;
 		color: var(--muted);
@@ -510,6 +509,12 @@
 		border-color: var(--accent);
 		background: var(--surface);
 		color: var(--text);
+	}
+	@media (hover: hover) {
+		.tabs .tab:hover:not([aria-selected='true']) {
+			background: var(--surface-hover);
+			color: var(--text);
+		}
 	}
 	.tabs .tab:focus-visible {
 		outline: 2px solid var(--accent);

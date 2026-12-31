@@ -387,9 +387,13 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 	}
-	/* Header actions: one height (--btn-height, touch size on phones) and an even 8px gap. */
+	/* Header actions: one 40px height, 8px above and below, and an even 8px gap. */
 	.topbar {
+		--topbar-button-height: 40px;
 		gap: 8px;
+		min-height: calc(56px + env(safe-area-inset-top, 0px));
+		padding-top: calc(8px + env(safe-area-inset-top, 0px));
+		padding-bottom: 8px;
 	}
 	.topbar-play {
 		display: flex;
@@ -397,9 +401,12 @@
 		margin-left: auto;
 		min-width: 0;
 	}
-	.topbar :global(.profile-chip) {
-		height: var(--btn-height);
+	.topbar :global(.profile-chip),
+	.topbar-play :global(.trigger) {
+		height: var(--topbar-button-height);
 		min-height: 0;
+		padding-top: 0;
+		padding-bottom: 0;
 	}
 	/* The gift button floats centred by default; put it in the row before the game picker. */
 	.topbar :global(.update-notice.phone) {
@@ -418,24 +425,16 @@
 		order: 3;
 	}
 	.topbar :global(.update-notice.phone .notice-icon) {
-		width: var(--btn-height);
-		height: var(--btn-height);
-	}
-	@media (max-width: 720px) {
-		.topbar :global(.profile-chip),
-		.topbar :global(.update-notice.phone .notice-icon) {
-			height: var(--btn-height-touch);
-		}
-		.topbar :global(.update-notice.phone .notice-icon) {
-			width: var(--btn-height-touch);
-		}
+		width: var(--topbar-button-height);
+		height: var(--topbar-button-height);
+		min-height: 0;
 	}
 	@media (max-width: 430px) {
 		:global(.topbar .profile-chip-label) {
 			display: none;
 		}
 		:global(.topbar .profile-chip) {
-			padding: 4px 8px;
+			padding: 0 8px;
 		}
 	}
 </style>

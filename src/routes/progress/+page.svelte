@@ -71,7 +71,11 @@
 	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
 
 	type Section = 'training' | 'road' | 'chart' | 'recent';
-	const SECTIONS: { id: Section; icon: 'chart' | 'trophy' | 'target' | 'book'; label: MessageKey }[] = [
+	const SECTIONS: {
+		id: Section;
+		icon: 'chart' | 'trophy' | 'target' | 'book';
+		label: MessageKey;
+	}[] = [
 		{ id: 'training', icon: 'chart', label: 'progress.tabTraining' },
 		{ id: 'road', icon: 'trophy', label: 'progress.tabRoad' },
 		{ id: 'chart', icon: 'target', label: 'progress.tabChart' },
@@ -337,7 +341,12 @@
 			</section>
 		{:else}
 			<h1 class="sr-only">{t('progress.heading')}</h1>
-			<div class="segmented section-tabs" role="tablist" aria-label={t('progress.heading')} data-testid="progress-tabs">
+			<div
+				class="segmented section-tabs"
+				role="tablist"
+				aria-label={t('progress.heading')}
+				data-testid="progress-tabs"
+			>
 				{#each sectionTabs as tab (tab.id)}
 					<button
 						type="button"

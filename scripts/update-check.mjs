@@ -261,8 +261,7 @@ try {
 	const t0 = Date.now();
 	await send('Page.navigate', { url: base + PLAY }, tab.sessionId);
 	const toast = await waitFor(
-		() =>
-			tab.ev("document.querySelector('[data-testid=update-banner]')?.dataset.phase === 'success'"),
+		() => tab.ev("!!document.querySelector('[data-testid=update-celebration][open]')"),
 		10000
 	);
 	await sleep(1200);

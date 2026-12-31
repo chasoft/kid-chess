@@ -60,6 +60,7 @@
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { celebrate } from '#lib/celebration.js';
 	import { trapDialog } from '#lib/dialog.js';
 	import {
 		MOVE_QUALITIES,
@@ -1237,6 +1238,16 @@
 
 	const summaryCounts = $derived(finished?.moveCounts ?? emptyCounts());
 
+	// Celebrate a win once per finished game: the kid's win vs the computer, or either winner in 2 Players.
+	const won = $derived(
+		!!finished && (finished.mode === 'bot' ? finished.result === 'win' : finished.result !== 'draw')
+	);
+	const wonId = $derived(won && finished ? finished.id : null);
+	$effect(() => {
+		if (!wonId) return;
+		return celebrate('win');
+	});
+
 	const PROMOS: { role: string; key: MessageKey; icon: string }[] = [
 		{ role: 'q', key: 'piece.queen', icon: '♕' },
 		{ role: 'r', key: 'piece.rook', icon: '♖' },
@@ -2004,6 +2015,7 @@
 		{#if finished && !summaryHidden}
 			<div
 				class="summary-overlay card"
+				class:celebrate-win={won}
 				data-testid="post-game"
 				role="dialog"
 				aria-modal="true"
@@ -3039,6 +3051,18 @@
 
 	/* ---------- Post-Game Summary Overlay ---------- */
 	.summary-overlay {
+		.summary-overlay.celebrate-win {
+			border: 2px solid color-mix(in srgb, #f59e0b 70%, var(--border));
+			background:
+				linear-gradient(color-mix(in srgb, #f59e0b 12%, transparent), transparent 45%),
+				var(--card-surface);
+		}
+		.summary-overlay.celebrate-win .summary-title {
+			color: #b45309;
+		}
+		:global(html[data-resolved-mode='dark']) .summary-overlay.celebrate-win .summary-title {
+			color: #fbbf24;
+		}
 		position: absolute;
 		right: 18px;
 		bottom: 14px;

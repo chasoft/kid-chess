@@ -110,7 +110,7 @@ class PwaState {
 		});
 
 		if ('serviceWorker' in navigator) {
-			if (this.#takeUpdatedFlag()) this.#toast('success');
+			if (this.#takeUpdatedFlag()) this.#toast('success', 0);
 
 			// Tell the worker which version this page runs, so it never deletes that version's files.
 			const report = () =>

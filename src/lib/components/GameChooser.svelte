@@ -423,13 +423,7 @@
 	@media (hover: hover) {
 		.tile,
 		.row {
-			transition:
-				opacity 150ms ease,
-				box-shadow 150ms ease;
-		}
-		.grid:has(.tile:is(:hover, :focus-visible)) .tile:not(:hover):not(:focus-visible),
-		.list:has(.row:is(:hover, :focus-visible)) .row:not(:hover):not(:focus-visible) {
-			opacity: 0.7;
+			transition: box-shadow 150ms ease;
 		}
 		.tile:hover,
 		.tile:focus-visible,

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Chooser: grid/list, language toggle and flags, columns, hover dim, remember choice.
+# Chooser: grid/list, language toggle and flags, columns, hover ring, remember choice.
 # Run with: ./scripts/verify.sh chooser
 
 browser_start chooser
@@ -22,7 +22,7 @@ browser_start chooser
 	ab eval "(() => { const a=document.querySelector('[data-testid=choose-chess]'); const r=a.getBoundingClientRect(); a.dataset.box=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10).join(','); })()" >/dev/null 2>&1
 	ab hover "[data-testid=choose-chess]" >/dev/null 2>&1
 	sleep 0.35
-	expect "hovering one chooser tile dims the others and keeps its size" "(() => { const a=document.querySelector('[data-testid=choose-chess]'); const b=document.querySelector('[data-testid=choose-xiangqi]'); const r=a.getBoundingClientRect(); const box=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10).join(','); const dimmed = Number(getComputedStyle(b).opacity) < 1 && Number(getComputedStyle(a).opacity) === 1; const rule = [...document.styleSheets].some(ss => { try { return [...ss.cssRules].some(r => r.cssText.includes('hover: hover') && r.cssText.includes('opacity: 0.7')); } catch { return false; } }); const hoverable = matchMedia('(hover: hover)').matches; return box === a.dataset.box && (hoverable ? dimmed : rule); })()"
+	expect "hovering a chooser tile rings it in its game colour and keeps its size" "(() => { const a=document.querySelector('[data-testid=choose-chess]'); const r=a.getBoundingClientRect(); const box=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10).join(','); const rule = [...document.styleSheets].some(ss => { try { return [...ss.cssRules].some(r => r.cssText.includes('hover: hover') && r.cssText.includes('0px 0px 0px 3px') || r.cssText.includes('0 0 0 3px')); } catch { return false; } }); return box === a.dataset.box && rule; })()"
 
 	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1

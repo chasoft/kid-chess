@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { LEVELS } from '#lib/engine/levels.js';
-	import { t, tDynamic } from '#lib/i18n/index.svelte.js';
+	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import type { Side } from '#lib/game/types.js';
 	import type { GameType } from '#lib/types.js';
 	import BotAvatar from './BotAvatar.svelte';
@@ -43,7 +43,10 @@
 		}
 	});
 
-	const firstSideName = $derived(gameType !== 'chess' ? t('side.red') : t('side.white'));
+	const gomoku = $derived(gameType === 'gomoku');
+	const firstSideName = $derived(
+		gameType === 'gomoku' ? t('side.black') : gameType !== 'chess' ? t('side.red') : t('side.white')
+	);
 
 	function start() {
 		const side: Side = pickedSide === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : pickedSide;
@@ -72,13 +75,7 @@
 					<h2>{t('opp.title')}</h2>
 					<p class="muted opp-sub">
 						{t('opp.subtitle', {
-							game: t(
-								gameType === 'xiangqi'
-									? 'game.xiangqi'
-									: gameType === 'jieqi'
-										? 'game.jieqi'
-										: 'game.chess'
-							)
+							game: t(('game.' + gameType) as MessageKey)
 						})}
 					</p>
 				</div>
@@ -158,7 +155,9 @@
 								data-testid="modal-side-w"
 								onclick={() => (pickedSide = 'w')}
 							>
-								<span class={['swatch-dot', { red: gameType !== 'chess' }]}></span>
+								<span
+									class={['swatch-dot', { red: gameType !== 'chess' && !gomoku, black: gomoku }]}
+								></span>
 								<span>{firstSideName}</span>
 							</button>
 							<button
@@ -167,8 +166,8 @@
 								data-testid="modal-side-b"
 								onclick={() => (pickedSide = 'b')}
 							>
-								<span class="swatch-dot black"></span>
-								<span>{t('side.black')}</span>
+								<span class={['swatch-dot', { black: !gomoku }]}></span>
+								<span>{gomoku ? t('side.white') : t('side.black')}</span>
 							</button>
 							<button
 								type="button"

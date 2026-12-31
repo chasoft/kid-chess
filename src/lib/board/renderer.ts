@@ -44,6 +44,8 @@ export interface BoardState {
 	/** Changes whenever a new move lands, so the renderer can animate it. */
 	ply: number;
 	over: boolean;
+	/** Gomoku: the winning row of stones to highlight. */
+	winLine?: string[];
 }
 
 export interface BoardCallbacks {
@@ -90,7 +92,7 @@ interface Particle {
 	spin: number;
 }
 
-const FILES = 'abcdefghi';
+const FILES = 'abcdefghijklmno';
 const MOVE_MS = 200;
 const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
 const KAI_FONT =
@@ -445,6 +447,7 @@ export class BoardRenderer {
 		if (!s) return null;
 		const file = FILES.indexOf(square[0]);
 		const n = Number(square.slice(1));
+		if (square.length < 2 || square.slice(1).trim() === '') return null;
 		if (file < 0 || file >= s.files || !Number.isInteger(n)) return null;
 		const rank = s.intersections ? n : n - 1;
 		if (rank < 0 || rank >= s.ranks) return null;
@@ -814,6 +817,11 @@ export class BoardRenderer {
 			return;
 		}
 
+		if (s.gameType === 'gomoku') {
+			this.drawGomokuBoard();
+			return;
+		}
+
 		// Xiangqi: high-DPI cached wood-grain board sprite
 		const tex = this.getXiangqiBoardTexture(s.flipped, !!s.mirrored);
 		if (tex) {
@@ -822,6 +830,79 @@ export class BoardRenderer {
 			sp.height = this.height;
 			this.boardLayer.addChild(sp);
 		}
+	}
+
+	/** Gomoku: warm wooden 15×15 grid with the five star points. */
+	private drawGomokuBoard(): void {
+		const s = this.state!;
+		const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.max(1, Math.round(this.width * dpr));
+		canvas.height = Math.max(1, Math.round(this.height * dpr));
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		ctx.scale(dpr, dpr);
+		const w = this.width;
+		const h = this.height;
+		const wood = ctx.createLinearGradient(0, 0, w * 0.8, h);
+		wood.addColorStop(0, '#f3d7a1');
+		wood.addColorStop(1, '#e2b877');
+		ctx.fillStyle = wood;
+		ctx.fillRect(0, 0, w, h);
+		const X = (f: number) => this.pad + f * this.cell;
+		const Y = (r: number) => this.pad + r * this.cell;
+		const last = s.files - 1;
+		ctx.strokeStyle = '#5a3a1e';
+		ctx.lineWidth = Math.max(1, this.cell * 0.035);
+		ctx.strokeRect(X(0), Y(0), last * this.cell, (s.ranks - 1) * this.cell);
+		ctx.beginPath();
+		for (let i = 1; i < last; i++) {
+			ctx.moveTo(X(i), Y(0));
+			ctx.lineTo(X(i), Y(s.ranks - 1));
+		}
+		for (let i = 1; i < s.ranks - 1; i++) {
+			ctx.moveTo(X(0), Y(i));
+			ctx.lineTo(X(last), Y(i));
+		}
+		ctx.lineWidth = Math.max(0.8, this.cell * 0.022);
+		ctx.stroke();
+		ctx.fillStyle = '#5a3a1e';
+		const mid = Math.floor(last / 2);
+		for (const [f, r] of [
+			[3, 3],
+			[last - 3, 3],
+			[mid, mid],
+			[3, s.ranks - 4],
+			[last - 3, s.ranks - 4]
+		]) {
+			ctx.beginPath();
+			ctx.arc(X(f), Y(r), Math.max(2, this.cell * 0.09), 0, Math.PI * 2);
+			ctx.fill();
+		}
+		const tex = Texture.from(canvas);
+		const sp = new Sprite(tex);
+		sp.width = w;
+		sp.height = h;
+		this.boardLayer.addChild(sp);
+	}
+
+	private gomokuStone(piece: PieceView): Container {
+		const c = new Container();
+		const g = new Graphics();
+		const r = this.cell * 0.44;
+		const black = piece.side === 'w';
+		g.circle(r * 0.06, r * 0.1, r).fill({ color: '#000000', alpha: 0.22 });
+		g.circle(0, 0, r).fill(black ? '#1f2328' : '#fbfaf7');
+		g.circle(0, 0, r).stroke({
+			color: black ? '#0b0d10' : '#b8b2a6',
+			width: Math.max(1, this.cell * 0.025)
+		});
+		g.ellipse(-r * 0.32, -r * 0.36, r * 0.3, r * 0.2).fill({
+			color: '#ffffff',
+			alpha: black ? 0.22 : 0.9
+		});
+		c.addChild(g);
+		return c;
 	}
 
 	private drawCornerBrackets(
@@ -872,7 +953,13 @@ export class BoardRenderer {
 			}
 		};
 
-		if (s.lastMove) {
+		if (s.lastMove && s.gameType === 'gomoku') {
+			const c = this.center(s.lastMove.to);
+			const stone = s.pieces.find((p) => p.square === s.lastMove!.to);
+			if (c && stone) {
+				g.circle(c.x, c.y, this.cell * 0.13).fill(stone.side === 'w' ? '#f87171' : '#dc2626');
+			}
+		} else if (s.lastMove) {
 			if (s.intersections) {
 				const fromC = this.center(s.lastMove.from);
 				const toC = this.center(s.lastMove.to);
@@ -890,6 +977,33 @@ export class BoardRenderer {
 			} else {
 				highlight(s.lastMove.from, '#f6ce56', 0.46);
 				highlight(s.lastMove.to, '#f6ce56', 0.56);
+			}
+		}
+
+		if (s.winLine && s.winLine.length) {
+			const pts = s.winLine.map((sq) => this.center(sq)).filter((c) => !!c);
+			if (pts.length >= 2) {
+				const a = pts[0];
+				const b = pts[pts.length - 1];
+				const dx = b.x - a.x;
+				const dy = b.y - a.y;
+				const len = Math.hypot(dx, dy) || 1;
+				const ext = this.cell * 0.3;
+				g.moveTo(a.x - (dx / len) * ext, a.y - (dy / len) * ext)
+					.lineTo(b.x + (dx / len) * ext, b.y + (dy / len) * ext)
+					.stroke({
+						color: '#16a34a',
+						width: Math.max(3, this.cell * 0.12),
+						alpha: 0.85,
+						cap: 'round'
+					});
+			}
+			for (const c of pts) {
+				g.circle(c.x, c.y, this.cell * 0.47).stroke({
+					color: '#16a34a',
+					width: Math.max(2.5, this.cell * 0.07),
+					alpha: 0.95
+				});
 			}
 		}
 
@@ -961,6 +1075,18 @@ export class BoardRenderer {
 		const s = this.state!;
 		const g = this.arrowG;
 		g.clear();
+		if (s.gameType === 'gomoku') {
+			const mark = s.hintArrow ?? s.thinkingArrow;
+			const c = mark ? this.center(mark.to) : null;
+			if (c) {
+				g.circle(c.x, c.y, this.cell * 0.36).stroke({
+					color: s.hintArrow ? '#16a34a' : '#0284c7',
+					width: Math.max(3, this.cell * 0.09),
+					alpha: 0.95
+				});
+			}
+			return;
+		}
 
 		if (s.thinkingArrow) {
 			const a = this.center(s.thinkingArrow.from);
@@ -1114,7 +1240,12 @@ export class BoardRenderer {
 		this.sprites.clear();
 		this.pieceLayer.removeChildren();
 		for (const piece of s.pieces) {
-			const node = s.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
+			const node =
+				s.gameType === 'gomoku'
+					? this.gomokuStone(piece)
+					: s.intersections
+						? this.xiangqiPiece(piece)
+						: this.chessPiece(piece);
 			this.sprites.set(piece.square, node);
 			this.pieceLayer.addChild(node);
 		}
@@ -1483,6 +1614,7 @@ export class BoardRenderer {
 		if (!pr || e.pointerId !== pr.id) return;
 		const { x, y } = this.local(e);
 		if (!pr.dragging && Math.hypot(x - pr.x, y - pr.y) > 6) {
+			if (this.state?.gameType === 'gomoku') return;
 			const piece = this.state?.pieces.find((p) => p.square === pr.square);
 			if (!piece) return;
 			pr.dragging = true;

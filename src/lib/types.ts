@@ -13,7 +13,7 @@ export const THEME_IDS = [
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const GAME_TYPES = ['chess', 'xiangqi', 'jieqi'] as const;
+export const GAME_TYPES = ['chess', 'xiangqi', 'jieqi', 'gomoku'] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 
 export interface Profile {

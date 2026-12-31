@@ -137,7 +137,7 @@ export function summarize(games: readonly Game[]): Summary {
 
 /** Highest Beat Dad level the kid has beaten (won as bot opponent) per variant, 0 if none. */
 export function levelsBeaten(games: readonly Game[]): Record<GameType, number> {
-	const out: Record<GameType, number> = { chess: 0, xiangqi: 0, jieqi: 0 };
+	const out: Record<GameType, number> = { chess: 0, xiangqi: 0, jieqi: 0, gomoku: 0 };
 	for (const g of games) {
 		if (g.mode === 'bot' && g.result === 'win' && g.botLevel) {
 			out[g.gameType] = Math.max(out[g.gameType], Math.min(6, g.botLevel));
@@ -171,6 +171,7 @@ export interface ReplayFrame {
 	lastMove: { from: string; to: string } | null;
 	checkedKing: string | null;
 	over: boolean;
+	winLine?: string[];
 }
 
 /** Rebuild every position of a saved game from its UCI moves, without any engine. */
@@ -183,7 +184,8 @@ export function replayFrames(gameType: GameType, moves: string, setup?: unknown)
 		pieces: game.pieces(),
 		lastMove: game.lastMove(),
 		checkedKing: game.checkedKing(),
-		over: game.status().over && game.status().reason === 'checkmate'
+		over: game.status().over && game.status().reason === 'checkmate',
+		winLine: game.winningLine?.() ?? []
 	});
 	const frames: ReplayFrame[] = [snap(0, 'Start', null)];
 	for (const uci of moves.split(/\s+/).filter(Boolean)) {

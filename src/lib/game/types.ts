@@ -40,7 +40,9 @@ export type EndReason =
 	| 'fifty-move'
 	| 'insufficient'
 	| 'perpetual-check'
-	| 'sixty-move';
+	| 'sixty-move'
+	| 'five-in-a-row'
+	| 'board-full';
 
 export interface GameStatus {
 	over: boolean;
@@ -77,4 +79,6 @@ export interface GameAdapter {
 	checkedKing(): string | null;
 	/** Pieces each side has captured, as roles. */
 	captured(): Record<Side, string[]>;
+	/** Gomoku: the winning row of stones, when a side has five or more in a row. */
+	winningLine?(): string[];
 }

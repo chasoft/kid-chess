@@ -52,6 +52,8 @@
 	import { db, type OngoingGame } from '#lib/db.js';
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
+	import { gomokuLabel } from '#lib/game/gomoku.js';
+	import { GAMES } from '#lib/game/catalog.js';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
 	import {
 		addVariationMove,
@@ -251,7 +253,10 @@
 	const engineFor = (type: GameType) => engineManager.engineFor(type);
 	/** Cờ Úp: no coach review, eval bar or threat view yet; hints and the bot stay. */
 	const jieqi = $derived(game.gameType === 'jieqi');
-	const xiangqiLike = $derived(game.gameType !== 'chess');
+	const gomoku = $derived(game.gameType === 'gomoku');
+	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
+	const plain = $derived(jieqi || gomoku);
+	const xiangqiLike = $derived(game.gameType === 'xiangqi' || game.gameType === 'jieqi');
 
 	/** Get the engine ready before it is needed. A failure shows in the engine status. */
 	function warmEngine() {
@@ -555,13 +560,17 @@
 	});
 
 	const sideName = (side: Side) =>
-		xiangqiLike
+		gomoku
 			? side === 'w'
-				? t('side.red')
-				: t('side.black')
-			: side === 'w'
-				? t('side.white')
-				: t('side.black');
+				? t('side.black')
+				: t('side.white')
+			: xiangqiLike
+				? side === 'w'
+					? t('side.red')
+					: t('side.black')
+				: side === 'w'
+					? t('side.white')
+					: t('side.black');
 
 	const REASONS: Record<string, MessageKey> = {
 		checkmate: 'reason.checkmate',
@@ -570,7 +579,9 @@
 		'fifty-move': 'reason.fiftyMove',
 		insufficient: 'reason.insufficient',
 		'perpetual-check': 'reason.perpetualCheck',
-		'sixty-move': 'reason.sixtyMove'
+		'sixty-move': 'reason.sixtyMove',
+		'five-in-a-row': 'reason.fiveInARow',
+		'board-full': 'reason.boardFull'
 	};
 
 	const PIECE_KEYS: Record<string, MessageKey> = {
@@ -667,7 +678,8 @@
 			flipped,
 			hintArrow,
 			thinkingArrow: showThinkingArrow ? thinkingArrow : null,
-			threats: showThreats && !jieqi ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
+			threats: showThreats && !plain ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
+			winLine: g.winningLine?.() ?? [],
 			ply: g.history().length,
 			over: !viewingHistory && st.over && st.reason === 'checkmate'
 		};
@@ -885,7 +897,7 @@
 	}
 
 	function refreshEval() {
-		if (game.gameType === 'jieqi') return;
+		if (plain) return;
 		pending.push(runRefreshEval());
 	}
 
@@ -918,7 +930,7 @@
 	}
 
 	function reviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
-		if (game.gameType === 'jieqi') return;
+		if (plain) return;
 		pending.push(runReviewMove(beforeFen, played, mover));
 	}
 
@@ -980,7 +992,8 @@
 			const preset = getLevel(level);
 			let uci: string | null;
 			let legal: MoveOption[];
-			if (config.human) {
+			// Rapfi has no MultiPV here, and full-strength analysis would ignore the level, so Gomoku uses its level limits.
+			if (config.human && !gomoku) {
 				// Full-strength MultiPV at the level's depth/time, then a human-like pick among the candidates.
 				const a = await engine.analyzeStrong(fen, {
 					depth: preset.depth,
@@ -1011,8 +1024,10 @@
 			}
 			if (mine !== epoch || game.fen() !== fen) return;
 			legal ??= game.legalMoves();
+			// A random Gomoku stone anywhere on the board is not a playful slip, so levels use search limits only.
 			if (
 				!config.human &&
+				!gomoku &&
 				preset.slipChance > 0 &&
 				legal.length > 1 &&
 				Math.random() < preset.slipChance
@@ -1073,15 +1088,22 @@
 				onInfo: makeThinkingHandler(mine)
 			});
 			if (mine !== epoch || displayGame.fen() !== targetFen || !a.bestMove) return;
-			hintArrow = { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
-			const pvSteps = formatPvFromMoves(
-				targetType,
-				targetMoves,
-				a.pv.length ? a.pv : [a.bestMove],
-				4,
-				jieqiSetupOf(game)
-			);
-			const first = pvSteps[0]?.label ?? a.bestMove;
+			hintArrow =
+				targetType === 'gomoku'
+					? { from: a.bestMove, to: a.bestMove }
+					: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
+			const pvSteps =
+				targetType === 'gomoku'
+					? []
+					: formatPvFromMoves(
+							targetType,
+							targetMoves,
+							a.pv.length ? a.pv : [a.bestMove],
+							4,
+							jieqiSetupOf(game)
+						);
+			const first =
+				targetType === 'gomoku' ? gomokuLabel(a.bestMove) : (pvSteps[0]?.label ?? a.bestMove);
 			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
 			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
 			hintTip = { kind: 'best', move: first, rest: scoreStr + lineStr };
@@ -1159,6 +1181,12 @@
 
 	function onTap(square: string) {
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
+		if (gomoku) {
+			if (displayGame.pieceAt(square)) return;
+			if (viewingHistory) commitVariation(square);
+			else commit(square);
+			return;
+		}
 		if (selected && selected !== square) {
 			const legal = displayGame.legalMovesFrom(selected).some((m) => m.to === square);
 			if (legal) {
@@ -1176,6 +1204,7 @@
 	}
 
 	function onDrop(from: string, to: string) {
+		if (gomoku) return;
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
 		const piece = displayGame.pieceAt(from);
 		if (!piece || piece.side !== displayGame.turn()) return;
@@ -1484,7 +1513,7 @@
 										? botName(currentBot.level)
 										: t('play.player2', { side: sideName(topSide) })}
 								</strong>
-								{#if mode === 'bot' && config.human}
+								{#if mode === 'bot' && config.human && !gomoku}
 									<span
 										class="bot-mood"
 										data-testid="bot-mood"
@@ -1562,7 +1591,7 @@
 			</div>
 
 			<div class="stage-row" data-testid="board-stage">
-				{#if !jieqi}<div
+				{#if !plain}<div
 						class="evalbar"
 						style:height={boardSize.height ? boardSize.height + 'px' : undefined}
 						data-testid="eval-bar"
@@ -1632,7 +1661,7 @@
 									class={[
 										'side-tag',
 										{
-											black: bottomSide === 'b',
+											black: gomoku ? bottomSide === 'w' : bottomSide === 'b',
 											red: xiangqiLike && bottomSide === 'w'
 										}
 									]}
@@ -1677,7 +1706,7 @@
 							class={[
 								'turn-dot',
 								{
-									'dark-side': turn === 'b',
+									'dark-side': gomoku ? turn === 'w' : turn === 'b',
 									'red-side': xiangqiLike && turn === 'w'
 								}
 							]}
@@ -1702,34 +1731,18 @@
 		<!-- Structured Right Sidebar Panel -->
 		<aside class={['play-panel', { annotating: annotate }]} aria-label={t('play.controls')}>
 			<!-- 1. Game Switcher -->
-			<div class="segmented game-switch" role="group" aria-label={t('game.choose')}>
-				<button
-					type="button"
-					aria-pressed={gameType === 'chess'}
-					data-testid="game-chess"
-					onclick={() => choose('chess')}
-				>
-					<Icon name="chess" size={15} />
-					<span>{t('game.chess')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={gameType === 'xiangqi'}
-					data-testid="game-xiangqi"
-					onclick={() => choose('xiangqi')}
-				>
-					<Icon name="xiangqi" size={15} />
-					<span>{t('game.xiangqi')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={gameType === 'jieqi'}
-					data-testid="game-jieqi"
-					onclick={() => choose('jieqi')}
-				>
-					<Icon name="jieqi" size={15} />
-					<span>{t('game.jieqi')}</span>
-				</button>
+			<div class="segmented game-switch four" role="group" aria-label={t('game.choose')}>
+				{#each GAMES as g (g.type)}
+					<button
+						type="button"
+						aria-pressed={gameType === g.type}
+						data-testid={'game-' + g.type}
+						onclick={() => choose(g.type)}
+					>
+						<Icon name={g.icon} size={15} />
+						<span>{t(g.name)}</span>
+					</button>
+				{/each}
 			</div>
 
 			<!-- 2. Opponent Card -->
@@ -1793,7 +1806,7 @@
 							data-testid="side-b"
 							onclick={() => setKidSide('b')}
 						>
-							{t('play.playSide', { side: t('side.black') })}
+							{t('play.playSide', { side: gomoku ? t('side.white') : t('side.black') })}
 						</button>
 					</div>
 				{/if}
@@ -1812,41 +1825,41 @@
 					<Icon name="hint" size={15} />
 					<span>{t('play.hint')}</span>
 				</button>
-				<div class="show-board">
-					<div class="show-board-title">{t('play.showOnBoard')}</div>
-					{#if !jieqi}<label class="check-row">
+				{#if !gomoku}<div class="show-board">
+						<div class="show-board-title">{t('play.showOnBoard')}</div>
+						{#if !jieqi}<label class="check-row">
+								<input
+									type="checkbox"
+									data-testid="threats"
+									checked={showThreats}
+									onchange={() => void setConfig({ threats: !showThreats })}
+								/>
+								<span>{t('play.showThreats')}</span>
+							</label>{/if}
+						<label class="check-row">
 							<input
 								type="checkbox"
-								data-testid="threats"
-								checked={showThreats}
-								onchange={() => void setConfig({ threats: !showThreats })}
+								data-testid="toggle-thinking-arrow"
+								checked={showThinkingArrow}
+								title={t('play.thinkTitle')}
+								onchange={() => {
+									void setConfig({ think: !showThinkingArrow });
+									if (showThinkingArrow) thinkingArrow = null;
+								}}
 							/>
-							<span>{t('play.showThreats')}</span>
-						</label>{/if}
-					<label class="check-row">
-						<input
-							type="checkbox"
-							data-testid="toggle-thinking-arrow"
-							checked={showThinkingArrow}
-							title={t('play.thinkTitle')}
-							onchange={() => {
-								void setConfig({ think: !showThinkingArrow });
-								if (showThinkingArrow) thinkingArrow = null;
-							}}
-						/>
-						<span>{t('play.showIdea')}</span>
-					</label>
-				</div>
-				{#if !jieqi || hintTip}<div class="coach-tip" data-testid="move-badge">
+							<span>{t('play.showIdea')}</span>
+						</label>
+					</div>{/if}
+				{#if !plain || hintTip}<div class="coach-tip" data-testid="move-badge">
 						{#if hintTip}
 							<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
-						{:else if !jieqi}
+						{:else if !plain}
 							{latestBadge}
 						{/if}
 					</div>{/if}
 			</div>
 
-			{#if game.gameType !== 'chess'}
+			{#if xiangqiLike}
 				<details class="xq-guide" data-testid="xiangqi-legend">
 					<summary>
 						<Icon name="book" size={14} />
@@ -1991,7 +2004,7 @@
 												title={qualityLabel(row.wPly) ?? undefined}
 											></span><span class="sr-only">{qualityLabel(row.wPly)}</span>{/if}
 									</button>
-									{#if !jieqi}<button
+									{#if !plain}<button
 											type="button"
 											class="inspect-btn"
 											data-testid={'inspect-move-' + row.wPly}
@@ -2018,7 +2031,7 @@
 												title={qualityLabel(row.bPly) ?? undefined}
 											></span><span class="sr-only">{qualityLabel(row.bPly)}</span>{/if}
 									</button>
-									{#if !jieqi}<button
+									{#if !plain}<button
 											type="button"
 											class="inspect-btn"
 											data-testid={'inspect-move-' + row.bPly}
@@ -2174,7 +2187,7 @@
 						<Icon name="close" size={15} />
 					</button>
 				</div>
-				{#if !jieqi}<div class="summary-line">
+				{#if !plain}<div class="summary-line">
 						<span class="acc" data-testid="post-game-accuracy">
 							<Icon name="target" size={14} />
 							{t('play.accuracy', {
@@ -2195,7 +2208,7 @@
 							{/each}
 						</div>
 					</div>
-				{/if}{#if !jieqi}<div class="summary-graph">
+				{/if}{#if !plain}<div class="summary-graph">
 						<EvalGraph
 							evals={finished.evals}
 							plies={history.length}
@@ -2205,7 +2218,7 @@
 					</div>
 				{/if}
 				<div class="summary-actions">
-					{#if !jieqi}<button
+					{#if !plain}<button
 							type="button"
 							class="btn btn-primary"
 							data-testid="review-game"
@@ -3525,5 +3538,9 @@
 	}
 	.focus-btn:disabled {
 		opacity: 0.4;
+	}
+	.game-switch.four {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 </style>

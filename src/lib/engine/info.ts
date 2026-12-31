@@ -1,6 +1,6 @@
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { jieqiPack, stockfishPacks } from './packs.js';
+import { jieqiPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -58,6 +58,17 @@ export function engineCards(): EngineInfoCard[] {
 			files: jieqiPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/brianhliou/pikafish-jieqi-wasm'
+		},
+		{
+			game: 'gomoku',
+			name: 'Rapfi',
+			package: 'xiaokuihua-engine-gomoku',
+			version: '0.44.01',
+			bytes: rapfiPack().files.reduce((n, f) => n + f.size, 0),
+			mode: rapfiSimd() ? 'single' : 'basic',
+			files: rapfiPack().files.map((f) => f.url),
+			license: 'GPL-3.0',
+			source: 'https://github.com/dhbloo/rapfi'
 		}
 	];
 }

@@ -71,6 +71,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import StylePopover from '#lib/components/StylePopover.svelte';
 	import ResultDialog from '#lib/components/ResultDialog.svelte';
+	import NewGameDialog from '#lib/components/NewGameDialog.svelte';
 	import { celebrate } from '#lib/celebration.js';
 	import { trapDialog } from '#lib/dialog.js';
 	import {
@@ -2420,38 +2421,13 @@
 	/>{/if}
 
 {#if confirmNew}
-	<div class="modal-backdrop" role="presentation">
-		<div
-			class="modal-panel promo-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-label={t('play.newGame')}
-			data-testid="confirm-new"
-			use:trapDialog={() => (confirmNew = false)}
-		>
-			<div class="modal-head promo-head">
-				<h2>{t('play.confirmNew')}</h2>
-			</div>
-			<div class="modal-body confirm-actions">
-				<button
-					type="button"
-					class="btn"
-					data-testid="confirm-new-cancel"
-					onclick={() => (confirmNew = false)}
-				>
-					{t('update.keepPlaying')}
-				</button>
-				<button
-					type="button"
-					class="btn btn-primary"
-					data-testid="confirm-new-ok"
-					onclick={confirmStart}
-				>
-					{t('play.newGame')}
-				</button>
-			</div>
-		</div>
-	</div>
+	<NewGameDialog
+		anchor={boardWrap}
+		moves={history.length}
+		mascot={page.url.searchParams.get('mascot')}
+		oncontinue={() => (confirmNew = false)}
+		onnew={confirmStart}
+	/>
 {/if}
 
 {#if pendingPromotion}
@@ -3529,12 +3505,6 @@
 	}
 
 	.summary-actions {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 8px;
-	}
-
-	.confirm-actions {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;

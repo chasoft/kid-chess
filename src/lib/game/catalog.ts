@@ -9,38 +9,66 @@ export interface GameInfo {
 	tagline: MessageKey;
 	/** Shown with a "new" mark in game pickers. */
 	isNew: boolean;
+	/** Strong chip colour in light mode. */
+	color: string;
+	/** Strong chip colour in dark mode. */
+	colorDark: string;
 }
 
 export const GAMES: readonly GameInfo[] = [
-	{ type: 'chess', name: 'game.chess', icon: 'chess', tagline: 'chooser.chessTag', isNew: false },
+	{
+		type: 'chess',
+		name: 'game.chess',
+		icon: 'chess',
+		tagline: 'chooser.chessTag',
+		isNew: false,
+		color: '#1d4ed8',
+		colorDark: '#93c5fd'
+	},
 	{
 		type: 'xiangqi',
 		name: 'game.xiangqi',
 		icon: 'xiangqi',
 		tagline: 'chooser.xiangqiTag',
-		isNew: false
+		isNew: false,
+		color: '#9f1239',
+		colorDark: '#fda4af'
 	},
-	{ type: 'jieqi', name: 'game.jieqi', icon: 'jieqi', tagline: 'chooser.jieqiTag', isNew: false },
+	{
+		type: 'jieqi',
+		name: 'game.jieqi',
+		icon: 'jieqi',
+		tagline: 'chooser.jieqiTag',
+		isNew: false,
+		color: '#7e22ce',
+		colorDark: '#d8b4fe'
+	},
 	{
 		type: 'gomoku',
 		name: 'game.gomoku',
 		icon: 'gomoku',
 		tagline: 'chooser.gomokuTag',
-		isNew: true
+		isNew: true,
+		color: '#115e59',
+		colorDark: '#5eead4'
 	},
 	{
 		type: 'checkers',
 		name: 'game.checkers',
 		icon: 'checkers',
 		tagline: 'chooser.checkersTag',
-		isNew: true
+		isNew: true,
+		color: '#9a3412',
+		colorDark: '#fdba74'
 	},
 	{
 		type: 'go',
 		name: 'game.go',
 		icon: 'go',
 		tagline: 'chooser.goTag',
-		isNew: true
+		isNew: true,
+		color: '#7c4a1e',
+		colorDark: '#e7c39a'
 	}
 ];
 

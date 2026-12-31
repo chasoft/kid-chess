@@ -32,7 +32,11 @@
 	function place() {
 		if (!trigger) return;
 		const r = trigger.getBoundingClientRect();
-		pos = { top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) };
+		const vw = window.innerWidth;
+		const width = Math.min(440, vw - 16);
+		// Align to the trigger's right edge, but keep the menu inside the viewport.
+		const right = Math.max(8, Math.min(vw - r.right, vw - width - 8));
+		pos = { top: Math.round(r.bottom + 8), right: Math.round(right) };
 		sheet = window.innerWidth < 600;
 	}
 

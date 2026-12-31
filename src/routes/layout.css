@@ -836,12 +836,13 @@ button {
 }
 
 .avatar-pick {
-	width: 44px;
-	height: 44px;
+	width: 54px;
+	height: 54px;
 	border-radius: 8px;
 	border: 1.5px solid var(--border);
 	background: var(--surface-2);
-	font-size: 22px;
+	font-size: 30px;
+	line-height: 1;
 	display: grid;
 	place-items: center;
 }
@@ -849,6 +850,7 @@ button {
 .avatar-pick[aria-pressed='true'] {
 	border-color: var(--accent);
 	background: var(--accent-soft);
+	box-shadow: 0 0 0 2px var(--accent);
 }
 
 .profile-list {

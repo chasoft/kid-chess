@@ -35,6 +35,90 @@ expect "chess: annotation drag does not move the piece" "$HIST === '' || !!docum
 
 ab click "[data-testid=note-color-red]" >/dev/null 2>&1
 ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+# All marks and colours update the computed cursor; deselecting a mark restores the dot.
+ab eval "$(cat <<'CURSOR_JS'
+(() => {
+  window.cursorTestResult = 'pending';
+  (async () => {
+    const failures = [];
+    const pause = () => new Promise(r => setTimeout(r, 60));
+    const button = id => document.querySelector('[data-testid="' + id + '"]');
+    const layer = () => document.querySelector('[data-testid="note-layer"]');
+    const current = () => {
+      const c = getComputedStyle(layer()).cursor;
+      if (!c.includes('data:image/svg+xml,')) return { c, doc: null };
+      const encoded = c.split('data:image/svg+xml,')[1].split('") ')[0];
+      return { c, doc: new DOMParser().parseFromString(decodeURIComponent(encoded), 'image/svg+xml') };
+    };
+    const colors = { green: '#16a34a', red: '#e11d48', blue: '#2563eb', yellow: '#f59e0b' };
+    const marks = {
+      circle: null,
+      star: 'M0 -1',
+      check: 'M-0.55 0',
+      cross: 'M-0.45 -0.45',
+      bang: '!',
+      question: '?',
+      '1': '1',
+      '2': '2',
+      '3': '3'
+    };
+    const initial = button('note-mark-star');
+    if (initial.getAttribute('aria-pressed') === 'true') { initial.click(); await pause(); }
+    for (const [mark, expected] of Object.entries(marks)) {
+      button('note-mark-' + mark).click();
+      await pause();
+      for (const [color, hex] of Object.entries(colors)) {
+        button('note-color-' + color).click();
+        await pause();
+        const { c, doc } = current();
+        let ok = !!doc && !doc.querySelector('parsererror') && c.endsWith('16 16, crosshair');
+        if (ok) {
+          const circles = [...doc.querySelectorAll('circle')];
+          if (mark === 'circle') {
+            ok = circles.length === 2 && circles[0].getAttribute('stroke') === '#fff' &&
+              circles[1].getAttribute('stroke') === hex && circles[1].getAttribute('fill') === 'none';
+          } else {
+            const badge = circles[0];
+            const g = doc.querySelector('g');
+            const el = g && g.firstElementChild;
+            const text = !['star', 'check', 'cross'].includes(mark);
+            ok = !!badge && !!el && badge.getAttribute('fill') === hex &&
+              badge.getAttribute('stroke') === '#fff' &&
+              badge.getAttribute('cx') === '16' && badge.getAttribute('cy') === '16' &&
+              g.getAttribute('transform') === 'translate(16 16) scale(12.5)' &&
+              (text
+                ? el.localName === 'text' && el.textContent === expected && el.getAttribute('fill') === '#fff'
+                : el.localName === 'path' && el.getAttribute('d').startsWith(expected) &&
+                  (mark === 'star' ? el.getAttribute('fill') === '#fff' : el.getAttribute('stroke') === '#fff'));
+          }
+        }
+        if (!ok) failures.push(color + '/' + mark + ': ' + c);
+      }
+      button('note-mark-' + mark).click();
+      await pause();
+      const { c, doc } = current();
+      const dots = doc ? [...doc.querySelectorAll('circle')] : [];
+      if (!(c.endsWith('12 12, crosshair') && dots.length === 2 &&
+        dots[1].getAttribute('fill') === colors.yellow && !doc.querySelector('g'))) {
+        failures.push('arrow after ' + mark + ': ' + c);
+      }
+    }
+    button('note-color-red').click();
+    button('note-mark-star').click();
+    await pause();
+    window.cursorTestResult = failures.length ? failures.join(' | ') : 'ok';
+  })().catch(e => { window.cursorTestResult = String(e); });
+  return true;
+})()
+CURSOR_JS
+)" >/dev/null 2>&1
+for _ in $(seq 1 40); do
+	[ "$(ab eval "window.cursorTestResult" 2>/dev/null | tail -n 1)" = '"pending"' ] || break
+	sleep 0.25
+done
+expect "chess: cursor matches all nine marks and four colours, and returns to the arrow dot" "window.cursorTestResult === 'ok'"
+ab eval "window.cursorTestResult" 2>/dev/null | tail -n 1
+
 tap_square d5
 sleep 0.3
 echo "chess notes after mark: $(count_notes)"
@@ -136,6 +220,7 @@ expect "chess: undo restores the arrow; touch double tap removes the icon" "$NOT
 # Step forward in the game: drawings belong to each position.
 ab click "[data-testid=annotate-toggle]" >/dev/null 2>&1
 sleep 0.4
+expect "chess: turning annotation off restores the normal cursor" "!getComputedStyle(document.querySelector('[data-testid=board-host]')).cursor.includes('url(')"
 expect "drawings stay visible with the mode off" "$NOTES_JS === '1:0'"
 play_move e2 e4
 sleep 0.3
@@ -163,6 +248,7 @@ tap_square e3
 sleep 0.3
 echo "xiangqi notes after mark: $(count_notes)"
 expect "xiangqi: tap with a mark places it" "$NOTES_JS === '1:1'"
+expect "xiangqi: number cursor shows the same glyph as the board badge" "(() => { const c=getComputedStyle(document.querySelector('[data-testid=note-layer]')).cursor; const s=decodeURIComponent(c); const b=document.querySelector('[data-testid=note-mark] text'); return !!b && b.textContent==='1' && s.includes('>1</text>') && c.endsWith('16 16, crosshair'); })()"
 ab set viewport 1024 768 >/dev/null 2>&1
 sleep 0.6
 expect "no page scroll with the toolbar (1024x768)" "$NOSCROLL"

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { NOTE_COLORS, NOTE_COLOR_HEX, type Mark, type Note, type NoteColor } from './model.js';
+	import { MARK_BADGE, MARK_GLYPHS, MARK_RING } from './marks.js';
 	import { noteTool } from './session.svelte.js';
 
 	let {
@@ -393,9 +394,6 @@
 			return c ? [{ ...n, ...c, i, fill: COLOR[n.color] }] : [];
 		});
 	});
-
-	const STAR =
-		'M0 -1L0.225 -0.309L0.951 -0.309L0.363 0.118L0.588 0.809L0 0.382L-0.588 0.809L-0.363 0.118L-0.951 -0.309L-0.225 -0.309Z';
 </script>
 
 {#if geom}
@@ -416,56 +414,49 @@
 					<circle
 						cx={m.x}
 						cy={m.y}
-						r={geom.cell * 0.44}
+						r={geom.cell * MARK_RING.radius}
 						fill="none"
 						stroke={m.fill}
-						stroke-width={Math.max(3, geom.cell * 0.08)}
-						opacity="0.9"
+						stroke-width={Math.max(3, geom.cell * MARK_RING.stroke)}
+						opacity={MARK_RING.opacity}
 					/>
 				{:else}
 					{@const bx = m.x + geom.cell * 0.3}
 					{@const by = m.y - geom.cell * 0.3}
 					{@const s = geom.cell * 0.2}
+					{@const glyph = MARK_GLYPHS[m.mark]}
 					<circle
 						cx={bx}
 						cy={by}
-						r={s * 1.15}
+						r={s * MARK_BADGE.radius}
 						fill={m.fill}
 						stroke="#fff"
-						stroke-width={Math.max(1.5, s * 0.16)}
+						stroke-width={Math.max(1.5, s * MARK_BADGE.stroke)}
 					/>
-					{#if m.mark === 'star'}
-						<path d={STAR} transform="translate({bx} {by}) scale({s})" fill="#fff" />
-					{:else if m.mark === 'check'}
-						<path
-							d="M{bx - s * 0.55} {by} l{s * 0.4} {s * 0.42} l{s * 0.75} {-s * 0.8}"
-							fill="none"
-							stroke="#fff"
-							stroke-width={s * 0.28}
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					{:else if m.mark === 'cross'}
-						<path
-							d="M{bx - s * 0.45} {by - s * 0.45} l{s * 0.9} {s * 0.9} M{bx + s * 0.45} {by -
-								s * 0.45} l{-s * 0.9} {s * 0.9}"
-							stroke="#fff"
-							stroke-width={s * 0.28}
-							stroke-linecap="round"
-						/>
-					{:else}
-						<text
-							x={bx}
-							y={by}
-							fill="#fff"
-							font-size={s * 1.6}
-							font-weight="800"
-							text-anchor="middle"
-							dominant-baseline="central"
-						>
-							{m.mark === 'bang' ? '!' : m.mark === 'question' ? '?' : m.mark}
-						</text>
-					{/if}
+					<g transform="translate({bx} {by}) scale({s})">
+						{#if glyph.kind === 'text'}
+							<text
+								fill="#fff"
+								font-size={MARK_BADGE.fontSize}
+								font-weight="800"
+								text-anchor="middle"
+								dominant-baseline="central"
+							>
+								{glyph.text}
+							</text>
+						{:else if glyph.filled}
+							<path d={glyph.d} fill="#fff" />
+						{:else}
+							<path
+								d={glyph.d}
+								fill="none"
+								stroke="#fff"
+								stroke-width={MARK_BADGE.glyphStroke}
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						{/if}
+					</g>
 				{/if}
 			</g>
 		{/each}

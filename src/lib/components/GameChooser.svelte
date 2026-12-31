@@ -7,6 +7,7 @@
 	import { chooseAppearance } from '#lib/appearance.js';
 	import type { Locale } from '#lib/i18n/index.svelte.js';
 	import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
+	import FlagIcon from '#lib/components/FlagIcon.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -43,6 +44,7 @@
 	const GAP = 12;
 	const MAX_W = 300;
 	const MIN_W = 140; // below this the name and tagline stop being readable, so paginate instead
+	const WIDE_MIN_W = 180;
 	const ASPECT = 0.82; // height / width
 	let area: HTMLDivElement | undefined = $state();
 	let cols = $state(2);
@@ -50,42 +52,17 @@
 	let tileW = $state(160);
 	let pageIndex = $state(0);
 
-	type Fit = { cols: number; rows: number; tileW: number; score: number[] };
+	type Fit = { cols: number; rows: number; tileW: number };
 
-	function betterFit(best: Fit | null, next: Fit) {
-		if (!best) return true;
-		return next.score.some(
-			(v, i) =>
-				v !== best.score[i] &&
-				v > best.score[i] &&
-				next.score.slice(0, i).every((u, j) => u === best.score[j])
+	function layout(w: number, h: number, n: number): Fit {
+		const c = w >= 3 * WIDE_MIN_W + 2 * GAP ? 3 : 2;
+		const availableRows = Math.max(1, Math.floor((h + GAP) / (MIN_W * ASPECT + GAP)));
+		const r = Math.max(1, Math.min(Math.ceil(n / c), availableRows));
+		const tw = Math.max(
+			0,
+			Math.min(MAX_W, (w - GAP * (c - 1)) / c, (h - GAP * (r - 1)) / (r * ASPECT))
 		);
-	}
-
-	function layout(w: number, h: number, n: number): Fit | null {
-		let best: Fit | null = null;
-		for (let c = 1; c <= Math.min(n, 6); c++) {
-			let tw = Math.min(MAX_W, (w - GAP * (c - 1)) / c);
-			let th = tw * ASPECT;
-			if (th > h) {
-				th = h;
-				tw = h / ASPECT;
-			}
-			const r = Math.max(1, Math.floor((h + GAP) / (th + GAP)));
-			const used = Math.min(c, n);
-			const cap = c * r;
-			// Prefer readable tiles, then every game on one page, then bigger tiles, then more tiles per page.
-			const score = [
-				tw >= MIN_W ? 1 : 0,
-				cap >= n ? 1 : 0,
-				Math.round(tw),
-				Math.min(cap, n),
-				-used
-			];
-			const next = { cols: used, rows: r, tileW: tw, score };
-			if (betterFit(best, next)) best = next;
-		}
-		return best;
+		return { cols: c, rows: r, tileW: tw };
 	}
 
 	function fit() {
@@ -104,7 +81,6 @@
 			const paged = layout(w, base - pagerH - stackGap, n);
 			if (paged) best = paged;
 		}
-		if (!best) return;
 		cols = best.cols;
 		rows = best.rows;
 		tileW = Math.floor(best.tileW);
@@ -158,6 +134,10 @@
 	{/if}
 {/snippet}
 
+{#snippet languageFlag(lang: string)}
+	<FlagIcon locale={lang === 'vi' ? 'vi' : 'en'} />
+{/snippet}
+
 <section class="chooser" data-testid="game-chooser" data-view={view}>
 	<div class="chooser-inner">
 		<header class="chooser-head">
@@ -192,6 +172,7 @@
 						chooseAppearance({ lang: lang as Locale }, (id) =>
 							app.update(id, { locale: lang as Locale })
 						)}
+					leading={languageFlag}
 				/>
 				<SegmentedToggle
 					label={t('chooser.view')}

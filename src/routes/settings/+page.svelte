@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
 	import EngineDetails from '#lib/components/EngineDetails.svelte';
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
@@ -167,6 +168,32 @@
 							</p>
 						{/if}
 					</section>
+					{#if config.game !== 'gomoku'}
+						<section class="card" data-testid="board-display-setting">
+							<h2>
+								<Icon name="eye" size={17} />
+								<span>{t('play.showOnBoard')}</span>
+							</h2>
+							<div class="board-display-options">
+								{#if config.game !== 'jieqi'}
+									<CheckboxOption
+										testid="threats"
+										label={t('play.showThreats')}
+										hint={t('play.showThreatsHint')}
+										checked={config.threats}
+										onchange={(checked: boolean) => void setConfig({ threats: checked })}
+									/>
+								{/if}
+								<CheckboxOption
+									testid="toggle-thinking-arrow"
+									label={t('play.showIdea')}
+									hint={t('play.showIdeaHint')}
+									checked={config.think}
+									onchange={(checked: boolean) => void setConfig({ think: checked })}
+								/>
+							</div>
+						</section>
+					{/if}
 					<section class="card" data-testid="updates-setting">
 						<h2>
 							<Icon name="download" size={17} />
@@ -459,6 +486,11 @@
 </div>
 
 <style>
+	.board-display-options {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
 	.settings-page {
 		flex: 1;
 		min-height: 0;

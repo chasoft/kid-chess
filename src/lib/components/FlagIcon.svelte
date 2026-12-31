@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Small inline SVG flags (emoji flags don't render on Windows).
-	let { locale, size = 18 }: { locale: 'vi' | 'en'; size?: number } = $props();
+	let { locale, size }: { locale: 'vi' | 'en'; size?: number } = $props();
+	const width = $derived(size === undefined ? 16 : size * 1.4);
 	const id = $props.id();
 </script>
 
-<svg class="flag" width={size * 1.4} height={size} viewBox="0 0 28 20" aria-hidden="true">
+<svg class="flag" {width} height={width / 1.4} viewBox="0 0 28 20" aria-hidden="true">
 	{#if locale === 'vi'}
 		<rect width="28" height="20" rx="2" fill="#da251d" />
 		<path
@@ -21,12 +22,15 @@
 			<path d="M14 0v20M0 10h28" stroke="#c8102e" stroke-width="4" />
 		</g>
 	{/if}
-	<rect x="0.5" y="0.5" width="27" height="19" rx="2" fill="none" stroke="rgba(0,0,0,0.18)" />
 </svg>
 
 <style>
 	.flag {
 		display: inline-block;
+		outline: 1px solid rgba(100, 100, 100, 0.45);
+		outline-offset: -1px;
+		border-radius: 2px;
+		overflow: hidden;
 		flex-shrink: 0;
 		vertical-align: middle;
 	}

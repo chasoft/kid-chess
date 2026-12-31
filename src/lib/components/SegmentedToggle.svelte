@@ -6,13 +6,15 @@
 		value,
 		options,
 		onchange,
-		icon
+		icon,
+		leading
 	}: {
 		label: string;
 		value: T;
 		options: { value: T; label: string; ariaLabel?: string; testid: string; lang?: string }[];
 		onchange: (value: T) => void;
 		icon?: Snippet<[T]>;
+		leading?: Snippet<[T]>;
 	} = $props();
 </script>
 
@@ -21,7 +23,7 @@
 		<button
 			type="button"
 			aria-pressed={value === option.value}
-			class="btn-icon segment-btn"
+			class={['btn-icon', 'segment-btn', { labeled: !!leading }]}
 			aria-label={option.ariaLabel ?? option.label}
 			title={option.ariaLabel ?? option.label}
 			lang={option.lang}
@@ -31,6 +33,9 @@
 			{#if icon}
 				{@render icon(option.value)}
 				<span class="segment-label">{option.label}</span>
+			{:else if leading}
+				{@render leading(option.value)}
+				<span class="segment-label always">{option.label}</span>
 			{:else}
 				<span class="segment-label always">{option.label}</span>
 			{/if}
@@ -57,6 +62,9 @@
 		background: transparent;
 		color: var(--text);
 		cursor: pointer;
+	}
+	.segment-toggle button.labeled {
+		gap: 3px;
 	}
 	.segment-label {
 		display: none;

@@ -530,7 +530,7 @@
 									{/if}
 								</p>
 								<button type="button" class="btn small" onclick={() => openReplayAt(marked.ply)}>
-									<Icon name="play" size={12} />
+									<Icon name="eye" size={12} />
 									{t('chart.showMove')}
 								</button>
 							</div>

@@ -2209,7 +2209,7 @@
 					onclick={undo}
 					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
 				>
-					<Icon name="undo" size={15} />
+					<Icon name={viewingHistory ? 'skip-forward' : 'undo'} size={15} />
 					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
 				</button>
 				<button

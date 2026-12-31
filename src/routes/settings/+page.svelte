@@ -16,7 +16,6 @@
 	} from '#lib/board/xiangqi-styles.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import FlagIcon from '#lib/components/FlagIcon.svelte';
-	import NavIcon from '#lib/components/NavIcon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
 	import { pwa, storeUpdateMode } from '#lib/pwa.svelte.js';
 	import { THEMES } from '#lib/themes.js';
@@ -43,8 +42,8 @@
 	};
 
 	const TABS = ['general', 'appearance', 'engines'] as const;
+	const TAB_ICONS = { general: 'settings', appearance: 'palette', engines: 'bot' } as const;
 	type Tab = (typeof TABS)[number];
-	const TAB_ICONS = { general: 'settings', appearance: 'library', engines: 'play' } as const;
 	const tab = $derived<Tab>(
 		TABS.find((id) => id === page.url.searchParams.get('tab')) ?? 'general'
 	);
@@ -111,7 +110,7 @@
 					onclick={() => selectTab(id)}
 					onkeydown={(e) => onTabKey(e, i)}
 				>
-					<NavIcon name={TAB_ICONS[id]} size={22} />
+					<Icon name={TAB_ICONS[id]} size={22} />
 					<span>{t(`settings.tab.${id}`)}</span>
 				</button>
 			{/each}

@@ -33,6 +33,8 @@ export interface BoardState {
 	lastMove: { from: string; to: string } | null;
 	checkedKing: string | null;
 	flipped: boolean;
+	/** Reflect the view left to right; the same side stays at the bottom. */
+	mirrored?: boolean;
 	/** Optional arrow overlay, e.g. an engine hint. */
 	hintArrow?: { from: string; to: string } | null;
 	/** Live engine thinking arrow while searching (cyan/indigo, distinct from hintArrow). */
@@ -432,6 +434,7 @@ export class BoardRenderer {
 		c.dataset.files = String(s.files);
 		c.dataset.ranks = String(s.ranks);
 		c.dataset.flipped = String(s.flipped);
+		c.dataset.mirrored = String(!!s.mirrored);
 		c.dataset.game = s.gameType;
 		this.cb.onResize?.({ width: Math.round(this.width), height: Math.round(this.height) });
 		this.redrawAll();
@@ -457,7 +460,7 @@ export class BoardRenderer {
 		const s = this.state;
 		const c = this.coords(square);
 		if (!s || !c) return null;
-		const f = s.flipped ? s.files - 1 - c.file : c.file;
+		const f = s.flipped !== !!s.mirrored ? s.files - 1 - c.file : c.file;
 		const r = s.flipped ? c.rank : s.ranks - 1 - c.rank;
 		if (s.intersections) return { x: this.pad + f * this.cell, y: this.pad + r * this.cell };
 		return { x: (f + 0.5) * this.cell, y: (r + 0.5) * this.cell };
@@ -479,7 +482,7 @@ export class BoardRenderer {
 			r = Math.floor(y / this.cell);
 		}
 		if (f < 0 || r < 0 || f >= s.files || r >= s.ranks) return null;
-		const file = s.flipped ? s.files - 1 - f : f;
+		const file = s.flipped !== !!s.mirrored ? s.files - 1 - f : f;
 		const rank = s.flipped ? r : s.ranks - 1 - r;
 		return this.name(file, rank);
 	}
@@ -499,6 +502,7 @@ export class BoardRenderer {
 		c.dataset.thinkingArrow = thinkingVal;
 		c.dataset.threats = String(this.state.threats?.length ?? 0);
 		c.dataset.flipped = String(this.state.flipped);
+		c.dataset.mirrored = String(!!this.state.mirrored);
 		c.dataset.selected = this.state.selected ?? '';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
@@ -513,14 +517,16 @@ export class BoardRenderer {
 		this.syncTicker();
 	}
 
-	private getXiangqiBoardTexture(flipped: boolean): Texture | null {
+	private getXiangqiBoardTexture(flipped: boolean, mirrored: boolean): Texture | null {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 		const pw = Math.max(1, Math.round(this.width * dpr));
 		const ph = Math.max(1, Math.round(this.height * dpr));
+		const reverseFiles = flipped !== mirrored;
 		const key = [
 			pw,
 			ph,
 			flipped ? '1' : '0',
+			mirrored ? '1' : '0',
 			this.theme.id,
 			this.theme.xqBoard,
 			this.theme.xqBoard2,
@@ -671,8 +677,8 @@ export class BoardRenderer {
 		ctx.font = `700 ${riverSize}px ${KAI_FONT}`;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		const leftText = flipped ? '漢 界' : '楚 河';
-		const rightText = flipped ? '楚 河' : '漢 界';
+		const leftText = reverseFiles ? '漢 界' : '楚 河';
+		const rightText = reverseFiles ? '楚 河' : '漢 界';
 		const lx = (X(1) + X(3)) / 2;
 		const rx = (X(5) + X(7)) / 2;
 
@@ -698,8 +704,9 @@ export class BoardRenderer {
 			const topY = Math.max(coordSize * 0.58, (Y(0) - gap) * 0.42);
 			const botY = Math.min(h - coordSize * 0.58, h - (Y(0) - gap) * 0.42);
 			for (let f = 0; f < 9; f++) {
-				const topLabel = flipped ? RED_FILES[8 - f] : BLACK_FILES[f];
-				const botLabel = flipped ? BLACK_FILES[8 - f] : RED_FILES[f];
+				const file = reverseFiles ? 8 - f : f;
+				const topLabel = flipped ? RED_FILES[file] : BLACK_FILES[file];
+				const botLabel = flipped ? BLACK_FILES[file] : RED_FILES[file];
 				ctx.fillText(topLabel, X(f), topY);
 				ctx.fillText(botLabel, X(f), botY);
 			}
@@ -745,6 +752,7 @@ export class BoardRenderer {
 		const key = [
 			s.gameType,
 			s.flipped,
+			!!s.mirrored,
 			this.cell,
 			this.width,
 			this.height,
@@ -764,7 +772,7 @@ export class BoardRenderer {
 		if (!s.intersections) {
 			for (let r = 0; r < 8; r++) {
 				for (let f = 0; f < 8; f++) {
-					const file = s.flipped ? 7 - f : f;
+					const file = s.flipped !== !!s.mirrored ? 7 - f : f;
 					const rank = s.flipped ? r : 7 - r;
 					g.rect(f * this.cell, r * this.cell, this.cell, this.cell).fill(
 						(file + rank) % 2 === 0 ? dark : light
@@ -773,9 +781,9 @@ export class BoardRenderer {
 			}
 			const label = Math.max(10, Math.round(this.cell * 0.175));
 			const bottomRank = s.flipped ? 7 : 0;
-			const leftFile = s.flipped ? 7 : 0;
+			const leftFile = s.flipped !== !!s.mirrored ? 7 : 0;
 			for (let i = 0; i < 8; i++) {
-				const file = s.flipped ? 7 - i : i;
+				const file = s.flipped !== !!s.mirrored ? 7 - i : i;
 				const rank = s.flipped ? i : 7 - i;
 				const fileDark = (file + bottomRank) % 2 === 0;
 				const fl = new Text({
@@ -807,7 +815,7 @@ export class BoardRenderer {
 		}
 
 		// Xiangqi: high-DPI cached wood-grain board sprite
-		const tex = this.getXiangqiBoardTexture(s.flipped);
+		const tex = this.getXiangqiBoardTexture(s.flipped, !!s.mirrored);
 		if (tex) {
 			const sp = new Sprite(tex);
 			sp.width = this.width;

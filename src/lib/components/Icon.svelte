@@ -14,6 +14,7 @@
 		| 'shield'
 		| 'undo'
 		| 'flip'
+		| 'mirror'
 		| 'plus'
 		| 'refresh'
 		| 'crown'
@@ -133,6 +134,10 @@
 		<path d="m7 16-4-4 4-4" />
 		<path d="M3 12h18" />
 		<path d="m17 8 4 4-4 4" />
+	{:else if name === 'mirror'}
+		<path d="M12 3v18" stroke-dasharray="2 3" />
+		<path d="M9 6 3 12l6 6V6Z" />
+		<path d="m15 6 6 6-6 6V6Z" />
 	{:else if name === 'plus'}
 		<path d="M12 5v14M5 12h14" />
 	{:else if name === 'refresh'}

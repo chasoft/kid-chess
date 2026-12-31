@@ -97,6 +97,7 @@ class AppState {
 			level: 2,
 			side: 'w',
 			flip: false,
+			mirror: false,
 			threats: false,
 			annotate: false,
 			think: true,

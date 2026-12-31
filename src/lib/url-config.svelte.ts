@@ -32,6 +32,9 @@ export const config: Config = {
 	get flip() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).flip;
 	},
+	get mirror() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).mirror;
+	},
 	get threats() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).threats;
 	},

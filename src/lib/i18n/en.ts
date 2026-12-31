@@ -152,6 +152,7 @@ export const en = {
 	'play.focus': 'Focus',
 	'play.exitFocus': 'Exit focus',
 	'play.flip': 'Flip',
+	'play.mirror': 'Mirror',
 	'note.title': 'Annotation',
 	'note.color': 'Color',
 	'note.color.green': 'Green',

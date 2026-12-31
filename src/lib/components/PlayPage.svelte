@@ -2034,6 +2034,16 @@
 				<button
 					type="button"
 					class="btn"
+					data-testid="mirror"
+					aria-pressed={config.mirror}
+					onclick={() => void setConfig({ mirror: !config.mirror })}
+				>
+					<Icon name="mirror" size={15} />
+					<span>{t('play.mirror')}</span>
+				</button>
+				<button
+					type="button"
+					class="btn"
 					data-testid="focus-toggle"
 					aria-pressed={focusMode.on}
 					onclick={() => enterFocus()}

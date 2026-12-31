@@ -387,8 +387,9 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 	}
-	/* Header actions: one height (--btn-height, touch size on phones) and an even 8px gap. */
+	/* Keep the existing bar height; smaller visible controls leave room above and below. */
 	.topbar {
+		--topbar-button-height: 32px;
 		gap: 8px;
 	}
 	.topbar-play {
@@ -397,13 +398,42 @@
 		margin-left: auto;
 		min-width: 0;
 	}
-	.topbar :global(.profile-chip) {
-		height: var(--btn-height);
+	.topbar :global(.profile-chip),
+	.topbar-play :global(.trigger),
+	.topbar :global(.update-notice.phone .notice-icon) {
+		position: relative;
+		height: var(--topbar-button-height);
 		min-height: 0;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+	/* Invisible hit areas keep touch targets usable without changing the layout. */
+	.topbar :global(.profile-chip::after),
+	.topbar-play :global(.trigger::after),
+	.topbar :global(.update-notice.phone .notice-icon::after) {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(calc(100% + 2px), 44px);
+		height: 44px;
+		transform: translate(-50%, -50%);
+	}
+	/* Extend the outer buttons away from their neighbours. */
+	.topbar :global(.update-notice.phone .notice-icon::after) {
+		left: auto;
+		right: -1px;
+		transform: translateY(-50%);
+	}
+	.topbar :global(.profile-chip::after) {
+		left: -1px;
+		transform: translateY(-50%);
 	}
 	/* The gift button floats centred by default; put it in the row before the game picker. */
 	.topbar :global(.update-notice.phone) {
 		position: static;
+		display: flex;
+		align-items: center;
 		transform: none;
 		order: 1;
 		margin-left: auto;
@@ -418,24 +448,14 @@
 		order: 3;
 	}
 	.topbar :global(.update-notice.phone .notice-icon) {
-		width: var(--btn-height);
-		height: var(--btn-height);
-	}
-	@media (max-width: 720px) {
-		.topbar :global(.profile-chip),
-		.topbar :global(.update-notice.phone .notice-icon) {
-			height: var(--btn-height-touch);
-		}
-		.topbar :global(.update-notice.phone .notice-icon) {
-			width: var(--btn-height-touch);
-		}
+		width: var(--topbar-button-height);
 	}
 	@media (max-width: 430px) {
 		:global(.topbar .profile-chip-label) {
 			display: none;
 		}
 		:global(.topbar .profile-chip) {
-			padding: 4px 8px;
+			padding: 0 8px;
 		}
 	}
 </style>

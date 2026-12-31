@@ -3,6 +3,7 @@
 	import { keepParams } from '#lib/url-config.svelte.js';
 	import { writeConfig } from '#lib/url-config.js';
 	import { replaceState } from '$app/navigation';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liveQuery } from 'dexie';
@@ -69,6 +70,32 @@
 		);
 	});
 	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
+
+	type Section = 'training' | 'road' | 'chart' | 'recent';
+	const SECTIONS: {
+		id: Section;
+		icon: 'chart' | 'trophy' | 'target' | 'book';
+		label: MessageKey;
+	}[] = [
+		{ id: 'training', icon: 'chart', label: 'progress.tabTraining' },
+		{ id: 'road', icon: 'trophy', label: 'progress.tabRoad' },
+		{ id: 'chart', icon: 'target', label: 'progress.tabChart' },
+		{ id: 'recent', icon: 'book', label: 'progress.tabRecent' }
+	];
+	const sectionTabs = $derived(
+		stats.played > 0 ? SECTIONS : SECTIONS.filter((s) => s.id === 'training' || s.id === 'road')
+	);
+	let sectionChoice = $state<string | null>(null);
+	const sectionParam = $derived(sectionChoice ?? page.url.searchParams.get('section'));
+	const section = $derived(
+		sectionTabs.some((s) => s.id === sectionParam) ? (sectionParam as Section) : 'training'
+	);
+	function setSection(id: Section) {
+		const q = new SvelteURLSearchParams(page.url.searchParams.toString());
+		q.set('section', id);
+		sectionChoice = id;
+		void replaceState(resolve(('/progress?' + q.toString()) as '/progress'), {});
+	}
 
 	let pickedId = $state<string | null>(null);
 	const queryId = $derived(page.url.searchParams.get('replay'));
@@ -295,6 +322,7 @@
 			}
 		]}
 		data-testid="progress-page"
+		data-section={section}
 	>
 		{#if !app.active}
 			<section class="invite">
@@ -314,6 +342,26 @@
 			</section>
 		{:else}
 			<h1 class="sr-only">{t('progress.heading')}</h1>
+			<div
+				class="segmented section-tabs"
+				role="tablist"
+				aria-label={t('progress.heading')}
+				data-testid="progress-tabs"
+			>
+				{#each sectionTabs as tab (tab.id)}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={section === tab.id}
+						aria-pressed={section === tab.id}
+						data-testid={'progress-tab-' + tab.id}
+						onclick={() => setSection(tab.id)}
+					>
+						<Icon name={tab.icon} size={16} />
+						<span>{t(tab.label)}</span>
+					</button>
+				{/each}
+			</div>
 			{#if stats.played === 0}
 				<section class="card empty" data-testid="progress-stats">
 					<div class="first-game" data-testid="progress-empty">
@@ -671,7 +719,11 @@
 									<button
 										type="button"
 										class="game-info"
-										onclick={() => (pickedId = pickedId === g.id ? null : g.id)}
+										onclick={() => {
+											const next = pickedId === g.id ? null : g.id;
+											pickedId = next;
+											if (next && matchMedia('(max-width: 899px)').matches) setSection('chart');
+										}}
 									>
 										<span class="g-main">
 											<strong>{variantLabel(g)}</strong> · vs {opponent(g)}
@@ -817,6 +869,9 @@
 </dialog>
 
 <style>
+	.section-tabs {
+		display: none;
+	}
 	.progress {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -1875,6 +1930,53 @@
 		}
 		.game-chart {
 			height: 150px;
+		}
+		.progress:not(.guest) {
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			gap: 8px;
+		}
+		.section-tabs {
+			display: grid;
+			flex: none;
+			border-radius: 6px;
+		}
+		.section-tabs button {
+			flex-direction: column;
+			gap: 2px;
+			min-height: 44px;
+			padding: 4px 2px;
+			border-radius: 4px;
+			font-size: 11px;
+			line-height: 1.15;
+		}
+		.progress:not(.guest) > .card {
+			display: none;
+		}
+		.progress[data-section='training'] > [data-testid='progress-stats'],
+		.progress[data-section='road'] > [data-testid='beat-dad'],
+		.progress[data-section='chart'] > [data-testid='progress-chart'],
+		.progress[data-section='recent'] > [data-testid='saved-games'] {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+		.progress.story[data-section='road'] > [data-testid='beat-dad'] {
+			display: none;
+		}
+		.progress.story[data-section='road'] > [data-testid='progress-chart'] {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+		}
+		.progress .game-list {
+			overflow: visible;
 		}
 	}
 </style>

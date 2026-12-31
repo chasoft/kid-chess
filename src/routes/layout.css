@@ -1297,3 +1297,10 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		scrollbar-color: var(--scrollbar-thumb) transparent;
 	}
 }
+
+/* Focus mode on Play: only the board area remains. */
+.shell.focus .rail,
+.shell.focus .topbar,
+.shell.focus .tabbar {
+	display: none;
+}

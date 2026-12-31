@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { app } from '#lib/app.svelte.js';
@@ -8,6 +9,7 @@ import {
 	withParams,
 	writeConfig,
 	setGameParam,
+	isFocusMode,
 	dropGameParam,
 	type Config
 } from '#lib/url-config.js';
@@ -64,6 +66,24 @@ export const config: Config = {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).annotate;
 	}
 };
+
+/** Focus mode is on when the URL says mode=focus. */
+export const focusMode = {
+	get on() {
+		return isFocusMode(page.url.searchParams);
+	}
+};
+
+/** Enter or leave focus mode without adding history entries or resetting the page. */
+export function setFocusMode(on: boolean): Promise<void> {
+	const params = new SvelteURLSearchParams(page.url.searchParams.toString());
+	if (on) params.set('mode', 'focus');
+	else if (params.get('mode') === 'focus') params.delete('mode');
+	return goto(resolve(withParams(page.url.pathname, params) as '/'), {
+		replaceState: true,
+		reset: false
+	});
+}
 
 /** Update config in the URL without adding history entries. */
 export function setConfig(patch: Partial<Config>): Promise<void> {

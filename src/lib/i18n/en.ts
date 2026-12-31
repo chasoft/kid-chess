@@ -146,6 +146,8 @@ export const en = {
 	'play.inspect': 'Inspect variations for {move}',
 	'play.inspectTitle': "See the computer's idea & variations",
 	'play.undo': 'Undo',
+	'play.focus': 'Focus',
+	'play.exitFocus': 'Exit focus',
 	'play.flip': 'Flip',
 	'note.title': 'Annotation',
 	'note.color': 'Color',

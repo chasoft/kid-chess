@@ -65,6 +65,7 @@
 			mirrored: d.mirrored === 'true',
 			xq: d.game !== 'chess'
 		};
+		scheduleHover?.();
 	}
 
 	$effect(() => {
@@ -115,7 +116,70 @@
 
 	type Point = { x: number; y: number };
 
-	function local(e: MouseEvent): Point | null {
+	let hovered = $state<string | null>(null);
+	const marking = $derived(active && !!mark);
+	let scheduleHover: (() => void) | null = null;
+	const hoverTarget = $derived.by(() => {
+		const g = geom;
+		if (!marking || !hovered || !g) return null;
+		const c = center(g, hovered);
+		return c ? { square: hovered, ...c } : null;
+	});
+	const clipId = $props.id();
+
+	$effect(() => {
+		if (!marking) return;
+		const media = matchMedia('(hover: hover) and (pointer: fine)');
+		let raf = 0;
+		let pointer: { clientX: number; clientY: number } | null = null;
+		const set = (next: string | null) => {
+			if (hovered !== next) hovered = next;
+		};
+		const refresh = () => {
+			raf = 0;
+			const p = pointer && local(pointer);
+			set(p && geom && media.matches ? squareAt(geom, p.x, p.y) : null);
+		};
+		const schedule = () => {
+			if (!raf) raf = requestAnimationFrame(refresh);
+		};
+		const clear = () => {
+			cancelAnimationFrame(raf);
+			raf = 0;
+			pointer = null;
+			set(null);
+		};
+		const hover = (e: PointerEvent) => {
+			if (e.pointerType !== 'mouse' || !media.matches) {
+				clear();
+				return;
+			}
+			pointer = { clientX: e.clientX, clientY: e.clientY };
+			schedule();
+		};
+		const mediaChange = () => {
+			if (!media.matches) clear();
+		};
+		scheduleHover = () => {
+			if (pointer) schedule();
+		};
+		host.addEventListener('pointermove', hover, { passive: true });
+		host.addEventListener('pointerenter', hover, { passive: true });
+		host.addEventListener('pointerleave', clear);
+		host.addEventListener('pointercancel', clear);
+		media.addEventListener('change', mediaChange);
+		return () => {
+			host.removeEventListener('pointermove', hover);
+			host.removeEventListener('pointerenter', hover);
+			host.removeEventListener('pointerleave', clear);
+			host.removeEventListener('pointercancel', clear);
+			media.removeEventListener('change', mediaChange);
+			scheduleHover = null;
+			clear();
+		};
+	});
+
+	function local(e: Pick<MouseEvent, 'clientX' | 'clientY'>): Point | null {
 		const c = host.querySelector('[data-testid=board-canvas]');
 		if (!c) return null;
 		const r = c.getBoundingClientRect();
@@ -410,6 +474,43 @@
 		height={geom.height}
 		viewBox="0 0 {geom.width} {geom.height}"
 	>
+		<g class="note-hover">
+			{#if hoverTarget}
+				{#if geom.xq}
+					<defs>
+						<clipPath id="{clipId}-hover">
+							<rect x="0" y="0" width={geom.width} height={geom.height} />
+						</clipPath>
+					</defs>
+				{/if}
+				<g
+					data-testid="note-hover"
+					data-square={hoverTarget.square}
+					data-color={color}
+					clip-path={geom.xq ? 'url(#' + clipId + '-hover)' : undefined}
+				>
+					<rect
+						x={hoverTarget.x - geom.cell / 2}
+						y={hoverTarget.y - geom.cell / 2}
+						width={geom.cell}
+						height={geom.cell}
+						rx={geom.xq ? 4 : 0}
+						fill={COLOR[color]}
+						fill-opacity="0.24"
+					/>
+					{#if geom.xq}
+						<circle
+							cx={hoverTarget.x}
+							cy={hoverTarget.y}
+							r={Math.max(3.5, geom.cell * 0.09)}
+							fill={COLOR[color]}
+							stroke="#fff"
+							stroke-width="1.5"
+						/>
+					{/if}
+				</g>
+			{/if}
+		</g>
 		{#each marks as m (m.i)}
 			<g data-testid="note-mark" data-square={m.square} data-mark={m.mark} data-color={m.color}>
 				{#if m.mark === 'circle'}
@@ -483,6 +584,14 @@
 {/if}
 
 <style>
+	.note-hover {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.note-hover {
+			display: inline;
+		}
+	}
 	.note-layer {
 		position: absolute;
 		pointer-events: none;

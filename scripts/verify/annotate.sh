@@ -119,6 +119,64 @@ done
 expect "chess: cursor matches all nine marks and four colours, and returns to the arrow dot" "window.cursorTestResult === 'ok'"
 ab eval "window.cursorTestResult" 2>/dev/null | tail -n 1
 
+
+# Recreate the pointer listeners after enabling desktop emulation.
+simulate_desktop_hover
+ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+sleep 0.1
+ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+sleep 0.1
+# Hover previews the placement target for a selected icon; arrow mode has no preview.
+hover_note() { # hover_note <square>
+	local xy
+	xy="$(square_xy "$1")"
+	ab mouse move "${xy%,*}" "${xy#*,}" >/dev/null 2>&1
+	sleep 0.2
+}
+hover_note d5
+expect "chess: hovering shows a red tint over the target square" "(() => { const h=document.querySelector('[data-testid=note-hover]'); const r=h?.querySelector('rect'); const c=document.querySelector('[data-testid=board-canvas]'); if(!h || !r) return false; const cell=+c.dataset.cell; return h.dataset.square==='d5' && r.getAttribute('fill')==='#e11d48' && +r.getAttribute('fill-opacity')<0.5 && getComputedStyle(h).display!=='none' && Math.abs(+r.getAttribute('x')-3*cell)<1 && Math.abs(+r.getAttribute('y')-3*cell)<1 && Math.abs(+r.getAttribute('width')-cell)<1; })()"
+hover_note b5
+ab mouse down right >/dev/null 2>&1
+ab mouse up right >/dev/null 2>&1
+sleep 0.2
+expect "chess: hover tint changes with the annotation colour" "(() => { const h=document.querySelector('[data-testid=note-hover]'); return h?.dataset.square==='b5' && h.dataset.color==='blue' && h.querySelector('rect').getAttribute('fill')==='#2563eb'; })()"
+
+ab eval "(() => {
+ window.hoverMutations = 0;
+ const svg = document.querySelector('[data-testid=note-layer]');
+ window.hoverObserver = new MutationObserver(records => { window.hoverMutations += records.length; });
+ window.hoverObserver.observe(svg, {subtree:true, childList:true, attributes:true, characterData:true});
+ return true;
+})()" >/dev/null 2>&1
+ab eval "(() => {
+ const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect();
+ const h=document.querySelector('[data-testid=note-hover] rect');
+ const x=r.left + +h.getAttribute('x') + +h.getAttribute('width')/2;
+ const y=r.top + +h.getAttribute('y') + +h.getAttribute('height')/2;
+ for(let i=0;i<8;i++) c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:x+i,clientY:y+i}));
+ return true;
+})()" >/dev/null 2>&1
+sleep 0.2
+expect "chess: moving within the same square does not redraw the highlight" "window.hoverMutations===0 && document.querySelector('[data-testid=note-hover]')?.dataset.square==='b5'"
+ab eval "window.hoverObserver.disconnect(); true" >/dev/null 2>&1
+
+ab mouse move 2 2 >/dev/null 2>&1
+sleep 0.2
+expect "chess: leaving the board clears the hover highlight" "!document.querySelector('[data-testid=note-hover]')"
+hover_note b5
+ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+hover_note b5
+expect "chess: arrow mode has no hover highlight" "!document.querySelector('[data-testid=note-hover]')"
+ab click "[data-testid=note-color-red]" >/dev/null 2>&1
+ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+
+# Disable annotation on the same pointer position.
+ab click "[data-testid=annotate-toggle]" >/dev/null 2>&1
+sleep 0.2
+hover_note b5
+expect "chess: no hover highlight when annotation mode is off" "!document.querySelector('[data-testid=note-hover]')"
+ab click "[data-testid=annotate-toggle]" >/dev/null 2>&1
+sleep 0.2
 tap_square d5
 sleep 0.3
 echo "chess notes after mark: $(count_notes)"
@@ -249,6 +307,13 @@ sleep 0.3
 echo "xiangqi notes after mark: $(count_notes)"
 expect "xiangqi: tap with a mark places it" "$NOTES_JS === '1:1'"
 expect "xiangqi: number cursor shows the same glyph as the board badge" "(() => { const c=getComputedStyle(document.querySelector('[data-testid=note-layer]')).cursor; const s=decodeURIComponent(c); const b=document.querySelector('[data-testid=note-mark] text'); return !!b && b.textContent==='1' && s.includes('>1</text>') && c.endsWith('16 16, crosshair'); })()"
+
+hover_note b5
+expect "xiangqi: hover shows a tinted cell and a dot on the intersection" "(() => { const h=document.querySelector('[data-testid=note-hover]'); const r=h?.querySelector('rect'); const dot=h?.querySelector('circle'); const d=document.querySelector('[data-testid=board-canvas]').dataset; if(!h || !r || !dot) return false; const cell=+d.cell, x=+d.pad+cell, y=+d.pad+4*cell; return h.dataset.square==='b5' && Math.abs(+r.getAttribute('x')-(x-cell/2))<1 && Math.abs(+r.getAttribute('y')-(y-cell/2))<1 && Math.abs(+r.getAttribute('width')-cell)<1 && r.getAttribute('rx')==='4' && Math.abs(+dot.getAttribute('cx')-x)<1 && Math.abs(+dot.getAttribute('cy')-y)<1; })()"
+ab mouse move 2 2 >/dev/null 2>&1
+sleep 0.2
+expect "xiangqi: leaving the board clears the hover highlight" "!document.querySelector('[data-testid=note-hover]')"
+
 ab set viewport 1024 768 >/dev/null 2>&1
 sleep 0.6
 expect "no page scroll with the toolbar (1024x768)" "$NOSCROLL"

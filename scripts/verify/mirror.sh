@@ -122,6 +122,24 @@ for game in chess xiangqi jieqi; do
 CHECK_JS
 )"
 		expect "$game: annotations follow flip=$MF mirror=$MM" "$check"
+
+		simulate_desktop_hover
+		ab click "[data-testid=annotate-toggle]" >/dev/null 2>&1
+		ab wait "[data-testid=note-tools]" >/dev/null 2>&1
+		ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+		hover_xy="$(mirror_xy b3)"
+		ab mouse move "${hover_xy%,*}" "${hover_xy#*,}" >/dev/null 2>&1
+		sleep 0.2
+		expect "$game: hover target follows flip=$MF mirror=$MM" "(() => {
+			const h=document.querySelector('[data-testid=note-hover]');
+			const r=h?.querySelector('rect');
+			const c=document.querySelector('[data-testid=board-canvas]');
+			if(!h || !r || h.dataset.square!=='b3') return false;
+			const xy='$hover_xy'.split(',').map(Number), b=h.querySelector('rect').getBoundingClientRect();
+			return Math.abs(b.left+b.width/2-xy[0])<2 && Math.abs(b.top+b.height/2-xy[1])<2 && c.dataset.flipped===String($MF===1);
+		})()"
+		ab click "[data-testid=note-mark-star]" >/dev/null 2>&1
+		ab click "[data-testid=annotate-toggle]" >/dev/null 2>&1
 		if [ "$combo" = 11 ] || [ "$combo" = 10 ]; then
 			case "$game" in chess) king=e8 ;; *) king=e9 ;; esac
 			mirror_tap "$king"

@@ -145,3 +145,32 @@ axe_pages() { # axe_pages <name>|<path> ... — 0 serious/critical axe issues pe
 		ab mouse up >/dev/null 2>&1
 		sleep 0.4
 	}
+
+# Headless Chromium reports no fine pointer or hover; simulate a desktop pointer for hover checks.
+simulate_desktop_hover() {
+	ab eval "$(cat <<'DESKTOP_JS'
+(() => {
+  if (!window.originalMatchMedia) window.originalMatchMedia = window.matchMedia.bind(window);
+  window.matchMedia = (query) => {
+    const media = window.originalMatchMedia(query);
+    if (query === '(hover: hover) and (pointer: fine)') {
+      return {
+        matches: true,
+        media: query,
+        addEventListener: (...args) => media.addEventListener(...args),
+        removeEventListener: (...args) => media.removeEventListener(...args)
+      };
+    }
+    return media;
+  };
+  if (!document.getElementById('desktop-hover-test')) {
+    const style = document.createElement('style');
+    style.id = 'desktop-hover-test';
+    style.textContent = '.note-layer .note-hover { display: inline !important; }';
+    document.head.appendChild(style);
+  }
+  return true;
+})()
+DESKTOP_JS
+)" >/dev/null 2>&1
+}

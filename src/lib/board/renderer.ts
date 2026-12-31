@@ -1012,11 +1012,7 @@ export class BoardRenderer {
 		ctx.font = '500 ' + size + 'px system-ui, -apple-system, sans-serif';
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'alphabetic';
-		ctx.lineJoin = 'round';
-		ctx.lineWidth = 1.2;
-		ctx.fillStyle = '#c8c8c8';
-		// A thin neutral outline keeps light grey legible on wood and light pages.
-		ctx.strokeStyle = 'rgba(75, 75, 75, 0.72)';
+		ctx.fillStyle = dark ? '#bdbdbd' : '#777777';
 		const gap = Math.max(2.5, this.cell * 0.075);
 		const hidden = new Set(occupied);
 		for (let rank = 0; rank < s.ranks; rank++) {
@@ -1029,7 +1025,6 @@ export class BoardRenderer {
 				// Just below and left of the intersection, clear of both grid lines.
 				const x = c.x - gap - m.actualBoundingBoxRight;
 				const y = c.y + gap + m.actualBoundingBoxAscent;
-				if (!dark) ctx.strokeText(label, x, y);
 				ctx.fillText(label, x, y);
 			}
 		}

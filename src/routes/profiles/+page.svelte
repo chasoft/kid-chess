@@ -275,6 +275,14 @@
 							<Icon name="jieqi" size={15} />
 							<span>{t('game.jieqi')}</span>
 						</button>
+						<button
+							type="button"
+							aria-pressed={preferredGame === 'gomoku'}
+							onclick={() => (preferredGame = 'gomoku')}
+						>
+							<Icon name="gomoku" size={15} />
+							<span>{t('game.gomoku')}</span>
+						</button>
 					</div>
 				</div>
 				{#if formError}<p class="pin-error" style="text-align: left">{t(formError)}</p>{/if}
@@ -332,7 +340,9 @@
 													? 'game.xiangqi'
 													: p.preferredGame === 'jieqi'
 														? 'game.jieqi'
-														: 'game.chess'
+														: p.preferredGame === 'gomoku'
+															? 'game.gomoku'
+															: 'game.chess'
 											)
 										})}
 									</div>

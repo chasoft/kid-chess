@@ -1,10 +1,10 @@
 import type { GameType } from '#lib/types.js';
 import type { EngineController } from './types.js';
 import { failure, type EngineStatus } from './status.js';
-import { devicePack, jieqiPack, type Pack } from './packs.js';
+import { devicePack, jieqiPack, rapfiPack, type Pack } from './packs.js';
 
 /** Engines the manager owns. `jieqi` (Cờ Úp) is not a chooser game yet, so it is not in GAMES. */
-export type EngineId = GameType | 'jieqi';
+export type EngineId = GameType;
 import {
 	dropDuplicateCaches,
 	engineRoot,
@@ -64,7 +64,8 @@ class EngineManager {
 	records: Record<EngineId, EngineRecord> = $state({
 		chess: blank(),
 		xiangqi: blank(),
-		jieqi: blank()
+		jieqi: blank(),
+		gomoku: blank()
 	});
 	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
 	private listeners = new Set<Listener>();
@@ -81,7 +82,9 @@ class EngineManager {
 	}
 
 	pack(game: EngineId): Pack {
-		return game === 'jieqi' ? jieqiPack() : devicePack(game);
+		if (game === 'jieqi') return jieqiPack();
+		if (game === 'gomoku') return rapfiPack();
+		return devicePack(game);
 	}
 
 	private setStatus(game: EngineId, status: EngineStatus) {
@@ -98,11 +101,13 @@ class EngineManager {
 			this.setStatus(game, { phase: 'starting' });
 			const onStatus = (status: EngineStatus) => this.setStatus(game, status);
 			const e =
-				game === 'jieqi'
-					? new (await import('./jieqi.js')).JieqiEngine(onStatus)
-					: game === 'xiangqi'
-						? new (await import('./pikafish.js')).PikafishController(onStatus)
-						: new (await import('./stockfish.js')).StockfishEngine(onStatus);
+				game === 'gomoku'
+					? new (await import('./rapfi.js')).RapfiEngine(onStatus)
+					: game === 'jieqi'
+						? new (await import('./jieqi.js')).JieqiEngine(onStatus)
+						: game === 'xiangqi'
+							? new (await import('./pikafish.js')).PikafishController(onStatus)
+							: new (await import('./stockfish.js')).StockfishEngine(onStatus);
 			await e.init();
 			const rec = this.records[game];
 			rec.source = e.source;

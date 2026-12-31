@@ -75,6 +75,35 @@ export function devicePack(game: GameType): Pack {
 	return game === 'chess' ? stockfishPacks()[0] : pikafishPackForDevice();
 }
 
+/** Rapfi browser builds for Cờ ca rô (GPL-3.0), with the freestyle network (CC0). */
+export function rapfiPack(): Pack {
+	const base = '/engines/gomoku/';
+	return pack('gomoku', 'rapfi', [
+		base + 'rapfi.js',
+		base + 'rapfi.wasm',
+		base + 'rapfi-nosimd.js',
+		base + 'rapfi-nosimd.wasm',
+		base + 'config.data',
+		base + 'model210901.data',
+		base + 'freestyle.net.data',
+		base + 'unxz.wasm'
+	]);
+}
+
+/** Whether this browser can run the SIMD build. */
+export function rapfiSimd(): boolean {
+	try {
+		return WebAssembly.validate(
+			new Uint8Array([
+				0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0,
+				253, 15, 253, 98, 11
+			])
+		);
+	} catch {
+		return false;
+	}
+}
+
 /** PikaJieQi browser build for Cờ Úp (GPL-3.0). Needs a cross-origin-isolated page. */
 export function jieqiPack(): Pack {
 	const base = '/engines/jieqi/';

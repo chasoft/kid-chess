@@ -22,7 +22,8 @@
 	const GAME_NAME: Record<GameType, MessageKey> = {
 		chess: 'game.chess',
 		xiangqi: 'game.xiangqi',
-		jieqi: 'game.jieqi'
+		jieqi: 'game.jieqi',
+		gomoku: 'game.gomoku'
 	};
 	const nextGame = (g: GameType): GameType =>
 		GAME_TYPES[(GAME_TYPES.indexOf(g) + 1) % GAME_TYPES.length];

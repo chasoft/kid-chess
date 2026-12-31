@@ -1102,14 +1102,24 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	background: var(--rail);
 	border-top: 1px solid var(--border-strong);
 	overflow: visible;
+	height: auto;
+	padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+	gap: 4px;
 }
-.tab[aria-current='page'] {
+.tab {
+	padding: 9px 4px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+}
+.tab:hover {
+	background: var(--nav-tint);
+	color: var(--nav);
+}
+.tab[aria-current='page'],
+.tab[aria-current='page']:hover {
 	background: var(--bg);
 	background-image: linear-gradient(var(--page-tint), var(--page-tint));
-	border: 1px solid var(--border-strong);
-	border-top-color: transparent;
-	border-radius: 0 0 4px 4px;
-	margin-top: -1px;
+	border-color: var(--border-strong);
 	position: relative;
 	z-index: 1;
 }

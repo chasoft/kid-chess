@@ -2138,7 +2138,7 @@
 				{#if !app.active}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="btn btn-icon quick-profile-link"
+						class="btn quick-profile-link"
 						data-testid="choose-profile"
 						href={keepParams(resolve('/profiles'))}
 						title={t('play.chooseProfile')}
@@ -3109,9 +3109,13 @@
 	}
 
 	.player-strip-shell {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		align-items: stretch;
 		gap: 8px;
+	}
+	.player-strip-shell:has(.quick-profile-link) {
+		grid-template-columns: minmax(0, 1fr) auto;
 	}
 	.player-strip-shell .player-strip {
 		flex: 1;
@@ -3119,6 +3123,14 @@
 		width: auto;
 	}
 	.quick-profile-link {
+		align-self: stretch;
+		width: auto;
+		height: 100%;
+		min-width: var(--btn-height-touch);
+		min-height: var(--btn-height-touch);
+		aspect-ratio: 1;
+		padding: 0;
+		justify-content: center;
 		background: var(--surface);
 	}
 

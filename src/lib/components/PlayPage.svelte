@@ -1349,6 +1349,7 @@
 			moveCounts={finished.moveCounts}
 			title={t('play.gameReview')}
 			flipped={finished.playerSide === 'b'}
+			vsComputer={finished.mode === 'bot'}
 			gameId={finished.id}
 			notes={finished.notes}
 			onclose={() => {
@@ -1396,7 +1397,7 @@
 							</div>
 							<div class="strip-sub-row">
 								{#if mode === 'bot'}
-									<span class="elo-chip">~{currentBot.elo}</span>
+									<span class="elo-chip">{t('play.level', { level: currentBot.level })}</span>
 									<span
 										class="mini-stars"
 										aria-label={t('play.level', { level: currentBot.level })}
@@ -2040,6 +2041,7 @@
 								>
 									<span class="q-pill-dot"></span>
 									<span>{summaryCounts[q]}</span>
+									<span>{t(('quality.' + q) as MessageKey)}</span>
 								</span>
 							{/each}
 						</div>
@@ -2048,8 +2050,8 @@
 						<EvalGraph
 							evals={finished.evals}
 							plies={history.length}
-							red={finished.gameType === 'xiangqi'}
 							you={finished.playerSide}
+							vsComputer={finished.mode === 'bot'}
 						/>
 					</div>
 				{/if}

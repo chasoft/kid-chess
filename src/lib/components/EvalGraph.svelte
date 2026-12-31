@@ -1,10 +1,5 @@
 <script lang="ts">
-	import {
-		QUALITY_INFO,
-		formatEval,
-		graphPoints,
-		type EvalPoint
-	} from '#lib/analytics/analytics.js';
+	import { QUALITY_INFO, graphPoints, type EvalPoint } from '#lib/analytics/analytics.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let {
@@ -12,8 +7,8 @@
 		plies,
 		current = null,
 		onselect,
-		red = false,
 		you = 'w',
+		vsComputer = true,
 		topLabel = undefined,
 		bottomLabel = undefined,
 		marks = undefined,
@@ -23,10 +18,10 @@
 		plies: number;
 		current?: number | null;
 		onselect?: (ply: number) => void;
-		/** Xiangqi: the first player is Red instead of White. */
-		red?: boolean;
 		/** The side the kid played. Evals are from White/Red's view, so Black flips the fill colors. */
 		you?: 'w' | 'b';
+		/** Who the kid played: the computer, or a friend in 2 Players. */
+		vsComputer?: boolean;
 		topLabel?: string;
 		bottomLabel?: string;
 		/** Plies to mark. Default: mistakes, blunders and best moves. */
@@ -98,10 +93,9 @@
 	const left = (x: number) => (px(x) / W) * 100;
 	const top = (y: number) => (py(y) / H) * 100;
 
-	const first = $derived(red ? t('side.red') : t('side.white'));
-	const second = $derived(t('side.black'));
-	const topText = $derived(topLabel ?? (you === 'w' ? first : second));
-	const bottomText = $derived(bottomLabel ?? (you === 'w' ? second : first));
+	const other = $derived(vsComputer ? t('chart.computerWins') : t('chart.opponentWins'));
+	const topText = $derived(topLabel ?? t('chart.youWin'));
+	const bottomText = $derived(bottomLabel ?? other);
 
 	function pick(event: PointerEvent) {
 		if (!onselect || pts.length < 2) return;
@@ -159,9 +153,7 @@
 	{/each}
 	{#if current !== null}
 		<span class="readout" data-testid="eval-graph-readout">
-			{t('graph.move', { n: Math.ceil(current / 2) })} · {formatEval(
-				currentEval ?? (cursor ? { cp: cursor.cp } : undefined)
-			)}
+			{t('graph.move', { n: Math.ceil(current / 2) })}
 			{#if currentEval?.quality}· {QUALITY_INFO[currentEval.quality].icon}
 				{t(('quality.' + currentEval.quality) as MessageKey)}{/if}
 		</span>

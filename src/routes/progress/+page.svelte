@@ -23,7 +23,7 @@
 	import { replayFrames } from '#lib/analytics/analytics.js';
 	import type { EvalPoint } from '#lib/analytics/analytics.js';
 	import type { Game, GameType } from '#lib/types.js';
-	import { i18n, t, tDynamic } from '#lib/i18n/index.svelte.js';
+	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
 
@@ -69,15 +69,8 @@
 	});
 
 	const trend = $derived(accuracyTrend(games));
-	const trendLine = $derived(
-		trend
-			.map((t, i) => {
-				const x = trend.length < 2 ? 160 : 10 + (i / (trend.length - 1)) * 300;
-				const y = 110 - (t.accuracy / 100) * 100;
-				return `${x.toFixed(1)},${y.toFixed(1)}`;
-			})
-			.join(' ')
-	);
+	const trendX = (i: number) => (trend.length < 2 ? 50 : 2 + (i / (trend.length - 1)) * 96);
+	const countLabel = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many);
 
 	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' | 'jieqi' }[] = [
 		{ type: 'chess', icon: 'chess' },
@@ -249,6 +242,7 @@
 			moveCounts={picked.moveCounts}
 			title={replayTitle(picked)}
 			flipped={picked.playerSide === 'b'}
+			vsComputer={picked.mode === 'bot'}
 			startAt={replayAt}
 			gameId={picked.id}
 			notes={picked.notes}
@@ -316,7 +310,9 @@
 						>
 							<span class="kpi-icon"><Icon name="chess" size={22} /></span>
 							<span class="pair">
-								<b>{stats.played}</b><span class="kpi-label">{t('progress.games')}</span>
+								<b>{stats.played}</b><span class="kpi-label">
+									{countLabel(stats.played, 'progress.game', 'progress.games')}
+								</span>
 							</span>
 						</button>
 						<button
@@ -328,13 +324,19 @@
 							<span class="kpi-icon"><Icon name="trophy" size={22} /></span>
 							<span class="wdl-stack">
 								<span class="pair">
-									<b class="w">{stats.wins}</b><span class="w">{t('progress.wins')}</span>
+									<b class="w">{stats.wins}</b><span class="w">
+										{countLabel(stats.wins, 'progress.win', 'progress.wins')}
+									</span>
 								</span>
 								<span class="pair">
-									<b class="d">{stats.draws}</b><span class="d">{t('progress.draws')}</span>
+									<b class="d">{stats.draws}</b><span class="d">
+										{countLabel(stats.draws, 'progress.draw', 'progress.draws')}
+									</span>
 								</span>
 								<span class="pair">
-									<b class="l">{stats.losses}</b><span class="l">{t('progress.losses')}</span>
+									<b class="l">{stats.losses}</b><span class="l">
+										{countLabel(stats.losses, 'progress.loss', 'progress.losses')}
+									</span>
 								</span>
 							</span>
 						</button>
@@ -454,7 +456,6 @@
 							<EvalGraph
 								evals={picked.evals}
 								plies={picked.moves.split(/\s+/).filter(Boolean).length}
-								red={picked.gameType === 'xiangqi'}
 								you={picked.playerSide}
 								topLabel={picked.playerSide === 'w'
 									? t('chart.youWin')
@@ -524,25 +525,35 @@
 						</h2>
 						<div class="chart-box">
 							{#if trend.length}
-								<svg
-									viewBox="0 0 320 120"
-									preserveAspectRatio="xMidYMid meet"
+								<div
+									class="trend"
 									role="img"
 									aria-label={t('progress.trendLabel')}
 									data-testid="accuracy-trend"
 								>
-									<line x1="10" y1="60" x2="310" y2="60" class="mid" />
-									<text x="4" y="12" class="axis start">100%</text>
-									<text x="4" y="118" class="axis start">0%</text>
-									{#if trend.length >= 2}
-										<polyline points={trendLine} class="line" />
-									{/if}
-									{#each trend as pt, i (pt.id)}
-										{@const x = trend.length < 2 ? 160 : 10 + (i / (trend.length - 1)) * 300}
-										{@const y = 110 - (pt.accuracy / 100) * 100}
-										<circle cx={x} cy={y} r="4" class="dot" />
-									{/each}
-								</svg>
+									<div class="trend-axis" aria-hidden="true"><span>100%</span><span>0%</span></div>
+									<div class="trend-plot">
+										<span class="trend-mid" aria-hidden="true"></span>
+										{#if trend.length >= 2}
+											<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+												<polyline
+													points={trend
+														.map((pt, i) => trendX(i) + ',' + (100 - pt.accuracy))
+														.join(' ')}
+													class="line"
+													vector-effect="non-scaling-stroke"
+												/>
+											</svg>
+										{/if}
+										{#each trend as pt, i (pt.id)}
+											<span
+												class="trend-dot"
+												style:left={trendX(i) + '%'}
+												style:top={100 - pt.accuracy + '%'}
+											></span>
+										{/each}
+									</div>
+								</div>
 							{:else}
 								<p class="muted empty-chart">{t('progress.emptyChart')}</p>
 							{/if}
@@ -664,19 +675,27 @@
 							<span>{variantName(row.type)}</span>
 							<span class="pair small">
 								<b>{topic === 'games' ? row.played : row.wins}</b>
-								<span>{topic === 'games' ? t('progress.games') : t('progress.wins')}</span>
+								<span>
+									{topic === 'games'
+										? countLabel(row.played, 'progress.game', 'progress.games')
+										: countLabel(row.wins, 'progress.win', 'progress.wins')}
+								</span>
 							</span>
 						</li>
 					{/each}
 					{#if topic === 'games'}
 						<li>
 							<span>{t('explain.vsComputer')}</span><span class="pair small">
-								<b>{botGames}</b><span>{t('progress.games')}</span>
+								<b>{botGames}</b><span>
+									{countLabel(botGames, 'progress.game', 'progress.games')}
+								</span>
 							</span>
 						</li>
 						<li>
 							<span>{t('play.twoPlayers')}</span><span class="pair small">
-								<b>{stats.played - botGames}</b><span>{t('progress.games')}</span>
+								<b>{stats.played - botGames}</b><span>
+									{countLabel(stats.played - botGames, 'progress.game', 'progress.games')}
+								</span>
 							</span>
 						</li>
 					{/if}
@@ -685,7 +704,9 @@
 				<ul class="detail-list">
 					<li>
 						<span>{t('explain.scoredGames')}</span><span class="pair small">
-							<b>{scored.length}</b><span>{t('progress.games')}</span>
+							<b>{scored.length}</b><span>
+								{countLabel(scored.length, 'progress.game', 'progress.games')}
+							</span>
 						</span>
 					</li>
 					{#if bestGame}
@@ -1536,10 +1557,55 @@
 	.chart-box {
 		flex: 1;
 	}
-	.chart .chart-box svg {
+	.trend {
+		display: flex;
+		gap: 8px;
+		width: 100%;
 		height: 100%;
 		max-height: 180px;
+		min-height: 110px;
+		padding: 4px 6px 4px 0;
 	}
+	.trend-axis {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.trend-plot {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		margin: 7px 0;
+	}
+	.trend-plot svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.trend-mid {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		border-top: 1px dashed var(--border-strong);
+	}
+	.trend-dot {
+		position: absolute;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: #15803d;
+		transform: translate(-50%, -50%);
+	}
+	:global(html[data-resolved-mode='dark']) .trend-dot {
+		background: #4ade80;
+	}
+
 	.game-chart {
 		flex: none;
 		height: 150px;

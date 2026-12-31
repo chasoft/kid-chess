@@ -452,6 +452,13 @@ PY
 	expect "chooser language toggle changes copy and URL lang" "document.querySelector('[data-testid=game-chooser] .lead').textContent.trim() === 'Choose a game' && new URLSearchParams(location.search).get('lang') === 'en' && document.querySelector('[data-testid=chooser-lang-en]').getAttribute('aria-pressed') === 'true'"
 	ab click "[data-testid=chooser-lang-vi]" >/dev/null 2>&1
 	sleep 0.4
+	ab set viewport 1280 800 >/dev/null 2>&1
+	sleep 0.3
+	ab eval "(() => { const a=document.querySelector('[data-testid=choose-chess]'); const r=a.getBoundingClientRect(); a.dataset.box=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10).join(','); })()" >/dev/null 2>&1
+	ab hover "[data-testid=choose-chess]" >/dev/null 2>&1
+	sleep 0.35
+	expect "hovering one chooser tile dims the others and keeps its size" "(() => { const a=document.querySelector('[data-testid=choose-chess]'); const b=document.querySelector('[data-testid=choose-xiangqi]'); const r=a.getBoundingClientRect(); const box=[r.x,r.y,r.width,r.height].map(n=>Math.round(n*10)/10).join(','); const dimmed = Number(getComputedStyle(b).opacity) < 1 && Number(getComputedStyle(a).opacity) === 1; const rule = [...document.styleSheets].some(ss => { try { return [...ss.cssRules].some(r => r.cssText.includes('hover: hover') && r.cssText.includes('opacity: 0.7')); } catch { return false; } }); const hoverable = matchMedia('(hover: hover)').matches; return box === a.dataset.box && (hoverable ? dimmed : rule); })()"
+
 	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.5

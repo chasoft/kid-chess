@@ -408,6 +408,18 @@
 	.tile:hover {
 		box-shadow: var(--shadow-lg);
 	}
+	@media (hover: hover) {
+		.tile,
+		.row {
+			transition:
+				opacity 150ms ease,
+				box-shadow 0.16s ease;
+		}
+		.grid:has(.tile:is(:hover, :focus-visible)) .tile:not(:hover):not(:focus-visible),
+		.list:has(.row:is(:hover, :focus-visible)) .row:not(:hover):not(:focus-visible) {
+			opacity: 0.7;
+		}
+	}
 	.tile:active {
 		box-shadow: var(--shadow);
 	}

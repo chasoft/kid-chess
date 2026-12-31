@@ -6,6 +6,7 @@ import { JIEQI_HOST_SOURCE } from './jieqi-host.js';
 import { engineRoot, ensureStored } from './store.js';
 import { memoryUrl } from './blob-url.js';
 import {
+	collectMultiPvLines,
 	parseBestMove,
 	parseInfo,
 	type Analysis,
@@ -180,11 +181,16 @@ export class JieqiEngine implements EngineController {
 		this.worker?.postMessage({ type: 'command', command });
 	}
 
-	private search(fen: string, go: string, onInfo?: (info: EngineInfo) => void): Promise<Analysis> {
+	private search(
+		fen: string,
+		go: string,
+		onInfo?: (info: EngineInfo) => void,
+		multiPV = 1
+	): Promise<Analysis> {
 		const job = this.queue.then(async () => {
 			await this.init();
 			return await withRecovery(
-				() => this.searchOnce(fen, go, onInfo),
+				() => this.searchOnce(fen, go, onInfo, multiPV),
 				() => this.restart(),
 				(err) => this.onStatus?.(failure(err))
 			);
@@ -196,7 +202,8 @@ export class JieqiEngine implements EngineController {
 	private async searchOnce(
 		fen: string,
 		go: string,
-		onInfo?: (info: EngineInfo) => void
+		onInfo?: (info: EngineInfo) => void,
+		multiPV = 1
 	): Promise<Analysis> {
 		await this.init();
 		const worker = this.worker;
@@ -217,14 +224,18 @@ export class JieqiEngine implements EngineController {
 				if (best !== undefined) {
 					this.listeners.delete(onLine);
 					this.current = null;
-					const last = infos.at(-1) ?? null;
+					const last = [...infos].reverse().find((i) => i.multipv === 1) ?? null;
+					const lines = collectMultiPvLines(infos);
 					resolve({
 						bestMove: best,
 						score: last?.score ?? null,
 						pv: last?.pv ?? [],
-						lines: best
-							? [{ multipv: 1, move: best, score: last?.score ?? null, pv: last?.pv ?? [] }]
-							: []
+						lines:
+							lines.length > 0
+								? lines
+								: best
+									? [{ multipv: 1, move: best, score: last?.score ?? null, pv: last?.pv ?? [] }]
+									: []
 					});
 				}
 			};
@@ -233,6 +244,7 @@ export class JieqiEngine implements EngineController {
 				this.listeners.delete(onLine);
 				die(new Error('Cờ Úp engine worker failed'));
 			};
+			this.send('setoption name MultiPV value ' + Math.max(1, multiPV));
 			this.send('position fen ' + fen);
 			this.send(go);
 		});
@@ -265,8 +277,13 @@ export class JieqiEngine implements EngineController {
 		return a.bestMove;
 	}
 
-	analyze(fen: string, depth: number, onInfo?: (info: EngineInfo) => void): Promise<Analysis> {
-		return this.search(fen, `go depth ${depth}`, onInfo);
+	analyze(
+		fen: string,
+		depth: number,
+		onInfo?: (info: EngineInfo) => void,
+		multiPV = 1
+	): Promise<Analysis> {
+		return this.search(fen, `go depth ${depth}`, onInfo, multiPV);
 	}
 
 	analyzeStrong(fen: string, opts: StrongAnalyzeOptions = {}): Promise<Analysis> {
@@ -274,7 +291,8 @@ export class JieqiEngine implements EngineController {
 		return this.search(
 			fen,
 			opts.movetimeMs ? `go movetime ${opts.movetimeMs}` : `go depth ${depth}`,
-			opts.onInfo
+			opts.onInfo,
+			opts.multiPV ?? 1
 		);
 	}
 

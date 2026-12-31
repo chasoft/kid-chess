@@ -100,6 +100,7 @@ class AppState {
 			mirror: false,
 			threats: false,
 			annotate: false,
+			human: true,
 			think: true,
 			sound: p?.soundEnabled ?? true,
 			theme: p ? normalizeTheme(p.theme) : readStoredTheme(store),

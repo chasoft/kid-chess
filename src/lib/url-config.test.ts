@@ -20,6 +20,7 @@ const fallback: Config = {
 	mirror: false,
 	threats: false,
 	annotate: false,
+	human: true,
 	think: true,
 	sound: true,
 	theme: 'classic-wood',

@@ -12,6 +12,8 @@
 	} from '#lib/backup.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
+	import GamePicker from '#lib/components/GamePicker.svelte';
+	import { watchSegmentFit } from '#lib/fit-segmented.js';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import { AVATARS, type GameType, type Profile } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
@@ -21,6 +23,20 @@
 	let name = $state('');
 	let avatar = $state<string>(AVATARS[0]);
 	let preferredGame = $state<GameType>('chess');
+	let gameChoice: HTMLDivElement | undefined = $state();
+	let gameMeasure: HTMLDivElement | undefined = $state();
+	let gameWide = $state(true);
+
+	$effect(() => {
+		if (!gameChoice || !gameMeasure) return;
+		const box = gameChoice;
+		return watchSegmentFit(
+			box,
+			gameMeasure,
+			() => box.clientWidth,
+			(wide) => (gameWide = wide)
+		);
+	});
 	let formError = $state<MessageKey | ''>('');
 
 	let pendingSwitch = $state<Profile | null>(null);
@@ -246,22 +262,43 @@
 				</div>
 				<div class="field">
 					<span id="profile-game-label">{t('profiles.favoriteGame')}</span>
-					<div
-						class="segmented"
-						style="max-width: 300px"
-						role="group"
-						aria-labelledby="profile-game-label"
-					>
-						{#each GAMES as g (g.type)}
-							<button
-								type="button"
-								aria-pressed={preferredGame === g.type}
-								onclick={() => (preferredGame = g.type)}
+					<div class="game-choice" bind:this={gameChoice}>
+						<div class="segmented game-measure" aria-hidden="true" bind:this={gameMeasure}>
+							{#each GAMES as g (g.type)}
+								<button type="button" tabindex="-1">
+									<Icon name={g.icon} size={15} />
+									<span>{t(g.name)}</span>
+								</button>
+							{/each}
+						</div>
+						{#if gameWide}
+							<div
+								class="segmented"
+								role="group"
+								aria-labelledby="profile-game-label"
+								data-testid="profile-game-segmented"
 							>
-								<Icon name={g.icon} size={15} />
-								<span>{t(g.name)}</span>
-							</button>
-						{/each}
+								{#each GAMES as g (g.type)}
+									<button
+										type="button"
+										aria-pressed={preferredGame === g.type}
+										onclick={() => (preferredGame = g.type)}
+									>
+										<Icon name={g.icon} size={15} />
+										<span>{t(g.name)}</span>
+									</button>
+								{/each}
+							</div>
+						{:else}
+							<GamePicker
+								game={preferredGame}
+								variant="header"
+								testid="profile-game-picker"
+								onpick={(next: GameType | 'all') => {
+									if (next !== 'all') preferredGame = next;
+								}}
+							/>
+						{/if}
 					</div>
 				</div>
 				{#if formError}<p class="pin-error" style="text-align: left">{t(formError)}</p>{/if}
@@ -492,5 +529,26 @@
 	.profile-help {
 		margin: 4px 0 12px;
 		font-size: 13px;
+	}
+
+	.game-choice {
+		position: relative;
+		display: flex;
+		justify-content: flex-start;
+	}
+	.game-choice .segmented {
+		width: max-content;
+		max-width: 100%;
+	}
+	.game-choice .segmented.game-measure {
+		position: absolute;
+		visibility: hidden;
+		pointer-events: none;
+		white-space: nowrap;
+		width: max-content;
+		max-width: none;
+	}
+	.game-measure button {
+		white-space: nowrap;
 	}
 </style>

@@ -12,6 +12,7 @@
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import GamePicker from '#lib/components/GamePicker.svelte';
+	import { watchSegmentFit } from '#lib/fit-segmented.js';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
@@ -51,21 +52,18 @@
 	let filterMeasure: HTMLDivElement | undefined = $state();
 	let filterWide = $state(true);
 
-	function fitFilter() {
-		if (!gamesHead || !filterMeasure) return;
-		const title = gamesHead.querySelector('h2');
-		const gap = 8;
-		const avail = gamesHead.clientWidth - (title?.getBoundingClientRect().width ?? 0) - gap;
-		filterWide = avail >= filterMeasure.scrollWidth;
-	}
-
 	$effect(() => {
-		if (!gamesHead) return;
-		const ro = new ResizeObserver(() => fitFilter());
-		ro.observe(gamesHead);
-		if (filterMeasure) ro.observe(filterMeasure);
-		fitFilter();
-		return () => ro.disconnect();
+		if (!gamesHead || !filterMeasure) return;
+		const head = gamesHead;
+		return watchSegmentFit(
+			head,
+			filterMeasure,
+			() => {
+				const title = head.querySelector('h2');
+				return head.clientWidth - (title?.getBoundingClientRect().width ?? 0) - 8;
+			},
+			(wide) => (filterWide = wide)
+		);
 	});
 	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
 

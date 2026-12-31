@@ -1103,13 +1103,16 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	border-top: 1px solid var(--border-strong);
 	overflow: visible;
 	height: auto;
-	padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+	padding: 0 0 env(safe-area-inset-bottom, 0px);
 	gap: 4px;
 }
 .tab {
 	padding: 9px 4px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-top: 0;
+	border-radius: 0 0 6px 6px;
+	margin-top: -1px;
+	padding-top: 10px;
 }
 .tab:hover {
 	background: var(--nav-tint);
@@ -1120,8 +1123,43 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	background: var(--bg);
 	background-image: linear-gradient(var(--page-tint), var(--page-tint));
 	border-color: var(--border-strong);
+	border-top: 0;
 	position: relative;
 	z-index: 1;
+}
+.tab[aria-current='page']::before,
+.tab[aria-current='page']::after {
+	display: block;
+	content: '';
+	position: absolute;
+	top: 0;
+	width: 9px;
+	height: 9px;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			circle at var(--corner-at),
+			transparent 7.75px,
+			var(--page-edge) 8.25px 8.75px,
+			var(--page-surface) 9.25px
+		),
+		linear-gradient(var(--corner-dir), var(--corner-fill, var(--rail)) 4px, var(--rail) 4px);
+}
+.tab[aria-current='page']::before {
+	--corner-at: 0 100%;
+	--corner-dir: to bottom;
+	left: auto;
+	right: 100%;
+	border-radius: 0;
+}
+.tab[aria-current='page']::after {
+	--corner-at: 100% 100%;
+	--corner-dir: to bottom;
+	left: 100%;
+}
+.tab:hover + .tab[aria-current='page']::before,
+.tab[aria-current='page']:has(+ .tab:hover)::after {
+	--corner-fill: var(--hover-fill);
 }
 
 @media (min-width: 900px) {
@@ -1205,34 +1243,44 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 		top: 100%;
 	}
 	/* A hovered neighbour's tint carries into the corner next to it. */
-	.rail-nav:has(.nav-play:hover) {
+	.rail-nav:has(.nav-play:hover),
+	.tabbar:has(.nav-play:hover) {
 		--hover-fill: color-mix(in srgb, rgb(22, 101, 52) 13%, var(--rail));
 	}
-	.rail-nav:has(.nav-library:hover) {
+	.rail-nav:has(.nav-library:hover),
+	.tabbar:has(.nav-library:hover) {
 		--hover-fill: color-mix(in srgb, rgb(194, 65, 12) 13%, var(--rail));
 	}
-	.rail-nav:has(.nav-progress:hover) {
+	.rail-nav:has(.nav-progress:hover),
+	.tabbar:has(.nav-progress:hover) {
 		--hover-fill: color-mix(in srgb, rgb(109, 40, 217) 12%, var(--rail));
 	}
-	.rail-nav:has(.nav-profiles:hover) {
+	.rail-nav:has(.nav-profiles:hover),
+	.tabbar:has(.nav-profiles:hover) {
 		--hover-fill: color-mix(in srgb, rgb(29, 78, 216) 12%, var(--rail));
 	}
-	.rail-nav:has(.nav-settings:hover) {
+	.rail-nav:has(.nav-settings:hover),
+	.tabbar:has(.nav-settings:hover) {
 		--hover-fill: color-mix(in srgb, rgb(17, 94, 89) 12%, var(--rail));
 	}
-	html[data-resolved-mode='dark'] .rail-nav:has(.nav-play:hover) {
+	html[data-resolved-mode='dark'] .rail-nav:has(.nav-play:hover),
+	html[data-resolved-mode='dark'] .tabbar:has(.nav-play:hover) {
 		--hover-fill: color-mix(in srgb, rgb(134, 239, 172) 16%, var(--rail));
 	}
-	html[data-resolved-mode='dark'] .rail-nav:has(.nav-library:hover) {
+	html[data-resolved-mode='dark'] .rail-nav:has(.nav-library:hover),
+	html[data-resolved-mode='dark'] .tabbar:has(.nav-library:hover) {
 		--hover-fill: color-mix(in srgb, rgb(253, 186, 116) 16%, var(--rail));
 	}
-	html[data-resolved-mode='dark'] .rail-nav:has(.nav-progress:hover) {
+	html[data-resolved-mode='dark'] .rail-nav:has(.nav-progress:hover),
+	html[data-resolved-mode='dark'] .tabbar:has(.nav-progress:hover) {
 		--hover-fill: color-mix(in srgb, rgb(216, 180, 254) 16%, var(--rail));
 	}
-	html[data-resolved-mode='dark'] .rail-nav:has(.nav-profiles:hover) {
+	html[data-resolved-mode='dark'] .rail-nav:has(.nav-profiles:hover),
+	html[data-resolved-mode='dark'] .tabbar:has(.nav-profiles:hover) {
 		--hover-fill: color-mix(in srgb, rgb(147, 197, 253) 16%, var(--rail));
 	}
-	html[data-resolved-mode='dark'] .rail-nav:has(.nav-settings:hover) {
+	html[data-resolved-mode='dark'] .rail-nav:has(.nav-settings:hover),
+	html[data-resolved-mode='dark'] .tabbar:has(.nav-settings:hover) {
 		--hover-fill: color-mix(in srgb, rgb(94, 234, 212) 16%, var(--rail));
 	}
 	.rail-item:hover + .rail-item[aria-current='page']::before,

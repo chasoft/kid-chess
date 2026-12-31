@@ -174,10 +174,10 @@ browser_start settings
 	expect "thinking arrow toggle writes think into the URL" "location.search.includes('think=0')"
 	ab open "$BASE/settings?game=jieqi&lang=en" >/dev/null 2>&1
 	ab wait "[data-testid=board-display-setting]" >/dev/null 2>&1
-	expect "jieqi settings show only the thinking arrow option" "!document.querySelector('[data-testid=threats]') && !!document.querySelector('[data-testid=toggle-thinking-arrow]')"
+	expect "jieqi settings still list threats, the thinking arrow and coordinates" "!!document.querySelector('[data-testid=threats]') && !!document.querySelector('[data-testid=toggle-thinking-arrow]') && !!document.querySelector('[data-testid=toggle-coords]')"
 	ab open "$BASE/settings?game=gomoku&lang=en" >/dev/null 2>&1
 	ab wait "[data-testid=language-section]" >/dev/null 2>&1
-	expect "gomoku settings hide threats and thinking arrow options" "!document.querySelector('[data-testid=threats]') && !document.querySelector('[data-testid=toggle-thinking-arrow]')"
+	expect "gomoku settings list coordinates and which games they apply to" "!!document.querySelector('[data-testid=toggle-coords]') && !!document.querySelector('[data-testid=applies-coords]') && document.querySelector('[data-testid=applies-coords]').textContent.includes('Gomoku')"
 	ab wait "[data-testid=toggle-coords]" >/dev/null 2>&1
 	expect "gomoku settings default to no coordinates and a board background" "document.querySelector('[data-testid=toggle-coords]')?.checked === false && document.querySelector('[data-testid=board-background-on]')?.checked === true"
 	ab click "[data-testid=toggle-coords]" >/dev/null 2>&1

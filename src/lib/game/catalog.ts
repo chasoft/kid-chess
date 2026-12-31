@@ -21,7 +21,20 @@ export const GAMES: readonly GameInfo[] = [
 		isNew: false
 	},
 	{ type: 'jieqi', name: 'game.jieqi', icon: 'jieqi', tagline: 'chooser.jieqiTag', isNew: false },
-	{ type: 'gomoku', name: 'game.gomoku', icon: 'gomoku', tagline: 'chooser.gomokuTag', isNew: true }
+	{
+		type: 'gomoku',
+		name: 'game.gomoku',
+		icon: 'gomoku',
+		tagline: 'chooser.gomokuTag',
+		isNew: true
+	},
+	{
+		type: 'checkers',
+		name: 'game.checkers',
+		icon: 'checkers',
+		tagline: 'chooser.checkersTag',
+		isNew: true
+	}
 ];
 
 export const gameInfo = (type: GameType): GameInfo =>

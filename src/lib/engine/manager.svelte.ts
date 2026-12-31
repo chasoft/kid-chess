@@ -65,7 +65,8 @@ class EngineManager {
 		chess: blank(),
 		xiangqi: blank(),
 		jieqi: blank(),
-		gomoku: blank()
+		gomoku: blank(),
+		checkers: blank()
 	});
 	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
 	private listeners = new Set<Listener>();
@@ -84,6 +85,8 @@ class EngineManager {
 	pack(game: EngineId): Pack {
 		if (game === 'jieqi') return jieqiPack();
 		if (game === 'gomoku') return rapfiPack();
+		if (game === 'checkers')
+			return { game: 'checkers', id: 'rapid-draughts', version: '2.0.1', files: [] };
 		return devicePack(game);
 	}
 
@@ -101,13 +104,15 @@ class EngineManager {
 			this.setStatus(game, { phase: 'starting' });
 			const onStatus = (status: EngineStatus) => this.setStatus(game, status);
 			const e =
-				game === 'gomoku'
-					? new (await import('./rapfi.js')).RapfiEngine(onStatus)
-					: game === 'jieqi'
-						? new (await import('./jieqi.js')).JieqiEngine(onStatus)
-						: game === 'xiangqi'
-							? new (await import('./pikafish.js')).PikafishController(onStatus)
-							: new (await import('./stockfish.js')).StockfishEngine(onStatus);
+				game === 'checkers'
+					? new (await import('./draughts.js')).DraughtsEngine(onStatus)
+					: game === 'gomoku'
+						? new (await import('./rapfi.js')).RapfiEngine(onStatus)
+						: game === 'jieqi'
+							? new (await import('./jieqi.js')).JieqiEngine(onStatus)
+							: game === 'xiangqi'
+								? new (await import('./pikafish.js')).PikafishController(onStatus)
+								: new (await import('./stockfish.js')).StockfishEngine(onStatus);
 			await e.init();
 			const rec = this.records[game];
 			rec.source = e.source;
@@ -131,7 +136,10 @@ class EngineManager {
 		const rec = this.records[game];
 		const root = await engineRoot();
 		rec.opfs = !!root;
-		if (root) {
+		if (game === 'checkers') {
+			rec.stored = true;
+			rec.storedVersion = '2.0.1';
+		} else if (root) {
 			const info = await storedInfo(this.pack(game));
 			rec.stored = info.stored;
 			rec.storedVersion = info.version;

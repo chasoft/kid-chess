@@ -15,7 +15,7 @@ browser_start progress
 	expect "progress page renders" "!!document.querySelector('[data-testid=progress-stats]')"
 
 	NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	expect "progress shows Beat Dad ladder badges" "document.querySelectorAll('[data-testid=beat-dad] .badge-lvl').length === 24"
+	expect "progress shows Beat Dad ladder badges" "document.querySelectorAll('[data-testid=beat-dad] .badge-lvl').length === 30"
 	expect "progress shows empty state before any game" "!!document.querySelector('[data-testid=progress-empty]')"
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.6
 	expect "no outer page scrollbar on /progress (1280x800)" "$NOSCROLL"
@@ -72,9 +72,22 @@ browser_start progress
 	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && !!r.querySelector('.res-badge') && r.dataset.mode === 'local'; })()"
 	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1')"
 	expect "accuracy trend renders" "!!document.querySelector('[data-testid=accuracy-trend]')"
-	ab click "[data-testid=filter-xiangqi]" >/dev/null 2>&1; sleep 0.3
+	# Five games no longer fit the segmented filter on desktop, so it becomes the game picker.
+	if [ "$(ab eval "!!document.querySelector('[data-testid=filter-xiangqi]')" 2>&1 | tail -n 1)" = "true" ]; then
+		ab click "[data-testid=filter-xiangqi]" >/dev/null 2>&1
+	else
+		ab click "[data-testid=progress-filter-picker]" >/dev/null 2>&1; sleep 0.3
+		ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	fi
+	sleep 0.3
 	expect "xiangqi filter hides the chess game" "document.querySelectorAll('[data-testid=saved-game]').length === 0"
-	ab click "[data-testid=filter-all]" >/dev/null 2>&1; sleep 0.3
+	if [ "$(ab eval "!!document.querySelector('[data-testid=filter-all]')" 2>&1 | tail -n 1)" = "true" ]; then
+		ab click "[data-testid=filter-all]" >/dev/null 2>&1
+	else
+		ab click "[data-testid=progress-filter-picker]" >/dev/null 2>&1; sleep 0.3
+		ab click "[data-testid=game-all]" >/dev/null 2>&1
+	fi
+	sleep 0.3
 	ab click "[data-testid=saved-game] .game-info" >/dev/null 2>&1; sleep 0.5
 	expect "selecting a saved game shows its eval graph" "!!document.querySelector('[data-testid=progress-chart] [data-testid=eval-graph]')"
 	ab click "[data-testid=replay-game]" >/dev/null 2>&1

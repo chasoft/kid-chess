@@ -14,7 +14,7 @@ browser_start settings
 	expect "settings shows Language picker" "!!document.querySelector('[data-testid=language-section] [data-testid=locale-vi]')"
 	expect "settings shows the version from /version.json" "fetch('/version.json').then(r => r.json()).then(b => /^\\d{4}\\.\\d{2}\\.\\d+-\\d{2}:\\d{2}$/.test(b.version) && document.querySelector('[data-testid=app-version]').textContent.endsWith(' ' + b.version))"
 	ab click "[data-testid=settings-tab-engines]" >/dev/null 2>&1
-	expect "settings shows details for both engines" "['chess','xiangqi'].every(g => { const e=document.querySelector('[data-testid=engine-info-'+g+']'); return !!e && /\\d+\\.\\d+\\.\\d+ \\(/.test(e.textContent) && /\\d MB/.test(e.textContent) && ['threads','single'].includes(e.querySelector('[data-mode]').dataset.mode) && !!e.querySelector('[data-saved]'); })"
+	expect "settings shows details for both engines" "['chess','xiangqi'].every(g => { const e=document.querySelector('[data-testid=engine-info-'+g+']'); return !!e && /\\d+\\.\\d+\\.\\d+ /.test(e.textContent) && /\\d MB/.test(e.textContent) && ['threads','single'].includes(e.querySelector('[data-mode]').dataset.mode) && !!e.querySelector('[data-saved]'); })"
 	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab click "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4

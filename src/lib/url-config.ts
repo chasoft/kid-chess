@@ -9,6 +9,7 @@ import { isColorMode, type ColorMode } from '#lib/color-mode.js';
 import { isLocale, type Locale } from '#lib/i18n/types.js';
 import { isUpdateMode, type UpdateMode } from '#lib/pwa.svelte.js';
 import { isGameType, isThemeId, type GameType, type ThemeId } from '#lib/types.js';
+import { isCheckersRules, type CheckersRules } from '#lib/game/checkers.js';
 
 export type PlayMode = 'bot' | 'local';
 export type PlaySide = 'w' | 'b';
@@ -34,6 +35,8 @@ export interface Config {
 	annotate: boolean;
 	human: boolean;
 	talk: boolean;
+	/** Checkers board: 8×8 English or 10×10 International. */
+	rules: CheckersRules;
 	coords: boolean;
 	boardbg: boolean;
 }
@@ -60,6 +63,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'annotate',
 	'human',
 	'talk',
+	'rules',
 	'coords',
 	'boardbg'
 ];
@@ -96,6 +100,7 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	annotate: bool,
 	human: bool,
 	talk: bool,
+	rules: pick(isCheckersRules),
 	coords: bool,
 	boardbg: bool
 };

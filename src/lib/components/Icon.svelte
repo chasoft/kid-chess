@@ -5,6 +5,7 @@
 		| 'xiangqi'
 		| 'jieqi'
 		| 'gomoku'
+		| 'checkers'
 		| 'chart'
 		| 'users'
 		| 'switch-user'
@@ -99,6 +100,15 @@
 		<circle cx="12" cy="12" r="9" />
 		<path d="M8.5 8.5h7v7h-7z" />
 		<path d="M8.5 12h7M12 8.5v7" stroke-width={Math.max(1, strokeWidth - 0.8)} />
+	{:else if name === 'checkers'}
+		<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+		<path
+			d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"
+			stroke-width={Math.max(1, strokeWidth - 0.6)}
+		/>
+		<circle cx="6.3" cy="6.3" r="1.9" fill="currentColor" />
+		<circle cx="17.7" cy="17.7" r="1.9" fill="currentColor" />
+		<circle cx="12" cy="12" r="1.9" />
 	{:else if name === 'gomoku'}
 		<path d="M4 9h16M4 15h16M9 4v16M15 4v16" />
 		<circle cx="9" cy="9" r="2.6" fill="currentColor" />

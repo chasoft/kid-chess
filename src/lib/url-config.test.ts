@@ -32,7 +32,8 @@ const fallback: Config = {
 	xqboard: 'double-frame',
 	lang: 'vi',
 	scheme: 'system',
-	updates: 'open'
+	updates: 'open',
+	rules: '8'
 };
 
 describe('url config', () => {

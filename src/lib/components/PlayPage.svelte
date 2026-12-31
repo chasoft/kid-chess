@@ -52,7 +52,8 @@
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { db, type OngoingGame } from '#lib/db.js';
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
-	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
+	import { createGame, gameSetupOf } from '#lib/game/index.js';
+	import { CheckersGame, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
@@ -328,6 +329,9 @@
 	/** Cờ Úp: no coach review, eval bar or threat view yet; hints and the bot stay. */
 	const jieqi = $derived(game.gameType === 'jieqi');
 	const gomoku = $derived(game.gameType === 'gomoku');
+	const checkers = $derived(game.gameType === 'checkers');
+	/** Games whose first player `w` is drawn dark: Gomoku and Checkers. */
+	const darkFirst = $derived(gomoku || checkers);
 	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
 	const plain = $derived(jieqi || gomoku);
 	const xiangqiLike = $derived(game.gameType === 'xiangqi' || game.gameType === 'jieqi');
@@ -522,6 +526,17 @@
 		};
 	});
 
+	// Checkers: changing rules= in settings starts a new game with those rules.
+	$effect(() => {
+		const rules = config.rules;
+		if (!untrack(() => restored) || game.gameType !== 'checkers') return;
+		if (game instanceof CheckersGame && game.rules !== rules) {
+			game = createGame('checkers', undefined, rules);
+			startFen = game.fen();
+			resetRound();
+		}
+	});
+
 	const profileId = $derived(app.active?.id ?? '');
 	const slotKey = $derived(ongoingKey(profileId, gameType));
 	const restored = $derived(loadedKey === slotKey);
@@ -542,8 +557,17 @@
 		}
 		const saved = await loadOngoing(pid, gt).catch(() => null);
 		if (key !== slotKey) return;
-		game = createGame(gt, saved?.startFen, saved?.setup);
-		for (const uci of saved?.moves ?? []) game.play(uci);
+		// Checkers: a rules= param in the URL wins; otherwise the saved game's rules apply.
+		const urlRules = readParam(page.url.searchParams, 'rules');
+		const savedRules = saved ? parseCheckersFen(saved.startFen).rules : undefined;
+		const dropSaved =
+			gt === 'checkers' && !!saved && urlRules !== undefined && urlRules !== savedRules;
+		if (gt === 'checkers' && (!saved || dropSaved)) {
+			game = createGame('checkers', undefined, urlRules ?? '8');
+		} else {
+			game = createGame(gt, saved?.startFen, saved?.setup);
+			for (const uci of saved?.moves ?? []) game.play(uci);
+		}
 		resetRound();
 		if (saved) restoreOngoing(saved);
 		noteState = { book: readNoteBook(saved?.notes) ?? {}, undo: [] };
@@ -571,6 +595,13 @@
 			if (readParam(params, 'flip') === undefined && saved.mode === 'bot')
 				patch.flip = saved.side === 'b';
 		}
+		if (
+			game.gameType === 'checkers' &&
+			readParam(params, 'rules') === undefined &&
+			game instanceof CheckersGame &&
+			game.rules !== '8'
+		)
+			if (game instanceof CheckersGame) patch.rules = game.rules;
 		if (Object.keys(patch).length) void setConfig(patch);
 		version++;
 		syncPanelsSoon();
@@ -619,7 +650,7 @@
 					side: kidSide,
 					updatedAt: new Date().toISOString(),
 					notes: storeNotes(noteState.book),
-					setup: jieqiSetupOf(game)
+					setup: gameSetupOf(game)
 				});
 		} catch {
 			// Storage unavailable: the game stays in memory.
@@ -687,7 +718,7 @@
 			viewPly ?? history.length,
 			activeBranch,
 			activeBranchStep,
-			jieqiSetupOf(game)
+			gameSetupOf(game)
 		);
 	});
 
@@ -702,7 +733,7 @@
 	});
 
 	const sideName = (side: Side) =>
-		gomoku
+		darkFirst
 			? side === 'w'
 				? t('side.black')
 				: t('side.white')
@@ -723,7 +754,9 @@
 		'perpetual-check': 'reason.perpetualCheck',
 		'sixty-move': 'reason.sixtyMove',
 		'five-in-a-row': 'reason.fiveInARow',
-		'board-full': 'reason.boardFull'
+		'board-full': 'reason.boardFull',
+		'no-moves': 'reason.noMoves',
+		'checkers-draw': 'reason.checkersDraw'
 	};
 
 	const PIECE_KEYS: Record<string, MessageKey> = {
@@ -744,6 +777,13 @@
 		p: 'xq.soldier'
 	};
 	function capturedLabel(victimSide: Side, role: string): string {
+		if (checkers) {
+			const side = victimSide === 'w' ? t('side.black') : t('side.white');
+			return t('captured.label', {
+				side,
+				piece: t(role === 'king' ? 'checkers.king' : 'checkers.man')
+			});
+		}
 		const xq = xiangqiLike;
 		const side = xq ? (victimSide === 'w' ? t('side.red') : t('side.black')) : sideName(victimSide);
 		const key = (xq ? XQ_KEYS : PIECE_KEYS)[role];
@@ -815,6 +855,8 @@
 			pieces: g.pieces(),
 			selected,
 			targets,
+			mustCapture: g instanceof CheckersGame ? g.mustCapture() : [],
+			victims: g instanceof CheckersGame && selected ? g.captureVictims(selected) : [],
 			lastMove: g.lastMove(),
 			checkedKing: g.checkedKing(),
 			flipped,
@@ -953,7 +995,7 @@
 			parentPly,
 			activeBranch,
 			activeBranch ? activeBranchStep : 0,
-			jieqiSetupOf(game)
+			gameSetupOf(game)
 		);
 		const played = clone.play(uci);
 		if (!played) return;
@@ -1264,7 +1306,7 @@
 							targetMoves,
 							a.pv.length ? a.pv : [a.bestMove],
 							4,
-							jieqiSetupOf(game)
+							gameSetupOf(game)
 						);
 			const first =
 				targetType === 'gomoku' ? gomokuLabel(a.bestMove) : (pvSteps[0]?.label ?? a.bestMove);
@@ -1435,7 +1477,10 @@
 	}
 
 	function startNewGame() {
-		game = createGame(game.gameType);
+		game =
+			game.gameType === 'checkers'
+				? createGame('checkers', undefined, config.rules)
+				: createGame(game.gameType);
 		startFen = game.fen();
 		resetRound();
 	}
@@ -1499,7 +1544,7 @@
 			createdAt: stamp,
 			updatedAt: stamp,
 			notes: storeNotes(noteState.book),
-			setup: jieqiSetupOf(game)
+			setup: gameSetupOf(game)
 		};
 		if (app.active) {
 			await db.games.add(record);
@@ -1762,7 +1807,17 @@
 								{/if}
 								<div class="strip-caps" data-testid="captured">
 									{#each topCaptured as item, i (i)}
-										{#if !xiangqiLike}
+										{#if checkers}
+											<span
+												class={[
+													'cap-ck-disc',
+													item.victimSide === 'w' ? 'dark' : 'light',
+													{ stacked: item.stacked, king: item.role === 'king' }
+												]}
+												aria-label={item.label}
+												title={item.label}
+											></span>
+										{:else if !xiangqiLike}
 											<img
 												class={['cap-piece', { stacked: item.stacked }]}
 												src={item.url}
@@ -1903,7 +1958,7 @@
 									class={[
 										'side-tag',
 										{
-											black: gomoku ? bottomSide === 'w' : bottomSide === 'b',
+											black: darkFirst ? bottomSide === 'w' : bottomSide === 'b',
 											red: xiangqiLike && bottomSide === 'w'
 										}
 									]}
@@ -1912,7 +1967,17 @@
 								</span>
 								<div class="strip-caps" data-testid="captured-bottom">
 									{#each bottomCaptured as item, i (i)}
-										{#if !xiangqiLike}
+										{#if checkers}
+											<span
+												class={[
+													'cap-ck-disc',
+													item.victimSide === 'w' ? 'dark' : 'light',
+													{ stacked: item.stacked, king: item.role === 'king' }
+												]}
+												aria-label={item.label}
+												title={item.label}
+											></span>
+										{:else if !xiangqiLike}
 											<img
 												class={['cap-piece', { stacked: item.stacked }]}
 												src={item.url}
@@ -1948,7 +2013,7 @@
 							class={[
 								'turn-dot',
 								{
-									'dark-side': gomoku ? turn === 'w' : turn === 'b',
+									'dark-side': darkFirst ? turn === 'w' : turn === 'b',
 									'red-side': xiangqiLike && turn === 'w'
 								}
 							]}
@@ -2046,7 +2111,7 @@
 							data-testid="side-b"
 							onclick={() => setKidSide('b')}
 						>
-							{t('play.playSide', { side: gomoku ? t('side.white') : t('side.black') })}
+							{t('play.playSide', { side: darkFirst ? t('side.white') : t('side.black') })}
 						</button>
 					</div>
 				{/if}
@@ -2789,6 +2854,27 @@
 		min-width: 0;
 	}
 
+	.cap-ck-disc {
+		width: 15px;
+		height: 15px;
+		flex-shrink: 0;
+		border-radius: 50%;
+		box-sizing: border-box;
+	}
+	.cap-ck-disc.dark {
+		background: #3b2a22;
+		border: 1.5px solid #1c120d;
+	}
+	.cap-ck-disc.light {
+		background: #f6efe2;
+		border: 1.5px solid #b9a98f;
+	}
+	.cap-ck-disc.king {
+		box-shadow: inset 0 0 0 2px #f2b632;
+	}
+	.cap-ck-disc.stacked {
+		margin-left: -8px;
+	}
 	.cap-piece {
 		width: 17px;
 		height: 17px;

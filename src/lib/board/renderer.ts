@@ -23,6 +23,16 @@ import {
 import { findCapturableSquares } from './capture-targets.js';
 import { gomokuLabel } from '#lib/game/gomoku.js';
 
+/** Checkers square number position (0-based) of a dark square, or null on a light square. */
+function checkersPosition(file: number, rank: number, n: number): number | null {
+	const col = n === 8 ? file : n - 1 - file;
+	const row = n === 8 ? rank : n - 1 - rank;
+	const evenRow = row % 2 === 0;
+	if (evenRow ? col % 2 === 0 : col % 2 === 1) return null;
+	const i = evenRow ? (col - 1) / 2 : col / 2;
+	return row * (n / 2) + i;
+}
+
 export interface BoardState {
 	gameType: GameType;
 	files: number;
@@ -47,6 +57,10 @@ export interface BoardState {
 	over: boolean;
 	/** Gomoku: the winning row of stones to highlight. */
 	winLine?: string[];
+	/** Checkers: pieces of the side to move that must make a capture. */
+	mustCapture?: string[];
+	/** Checkers: opponent pieces the selected piece can jump over. */
+	victims?: string[];
 	/** Show a small coordinate label beside each empty intersection. */
 	showCoords?: boolean;
 	/** Draw the board surface; false leaves a transparent grid. Defaults to true. */
@@ -850,46 +864,76 @@ export class BoardRenderer {
 		this.boardLayer.addChild(g);
 
 		if (!s.intersections) {
-			for (let r = 0; r < 8; r++) {
-				for (let f = 0; f < 8; f++) {
-					const file = s.flipped !== !!s.mirrored ? 7 - f : f;
-					const rank = s.flipped ? r : 7 - r;
+			const n = s.files;
+			for (let r = 0; r < n; r++) {
+				for (let f = 0; f < n; f++) {
+					const file = s.flipped !== !!s.mirrored ? n - 1 - f : f;
+					const rank = s.flipped ? r : n - 1 - r;
+					const darkSquare =
+						s.gameType === 'checkers' ? (file + rank) % 2 === 1 : (file + rank) % 2 === 0;
 					g.rect(f * this.cell, r * this.cell, this.cell, this.cell).fill(
-						(file + rank) % 2 === 0 ? dark : light
+						darkSquare ? dark : light
 					);
 				}
 			}
-			const label = Math.max(10, Math.round(this.cell * 0.175));
-			const bottomRank = s.flipped ? 7 : 0;
-			const leftFile = s.flipped !== !!s.mirrored ? 7 : 0;
-			for (let i = 0; i < 8; i++) {
-				const file = s.flipped !== !!s.mirrored ? 7 - i : i;
-				const rank = s.flipped ? i : 7 - i;
-				const fileDark = (file + bottomRank) % 2 === 0;
-				const fl = new Text({
-					text: FILES[file],
-					style: {
-						fontFamily: 'system-ui, -apple-system, sans-serif',
-						fontSize: label,
-						fontWeight: '700',
-						fill: fileDark ? light : dark
+			if (s.gameType === 'checkers') {
+				const numLabel = Math.max(8, Math.round(this.cell * 0.15));
+				for (let r = 0; r < n; r++) {
+					for (let f = 0; f < n; f++) {
+						const file = s.flipped !== !!s.mirrored ? n - 1 - f : f;
+						const rank = s.flipped ? r : n - 1 - r;
+						const pos = checkersPosition(file, rank, n);
+						if (pos === null) continue;
+						const t = new Text({
+							text: String(pos + 1),
+							style: {
+								fontFamily: 'system-ui, -apple-system, sans-serif',
+								fontSize: numLabel,
+								fontWeight: '600',
+								fill: light
+							}
+						});
+						t.alpha = 0.55;
+						t.position.set(
+							f * this.cell + Math.max(2, this.cell * 0.06),
+							r * this.cell + Math.max(1, this.cell * 0.04)
+						);
+						this.boardLayer.addChild(t);
 					}
-				});
-				fl.anchor.set(1, 1);
-				fl.position.set((i + 1) * this.cell - Math.max(3, this.cell * 0.06), this.height - 2);
+				}
+			} else {
+				const label = Math.max(10, Math.round(this.cell * 0.175));
+				const bottomRank = s.flipped ? n - 1 : 0;
+				const leftFile = s.flipped !== !!s.mirrored ? n - 1 : 0;
+				for (let i = 0; i < n; i++) {
+					const file = s.flipped !== !!s.mirrored ? n - 1 - i : i;
+					const rank = s.flipped ? i : n - 1 - i;
+					const fileDark = (file + bottomRank) % 2 === 0;
+					const fl = new Text({
+						text: FILES[file],
+						style: {
+							fontFamily: 'system-ui, -apple-system, sans-serif',
+							fontSize: label,
+							fontWeight: '700',
+							fill: fileDark ? light : dark
+						}
+					});
+					fl.anchor.set(1, 1);
+					fl.position.set((i + 1) * this.cell - Math.max(3, this.cell * 0.06), this.height - 2);
 
-				const rankDark = (leftFile + rank) % 2 === 0;
-				const rl = new Text({
-					text: String(rank + 1),
-					style: {
-						fontFamily: 'system-ui, -apple-system, sans-serif',
-						fontSize: label,
-						fontWeight: '700',
-						fill: rankDark ? light : dark
-					}
-				});
-				rl.position.set(Math.max(3, this.cell * 0.06), i * this.cell + 2);
-				this.boardLayer.addChild(fl, rl);
+					const rankDark = (leftFile + rank) % 2 === 0;
+					const rl = new Text({
+						text: String(rank + 1),
+						style: {
+							fontFamily: 'system-ui, -apple-system, sans-serif',
+							fontSize: label,
+							fontWeight: '700',
+							fill: rankDark ? light : dark
+						}
+					});
+					rl.position.set(Math.max(3, this.cell * 0.06), i * this.cell + 2);
+					this.boardLayer.addChild(fl, rl);
+				}
 			}
 			return;
 		}
@@ -965,6 +1009,64 @@ export class BoardRenderer {
 		sp.width = w;
 		sp.height = h;
 		this.boardLayer.addChild(sp);
+	}
+
+	private dragArt(piece: PieceView): Container {
+		if (this.state?.gameType === 'checkers') return this.checkersPiece(piece);
+		return this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
+	}
+
+	/** Checkers disc: dark for the first player, light for the other; kings wear a crown. */
+	private checkersPiece(piece: PieceView): Container {
+		const c = new Container();
+		const g = new Graphics();
+		const r = this.cell * 0.38;
+		const darkSide = piece.side === 'w';
+		const face = darkSide ? '#3b2a22' : '#f6efe2';
+		const edge = darkSide ? '#1c120d' : '#b9a98f';
+		const ring = darkSide ? '#6b4c3b' : '#d8cbb4';
+		g.circle(r * 0.05, r * 0.12, r).fill({ color: '#000000', alpha: 0.25 });
+		g.circle(0, r * 0.06, r).fill(edge);
+		g.circle(0, 0, r).fill(face);
+		g.circle(0, 0, r).stroke({ color: edge, width: Math.max(1, this.cell * 0.025) });
+		g.circle(0, 0, r * 0.7).stroke({ color: ring, width: Math.max(1, this.cell * 0.03) });
+		if (piece.role === 'king') {
+			const k = r * 0.42;
+			g.poly([
+				-k,
+				k * 0.55,
+				-k,
+				-k * 0.35,
+				-k * 0.5,
+				k * 0.05,
+				0,
+				-k * 0.6,
+				k * 0.5,
+				k * 0.05,
+				k,
+				-k * 0.35,
+				k,
+				k * 0.55
+			]).fill('#f2b632');
+			g.poly([
+				-k,
+				k * 0.55,
+				-k,
+				-k * 0.35,
+				-k * 0.5,
+				k * 0.05,
+				0,
+				-k * 0.6,
+				k * 0.5,
+				k * 0.05,
+				k,
+				-k * 0.35,
+				k,
+				k * 0.55
+			]).stroke({ color: '#9a6a0a', width: Math.max(1, this.cell * 0.02) });
+		}
+		c.addChild(g);
+		return c;
 	}
 
 	private clearStoneLabels(): void {
@@ -1369,6 +1471,19 @@ export class BoardRenderer {
 			for (const sq of findCapturableSquares(s.gameType, s.pieces, s.selected, s.targets)) {
 				highlight(sq, '#e11d48', 0.2);
 			}
+			for (const sq of s.victims ?? []) highlight(sq, '#e11d48', 0.28);
+			this.app.canvas.dataset.checkersVictims = (s.victims ?? []).join(',');
+		}
+
+		this.app.canvas.dataset.mustCapture = (s.mustCapture ?? []).join(',');
+		for (const sq of s.mustCapture ?? []) {
+			const c = this.center(sq);
+			if (!c) continue;
+			g.circle(c.x, c.y, this.cell * 0.45).stroke({
+				color: '#f59e0b',
+				width: Math.max(2.5, this.cell * 0.07),
+				alpha: 0.95
+			});
 		}
 
 		for (const t of s.targets) {
@@ -1518,7 +1633,7 @@ export class BoardRenderer {
 		}
 
 		// En passant: the landing square is empty, so mark it with a capture ring too.
-		if (!s.intersections && squares.length) {
+		if (!s.intersections && (squares.length || s.gameType === 'checkers')) {
 			for (const t of s.targets) {
 				if (!t.capture || s.pieces.some((p) => p.square === t.to)) continue;
 				const c = this.center(t.to);
@@ -1557,11 +1672,13 @@ export class BoardRenderer {
 		this.pieceLayer.removeChildren();
 		for (const piece of s.pieces) {
 			const node =
-				s.gameType === 'gomoku'
-					? this.gomokuStone(piece)
-					: s.intersections
-						? this.xiangqiPiece(piece)
-						: this.chessPiece(piece);
+				s.gameType === 'checkers'
+					? this.checkersPiece(piece)
+					: s.gameType === 'gomoku'
+						? this.gomokuStone(piece)
+						: s.intersections
+							? this.xiangqiPiece(piece)
+							: this.chessPiece(piece);
 			this.sprites.set(piece.square, node);
 			this.pieceLayer.addChild(node);
 		}
@@ -1940,7 +2057,7 @@ export class BoardRenderer {
 			this.cb.onTap(pr.square);
 			{
 				const ghost = new Container();
-				const art = this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
+				const art = this.dragArt(piece);
 				ghost.addChild(art);
 				ghost.scale.set(1.14);
 				ghost.eventMode = 'none';

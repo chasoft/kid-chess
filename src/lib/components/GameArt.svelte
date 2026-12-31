@@ -33,6 +33,14 @@
 		{ side: 'red', x: 12, y: 54, s: 22 },
 		{ side: 'red', x: 78, y: 50, s: 22 }
 	];
+	const ckPieces = [
+		{ side: 'd', x: 14, y: 62 },
+		{ side: 'd', x: 40, y: 62, king: true },
+		{ side: 'd', x: 66, y: 62 },
+		{ side: 'l', x: 27, y: 14 },
+		{ side: 'l', x: 53, y: 14 },
+		{ side: 'l', x: 66, y: 38 }
+	];
 	const gmStones = [
 		{ side: 'b', x: 20, y: 20, win: true },
 		{ side: 'w', x: 35, y: 20 },
@@ -72,6 +80,12 @@
 				{/each}
 			{/if}
 		</span>
+	{:else if game === 'checkers'}
+		<span class="board ck-board">
+			{#each ckPieces as p, i (i)}
+				<span class={['disc', p.side, { king: p.king }]} style="left:{p.x}%;top:{p.y}%"></span>
+			{/each}
+		</span>
 	{:else}
 		<span class="board gm-board">
 			{#each gmStones as s, i (i)}
@@ -93,6 +107,38 @@
 	.art.xiangqi,
 	.art.jieqi {
 		background: var(--xq-board);
+	}
+	.art.checkers {
+		background: var(--board-light);
+	}
+	.ck-board {
+		background-color: var(--board-light);
+		background-image: repeating-conic-gradient(var(--board-dark) 0% 25%, var(--board-light) 0% 50%);
+		background-size: 25% 25%;
+	}
+	.disc {
+		position: absolute;
+		width: 20%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+	}
+	.disc.d {
+		background: #3b2a22;
+		border: 2px solid #1c120d;
+	}
+	.disc.l {
+		background: #f6efe2;
+		border: 2px solid #b9a98f;
+	}
+	.disc.king::after {
+		content: '♛';
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		color: #f2b632;
+		font-size: 60cqw;
 	}
 	.art.gomoku {
 		background: #e9c285;

@@ -14,6 +14,8 @@ export interface EngineInfoCard {
 	files: string[];
 	license: string;
 	source: string;
+	/** A second project this game's engine relies on. */
+	also?: { name: string; source: string };
 }
 
 const PIKAFISH = '/engines/pikafish/';
@@ -69,6 +71,18 @@ export function engineCards(): EngineInfoCard[] {
 			files: rapfiPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/dhbloo/rapfi'
+		},
+		{
+			game: 'checkers',
+			name: 'Marcher · rapid-draughts',
+			package: 'marcher-wasm + rapid-draughts',
+			version: '2026-08-15 · 2.0.1',
+			bytes: 201308,
+			mode: 'single',
+			files: [],
+			license: 'MIT',
+			source: 'https://github.com/Stermere/Checkers-Engine',
+			also: { name: 'rapid-draughts', source: 'https://github.com/loks0n/rapid-draughts' }
 		}
 	];
 }

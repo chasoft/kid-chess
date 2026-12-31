@@ -92,7 +92,7 @@
 		</button>
 		{#if open}
 			<div
-				class="popover"
+				class="dialog-shell popover"
 				role="dialog"
 				aria-label={t('update.availableTitle')}
 				data-testid="update-popover"
@@ -111,7 +111,7 @@
 					<p class="title">{t('update.availableTitle')}</p>
 					<button
 						type="button"
-						class="lang-toggle"
+						class="btn-icon lang-toggle"
 						data-testid="update-language"
 						aria-label={i18n.locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
 						title={i18n.locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
@@ -280,7 +280,8 @@
 	}
 	.popover {
 		position: absolute;
-		width: min(320px, calc(100vw - 16px));
+		--dialog-width: min(320px, calc(100vw - 16px));
+		width: var(--dialog-width);
 		max-height: calc(100dvh - 16px);
 		overflow: auto;
 		padding: 0;
@@ -311,12 +312,9 @@
 	}
 	.lang-toggle {
 		margin-left: auto;
-		width: 36px;
-		height: 36px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		padding: 0;
 		border: 0;
 		background: transparent;
 		border-radius: 6px;
@@ -365,6 +363,11 @@
 		font-weight: 800;
 	}
 	.popover-body {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		flex: 1;
+		min-height: 0;
 		padding: 12px 14px 12px;
 	}
 	.versions {

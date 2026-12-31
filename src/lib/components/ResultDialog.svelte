@@ -107,7 +107,7 @@
 			<div class="mascot mascot-back"><MascotView {slot} layer="back" /></div>
 		{/if}
 		<div
-			class="result-card"
+			class="dialog-shell result-card"
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
@@ -185,11 +185,9 @@
 		z-index: 1;
 		pointer-events: auto;
 		width: min(360px, calc(100dvw - 24px));
-		display: flex;
-		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		padding: 22px 18px 16px;
+		gap: 10px;
+		padding: 28px 22px 22px;
 		border: 1px solid var(--border-strong);
 		border-radius: 10px;
 		background: var(--surface);
@@ -209,6 +207,7 @@
 		right: 8px;
 	}
 	.result-title {
+		margin-top: auto;
 		font-size: 28px;
 		font-weight: 900;
 		line-height: 1.15;
@@ -243,11 +242,12 @@
 		font-weight: 600;
 	}
 	.result-actions {
+		padding-top: 6px;
+		margin-top: auto;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 		width: 100%;
-		margin-top: 6px;
 	}
 	.mascot {
 		position: absolute;

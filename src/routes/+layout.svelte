@@ -455,7 +455,13 @@
 			display: none;
 		}
 		:global(.topbar .profile-chip) {
-			padding: 0 8px;
+			width: var(--topbar-button-height);
+			min-width: var(--topbar-button-height);
+			padding: 0;
+			justify-content: center;
+			flex: none;
+			align-self: center;
+			aspect-ratio: 1;
 		}
 	}
 </style>

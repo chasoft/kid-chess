@@ -1,5 +1,8 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import Board from '#lib/board/Board.svelte';
+	import type { BoardState } from '#lib/board/renderer.js';
+	import MoveBadge from '#lib/components/MoveBadge.svelte';
 	import { trapDialog } from '#lib/dialog.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { mascotById, pickSlot } from '#lib/mascots/index.js';
@@ -7,12 +10,14 @@
 	let {
 		anchor,
 		moves,
+		board,
 		mascot: mascotId = null,
 		oncontinue,
 		onnew
 	}: {
 		anchor?: HTMLElement;
 		moves: number;
+		board: BoardState;
 		mascot?: string | null;
 		oncontinue: () => void;
 		onnew: () => void;
@@ -27,6 +32,27 @@
 	const detail = $derived(
 		moves === 1 ? t('play.confirmNewOne') : t('play.confirmNewMany', { n: moves })
 	);
+
+	const detailParts = $derived.by(() => {
+		const match = /\d+\s+(?:moves?|nước)/u.exec(detail);
+		if (!match) return { before: detail, count: '', after: '' };
+		return {
+			before: detail.slice(0, match.index),
+			count: match[0],
+			after: detail.slice(match.index + match[0].length)
+		};
+	});
+	const thumbnail = $derived<BoardState>({
+		...board,
+		selected: null,
+		targets: [],
+		mustCapture: [],
+		victims: [],
+		hintArrow: null,
+		thinkingArrow: null,
+		threats: [],
+		liveStones: undefined
+	});
 
 	let stage: HTMLDivElement | undefined = $state();
 	let card: HTMLDivElement | undefined = $state();
@@ -104,15 +130,27 @@
 			<div class="mascot mascot-back"><MascotView {slot} layer="back" /></div>
 		{/if}
 		<div
-			class="ask-card"
+			class="dialog-shell ask-card"
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
 			bind:this={card}
 			use:trapDialog={{ close: oncontinue, containerFocus: true }}
 		>
-			<strong class="ask-title">{title}</strong>
-			<p class="ask-detail">{detail}</p>
+			<div class="ask-content">
+				<strong class="ask-title">{title}</strong>
+				<div class="ask-summary">
+					<div class="ask-board" data-testid="new-game-board" inert>
+						<Board board={thumbnail} ontap={() => {}} ondrop={() => {}} />
+					</div>
+					<p class="ask-detail">
+						{detailParts.before}{#if detailParts.count}<MoveBadge
+								move={{ label: detailParts.count }}
+								accent
+							/>{/if}{detailParts.after}
+					</p>
+				</div>
+			</div>
 			<div class="ask-actions">
 				<button type="button" class="btn" data-testid="confirm-new-cancel" onclick={oncontinue}>
 					<Icon name="play" size={15} />
@@ -159,11 +197,9 @@
 		z-index: 1;
 		pointer-events: auto;
 		width: min(360px, calc(100dvw - 24px));
-		display: flex;
-		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		padding: 22px 18px 16px;
+		gap: 14px;
+		padding: 24px 22px 20px;
 		border: 1px solid var(--border-strong);
 		border-radius: 10px;
 		background: var(--surface);
@@ -182,15 +218,40 @@
 	.ask-detail {
 		margin: 0;
 		font-size: 15px;
-		font-weight: 700;
-		color: var(--muted);
+		line-height: 1.5;
+		font-weight: 600;
+		color: var(--text);
+	}
+	.ask-content {
+		width: 100%;
+		margin-block: auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+	}
+	.ask-summary {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		text-align: left;
+	}
+	.ask-board {
+		flex: none;
+		width: 100px;
+		height: 100px;
+	}
+	.ask-board :global(canvas) {
+		box-shadow: none;
 	}
 	.ask-actions {
+		margin-top: auto;
+		flex-shrink: 0;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 		width: 100%;
-		margin-top: 6px;
 	}
 	.mascot {
 		position: absolute;

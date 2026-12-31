@@ -27,7 +27,7 @@
 {#if celebrating}
 	<dialog
 		bind:this={dialogEl}
-		class="celebrate"
+		class="dialog-shell celebrate"
 		data-testid="update-celebration"
 		aria-labelledby="update-celebration-title"
 		onclose={() => pwa.dismissUpdate()}
@@ -64,7 +64,7 @@
 		<span class="update-text">{t('update.failed')}</span>
 		<button
 			type="button"
-			class="update-dismiss"
+			class="btn-icon update-dismiss"
 			aria-label={t('update.dismiss')}
 			data-testid="update-dismiss"
 			onclick={() => pwa.dismissUpdate()}
@@ -81,7 +81,8 @@
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		padding: 0;
-		width: min(380px, calc(100vw - 32px));
+		--dialog-width: min(380px, calc(100vw - 32px));
+		width: var(--dialog-width);
 		max-height: calc(100dvh - 32px);
 		background: var(--card-surface);
 		color: var(--text);
@@ -91,6 +92,8 @@
 		background: rgb(0 0 0 / 0.35);
 	}
 	.celebrate-body {
+		flex: 1;
+		justify-content: center;
 		padding: 26px 22px 22px;
 		display: flex;
 		flex-direction: column;
@@ -117,6 +120,9 @@
 		font-size: 14px;
 		font-weight: 700;
 		color: var(--muted);
+	}
+	.celebrate-body :global(.btn) {
+		margin-top: auto;
 	}
 	.celebrate .btn {
 		min-width: 160px;
@@ -162,8 +168,6 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 26px;
-		height: 26px;
 		border-radius: 6px;
 		border: none;
 		background: transparent;

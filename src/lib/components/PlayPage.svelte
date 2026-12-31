@@ -2281,7 +2281,7 @@
 					<div class="moves-nav">
 						<button
 							type="button"
-							class="step-btn"
+							class="btn-icon step-btn"
 							data-testid="step-prev"
 							aria-label={t('play.prevMove')}
 							onclick={stepPrev}
@@ -2291,7 +2291,7 @@
 						</button>
 						<button
 							type="button"
-							class="step-btn"
+							class="btn-icon step-btn"
 							data-testid="step-next"
 							aria-label={t('play.nextMove')}
 							onclick={stepNext}
@@ -2563,7 +2563,7 @@
 				<span class="focus-turn" data-testid="focus-turn" aria-live="polite">{banner}</span>
 				<button
 					type="button"
-					class="focus-btn"
+					class="btn-icon focus-btn"
 					data-testid="focus-undo"
 					aria-label={t('play.undo')}
 					title={t('play.undo')}
@@ -2574,7 +2574,7 @@
 				</button>
 				<button
 					type="button"
-					class="focus-btn"
+					class="btn-icon focus-btn"
 					data-testid="focus-exit"
 					aria-label={t('play.exitFocus')}
 					title={t('play.exitFocus') + ' (Esc)'}
@@ -2635,6 +2635,21 @@
 	<NewGameDialog
 		anchor={boardWrap}
 		moves={history.length}
+		board={{
+			gameType: game.gameType,
+			files: game.files,
+			ranks: game.ranks,
+			intersections: game.intersections,
+			pieces: game.pieces(),
+			selected: null,
+			targets: [],
+			lastMove: game.lastMove(),
+			checkedKing: game.checkedKing(),
+			flipped,
+			setup: game instanceof CheckersGame ? game.rules : undefined,
+			ply: history.length,
+			over: false
+		}}
 		mascot={page.url.searchParams.get('mascot')}
 		oncontinue={() => (confirmNew = false)}
 		onnew={confirmStart}
@@ -2644,7 +2659,7 @@
 {#if pendingPromotion}
 	<div class="modal-backdrop" role="presentation">
 		<div
-			class="modal-panel promo-modal"
+			class="modal-panel dialog-shell promo-modal"
 			role="dialog"
 			aria-modal="true"
 			aria-label={t('play.choosePromotion')}
@@ -3104,12 +3119,7 @@
 		width: auto;
 	}
 	.quick-profile-link {
-		width: 48px;
-		min-width: 48px;
-		aspect-ratio: 1;
-		padding: 0;
 		background: var(--surface);
-		flex-shrink: 0;
 	}
 
 	.turn-pill {
@@ -3412,8 +3422,6 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 24px;
-		height: 22px;
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: var(--surface);
@@ -3780,7 +3788,13 @@
 	}
 
 	.promo-modal .modal-body {
+		display: flex;
+		flex-direction: column;
 		padding: 14px 20px 20px;
+	}
+
+	.promo-grid {
+		margin-block: auto;
 	}
 
 	.promo-modal h2 {
@@ -3943,8 +3957,6 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 32px;
-		height: 32px;
 		border-radius: 5px;
 		border: none;
 		background: transparent;

@@ -151,6 +151,7 @@
 				<button
 					type="button"
 					aria-pressed={view === 'grid'}
+					class="btn-icon view-btn"
 					aria-label={t('chooser.gridView')}
 					title={t('chooser.gridView')}
 					data-testid="view-grid"
@@ -167,6 +168,7 @@
 				<button
 					type="button"
 					aria-pressed={view === 'list'}
+					class="btn-icon view-btn"
 					aria-label={t('chooser.listView')}
 					title={t('chooser.listView')}
 					data-testid="view-list"
@@ -217,7 +219,7 @@
 						<div class="pager" data-testid="chooser-pager">
 							<button
 								type="button"
-								class="pager-btn"
+								class="btn-icon pager-btn"
 								aria-label={t('chooser.prevPage')}
 								disabled={current === 0}
 								onclick={() => go(current - 1)}
@@ -237,7 +239,7 @@
 							</div>
 							<button
 								type="button"
-								class="pager-btn"
+								class="btn-icon pager-btn"
 								aria-label={t('chooser.nextPage')}
 								disabled={current === pages - 1}
 								onclick={() => go(current + 1)}
@@ -349,7 +351,7 @@
 		display: inline-flex;
 		gap: 4px;
 		padding: 3px;
-		height: var(--btn-height-touch);
+		align-items: center;
 		margin-left: auto;
 		box-sizing: border-box;
 		border-radius: 8px;
@@ -358,14 +360,7 @@
 		flex-shrink: 0;
 	}
 	.view-toggle button {
-		min-width: var(--btn-height);
-		height: 100%;
-		padding: 0 8px;
 		gap: 6px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 0;
 		border: 0;
 		border-radius: 5px;
 		background: transparent;
@@ -501,9 +496,6 @@
 		flex-shrink: 0;
 	}
 	.pager-btn {
-		width: var(--btn-height);
-		height: var(--btn-height);
-		min-height: 0;
 		display: grid;
 		place-items: center;
 		border-radius: 6px;
@@ -615,17 +607,11 @@
 		.view-label {
 			display: inline;
 		}
-		.view-toggle button {
+		.view-toggle .view-btn {
+			width: auto;
+			height: auto;
 			padding: 0 12px;
-		}
-	}
-	@media (max-width: 720px) {
-		.view-toggle {
-			height: var(--btn-height-touch);
-		}
-		.view-toggle button {
-			min-width: var(--btn-height-touch);
-			padding: 0;
+			aspect-ratio: auto;
 		}
 	}
 	@media (max-width: 899px) {

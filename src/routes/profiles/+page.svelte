@@ -449,7 +449,7 @@
 {#if pendingSwitch}
 	<div class="modal-backdrop" role="presentation" transition:pinFade>
 		<div
-			class="modal-panel pin-dialog"
+			class="modal-panel dialog-shell pin-dialog"
 			style="max-width: 340px; padding: 20px"
 			transition:pinRise
 			role="dialog"
@@ -472,7 +472,7 @@
 {#if pinTarget}
 	<div class="modal-backdrop" role="presentation" transition:pinFade data-testid="set-pin-backdrop">
 		<div
-			class="modal-panel pin-dialog"
+			class="modal-panel dialog-shell pin-dialog"
 			style="max-width: 340px; padding: 20px"
 			transition:pinRise
 			role="dialog"

@@ -6,14 +6,18 @@
 	let {
 		move,
 		onselect,
-		selected = false
+		selected = false,
+		accent = false
 	}: {
 		move: MoveData;
 		onselect?: (ply: number) => void;
 		selected?: boolean;
+		accent?: boolean;
 	} = $props();
 
-	const color = $derived(move.quality ? QUALITY_INFO[move.quality].color : undefined);
+	const color = $derived(
+		move.quality ? QUALITY_INFO[move.quality].color : accent ? 'var(--accent)' : undefined
+	);
 </script>
 
 {#if onselect && move.selectPly !== undefined}

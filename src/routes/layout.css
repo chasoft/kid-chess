@@ -20,6 +20,7 @@
 	--danger: #dc2626;
 	--btn-height: 38px;
 	--btn-height-touch: 44px;
+	--btn-icon-size: var(--btn-height);
 	--btn-border-width: 1px;
 	--ok: #16a34a;
 	--board-light: #f0d9b5;
@@ -753,6 +754,37 @@ button {
 	width: 100%;
 }
 
+/* Shared minimum proportions; taller content grows and scrolls inside the dialog. */
+.dialog-shell {
+	--dialog-width: min(360px, calc(100dvw - 24px));
+	display: flex;
+	flex-direction: column;
+	justify-content: safe center;
+	min-height: min(calc(var(--dialog-width) * 2 / 3), calc(100dvh - 24px));
+	max-height: calc(100dvh - 24px);
+}
+
+dialog.dialog-shell:not([open]) {
+	display: none;
+}
+
+.modal-panel.dialog-shell {
+	min-height: min(calc(var(--dialog-width) * 2 / 3), 90dvh, calc(100dvh - 32px));
+	max-height: min(90dvh, calc(100dvh - 32px));
+}
+
+.modal-panel.dialog-shell.pin-dialog {
+	--dialog-width: min(340px, calc(100dvw - 32px));
+}
+
+.modal-panel.dialog-shell.opp-modal {
+	--dialog-width: min(680px, calc(100dvw - 32px));
+}
+
+.dialog-shell > :not(.modal-body, .style-scroll, .popover-body, .vi-body) {
+	flex-shrink: 0;
+}
+
 /* Dialog rows: fixed header, scrollable body, fixed action footer */
 .modal-head {
 	flex-shrink: 0;
@@ -895,6 +927,7 @@ button {
 
 .profile-actions {
 	display: flex;
+	align-items: center;
 	flex-wrap: wrap;
 	gap: 6px;
 }
@@ -928,22 +961,29 @@ button {
 }
 
 .btn-icon {
-	width: var(--btn-height);
-	min-width: var(--btn-height);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--btn-icon-size);
+	min-width: var(--btn-icon-size);
+	height: var(--btn-icon-size);
+	min-height: var(--btn-icon-size);
 	padding: 0;
+	flex: none;
+	align-self: center;
+	aspect-ratio: 1;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
+	:root {
+		--btn-icon-size: var(--btn-height-touch);
+	}
 	button,
 	.btn,
 	a.rail-item,
 	:where(.tabbar) .tab,
 	.key {
 		min-height: var(--btn-height-touch);
-	}
-	.btn-icon {
-		width: var(--btn-height-touch);
-		min-width: var(--btn-height-touch);
 	}
 }
 

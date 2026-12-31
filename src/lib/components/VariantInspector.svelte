@@ -679,12 +679,6 @@
 		margin: 2px 0 0;
 		font-size: 12.5px;
 	}
-	.vi-close {
-		min-height: 32px;
-		width: 32px;
-		padding: 0;
-		flex-shrink: 0;
-	}
 	.vi-body {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);

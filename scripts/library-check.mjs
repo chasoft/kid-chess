@@ -398,7 +398,11 @@ try {
 			);
 		await sleep(300);
 	}
-	const playMoves = () => text('[data-testid=play-keep] [data-testid=move-history]');
+	// Compare move notation only: quality labels arrive asynchronously from the engine.
+	const playMoves = () =>
+		ev(
+			"(() => { const root = document.querySelector('[data-testid=play-keep] [data-testid=move-history]'); if (!root) return ''; return [...root.querySelectorAll('.move-row')].map((row) => { const n = row.querySelector('.move-num')?.textContent.trim() || ''; const labels = [...row.querySelectorAll('.move-btn > span:first-child')].map((el) => el.textContent.trim()); return [n, ...labels].join(' '); }).join(' ').replace(/\\s+/g, ' ').trim(); })()"
+		);
 	const before = await playMoves();
 	check('play: two moves', /e4/.test(before) && /e5/.test(before), before);
 	await ev(

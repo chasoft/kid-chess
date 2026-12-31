@@ -520,11 +520,21 @@ button {
 }
 
 .page-inner {
-	max-width: 960px;
+	max-width: var(--page-content-width);
 	margin: 0 auto;
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
+}
+
+:root {
+	--page-content-width: 960px;
+}
+
+@media (min-width: 900px) {
+	.page-body {
+		padding: 12px 24px;
+	}
 }
 
 .page-header {
@@ -1332,8 +1342,8 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	--scrollbar-thumb-active: color-mix(in srgb, var(--text) 86%, transparent);
 }
 *::-webkit-scrollbar {
-	width: 16px;
-	height: 16px;
+	width: 12px;
+	height: 12px;
 	background: transparent;
 }
 *::-webkit-scrollbar-track,
@@ -1349,8 +1359,8 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 	height: 0;
 }
 *::-webkit-scrollbar-thumb {
-	border: 2px solid transparent;
-	border-radius: 6px;
+	border: 1.5px solid transparent;
+	border-radius: 5px;
 	background: var(--scrollbar-thumb);
 	background-clip: padding-box;
 }
@@ -1365,6 +1375,7 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 @supports not selector(::-webkit-scrollbar) {
 	* {
 		scrollbar-color: var(--scrollbar-thumb) transparent;
+		scrollbar-width: thin;
 	}
 }
 

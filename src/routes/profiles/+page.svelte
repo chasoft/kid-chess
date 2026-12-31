@@ -299,6 +299,7 @@
 
 		<section class="card" data-testid="profile-list">
 			<h2>{t('profiles.saved')}</h2>
+			<p class="muted profile-help">{t('profiles.pinHelp')}</p>
 			{#if app.profiles.length === 0}
 				<p class="muted profiles-empty">{t('profiles.empty')}</p>
 			{:else}
@@ -395,7 +396,7 @@
 				<span>{t('profiles.backup')}</span>
 			</h2>
 			<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
-				{t('profiles.backupText')}
+				{t('profiles.backupHelp')}
 			</p>
 			<div style="display: flex; flex-wrap: wrap; gap: 10px">
 				<button type="button" class="btn" data-testid="export" onclick={doExport}>
@@ -506,5 +507,9 @@
 		margin: 0;
 		white-space: pre-line;
 		text-wrap: balance;
+	}
+	.profile-help {
+		margin: 4px 0 12px;
+		font-size: 13px;
 	}
 </style>

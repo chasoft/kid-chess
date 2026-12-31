@@ -39,6 +39,7 @@
 		moveCounts,
 		title,
 		flipped = false,
+		vsComputer = true,
 		gameId = undefined,
 		notes: savedNotes = undefined,
 		setup = undefined,
@@ -53,6 +54,7 @@
 		moveCounts: MoveCounts;
 		title: string;
 		flipped?: boolean;
+		vsComputer?: boolean;
 		/** Saved game id, so drawings made here are stored with it. */
 		gameId?: string;
 		notes?: NoteBook;
@@ -178,6 +180,7 @@
 						>
 							<span class="q-pill-dot"></span>
 							<span>{moveCounts[q]}</span>
+							<span>{t(('quality.' + q) as MessageKey)}</span>
 						</span>
 					{/each}
 				</div>
@@ -189,8 +192,8 @@
 					plies={lastPly}
 					current={at}
 					onselect={go}
-					red={gameType === 'xiangqi'}
 					you={flipped ? 'b' : 'w'}
+					{vsComputer}
 				/>
 			</div>{/if}
 

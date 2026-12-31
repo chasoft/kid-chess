@@ -1830,11 +1830,17 @@
 				{#if !app.active}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="quick-profile-link"
+						class="btn quick-profile-link"
 						data-testid="choose-profile"
 						href={keepParams(resolve('/profiles'))}
+						aria-label={t('play.chooseProfile')}
 					>
-						{t('play.chooseProfile')}
+						<span>
+							{t('play.chooseProfile').split(' ')[0]}<br />{t('play.chooseProfile')
+								.split(' ')
+								.slice(1)
+								.join(' ')}
+						</span>
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
@@ -2852,7 +2858,7 @@
 
 	.player-strip-shell {
 		display: flex;
-		align-items: center;
+		align-items: stretch;
 		gap: 8px;
 	}
 	.player-strip-shell .player-strip {
@@ -2862,14 +2868,10 @@
 	}
 	.quick-profile-link {
 		padding: 6px 8px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
 		background: var(--surface);
 		font-size: 11.5px;
-		font-weight: 700;
-		color: var(--text);
-		text-decoration: none;
-		white-space: nowrap;
+		line-height: 1.2;
+		text-align: center;
 		flex-shrink: 0;
 	}
 

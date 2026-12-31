@@ -3379,8 +3379,7 @@
 		padding: 3px 4px 3px 10px;
 		border-radius: 6px;
 		border: 1px solid var(--border);
-		background: color-mix(in srgb, var(--surface) 72%, transparent);
-		backdrop-filter: blur(6px);
+		background: color-mix(in srgb, var(--surface) 86%, transparent);
 		color: var(--text);
 		font-size: 12.5px;
 		font-weight: 700;

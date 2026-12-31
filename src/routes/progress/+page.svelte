@@ -171,7 +171,15 @@
 		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
 		const name = f?.label || (uci ? '(' + uci + ')' : '');
 		const black = f ? f.side === 'b' : ply % 2 === 0;
+		if (!name) return t('chart.moveN', { n: Math.ceil(ply / 2) });
 		return Math.ceil(ply / 2) + (black ? '… ' : '. ') + name;
+	}
+	function slipDrop(e: EvalPoint) {
+		const before = picked?.evals.find((b) => b.ply === e.ply - 1);
+		return (
+			(before && picked ? kidEval(before, picked.playerSide) : 0) -
+			kidEval(e, picked?.playerSide ?? 'w')
+		);
 	}
 	const story = $derived.by(() => {
 		if (!picked) return '';
@@ -186,6 +194,10 @@
 			if (drop >= 150 && (!worst || drop > worst.drop)) worst = { ply: e.ply, drop };
 		}
 		if (worst) return t('chart.turned', { move: moveLabel(worst.ply) });
+		if (mistakes.length) {
+			const top = [...mistakes].sort((a, b) => slipDrop(b) - slipDrop(a))[0];
+			return t('chart.slips', { move: moveLabel(top.ply) });
+		}
 		if (picked.result === 'win') return t('chart.steadyWin');
 		return t('chart.noTurn');
 	});
@@ -245,7 +257,14 @@
 		/>{/if}
 {:else}
 	<div
-		class={['progress', { fresh: app.active && stats.played === 0, guest: !app.active }]}
+		class={[
+			'progress',
+			{
+				fresh: app.active && stats.played === 0,
+				guest: !app.active,
+				story: !!picked && picked.gameType !== 'jieqi'
+			}
+		]}
 		data-testid="progress-page"
 	>
 		{#if !app.active}
@@ -747,6 +766,12 @@
 		grid-column: 1;
 		grid-row: 2;
 		padding: 14px 16px;
+	}
+	.progress.story .ladder-card {
+		display: none;
+	}
+	.progress.story .chart {
+		grid-row: 2 / 4;
 	}
 	.chart {
 		grid-column: 1;
@@ -1517,7 +1542,7 @@
 	}
 	.game-chart {
 		flex: none;
-		height: 104px;
+		height: 150px;
 	}
 	.axis.start {
 		text-anchor: start;

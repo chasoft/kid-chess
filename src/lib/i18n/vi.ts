@@ -474,6 +474,8 @@ export const vi: Record<MessageKey, string> = {
 	'chart.opponentWins': 'Đối thủ đang thắng',
 	'chart.turned': 'Ván cờ đổi chiều ở {move}. Đó là nước bạn sai nhiều nhất.',
 	'chart.steadyWin': 'Bạn chơi chắc tay và đã thắng. Không có nước sai lớn.',
+	'chart.moveN': 'nước {n}',
+	'chart.slips': 'Nước sai lớn nhất của con là {move}.',
 	'chart.noTurn': 'Không có nước nào làm ván cờ thay đổi nhiều.',
 	'chart.noAnalysis': 'Ván này chưa có phân tích nước đi.',
 	'chart.noMistakes': 'Ván này không có lỗi lớn. Giỏi quá!',

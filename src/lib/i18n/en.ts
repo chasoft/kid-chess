@@ -472,6 +472,8 @@ export const en = {
 	'chart.opponentWins': 'Opponent is winning',
 	'chart.turned': 'The game turned on {move}. That was your biggest slip.',
 	'chart.steadyWin': 'You played steadily and won. No big slip.',
+	'chart.moveN': 'move {n}',
+	'chart.slips': 'Your biggest slip was {move}.',
 	'chart.noTurn': 'No single move changed the game a lot.',
 	'chart.noAnalysis': 'This game has no move analysis.',
 	'chart.noMistakes': 'No big mistakes in this game. Nice!',

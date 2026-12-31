@@ -357,19 +357,28 @@
 		animation: fade 0.15s ease-out;
 	}
 	.menu.sheet {
-		top: auto;
+		top: 0;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		width: 100%;
-		max-height: 82dvh;
-		padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-		border-radius: 10px 10px 0 0;
-		border-bottom: 0;
+		width: 100dvw;
+		height: 100dvh;
+		max-height: 100dvh;
+		padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+			env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+		border-radius: 0;
+		border: 0;
 		animation: slide-up 0.2s ease-out;
 	}
+	.sheet .menu-head {
+		flex-shrink: 0;
+		padding: 10px 12px 8px;
+	}
 	.sheet .tiles {
+		flex: 1 1 auto;
+		align-content: start;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		padding: 2px 12px 12px;
 	}
 
 	@keyframes pop {

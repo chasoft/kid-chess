@@ -1738,42 +1738,41 @@
 
 			<!-- 3. Coach Strip -->
 			<div class="panel-section coach-section" data-testid="coach">
-				<div class="coach-btns">
-					<button
-						type="button"
-						class="btn coach-btn"
-						data-testid="hint"
-						onclick={showHint}
-						disabled={displayStatus.over || botTurn}
-						title={t('play.hintTitle')}
-					>
-						<Icon name="hint" size={15} />
-						<span>{t('play.hint')}</span>
-					</button>
-					{#if !jieqi}<button
-							type="button"
-							class="btn coach-btn"
-							data-testid="threats"
-							aria-pressed={showThreats}
-							onclick={() => void setConfig({ threats: !showThreats })}
-						>
-							<Icon name="shield" size={15} />
-							<span>{t('play.threats')}</span>
-						</button>{/if}
-					<button
-						type="button"
-						class="btn coach-btn"
-						data-testid="toggle-thinking-arrow"
-						aria-pressed={showThinkingArrow}
-						title={t('play.thinkTitle')}
-						onclick={() => {
-							void setConfig({ think: !showThinkingArrow });
-							if (showThinkingArrow) thinkingArrow = null;
-						}}
-					>
-						<Icon name="eye" size={14} />
-						<span>{t('play.think')}</span>
-					</button>
+				<button
+					type="button"
+					class="btn btn-primary hint-btn"
+					data-testid="hint"
+					onclick={showHint}
+					disabled={displayStatus.over || botTurn}
+					title={t('play.hintTitle')}
+				>
+					<Icon name="hint" size={15} />
+					<span>{t('play.hint')}</span>
+				</button>
+				<div class="show-board">
+					<div class="show-board-title">{t('play.showOnBoard')}</div>
+					{#if !jieqi}<label class="check-row">
+							<input
+								type="checkbox"
+								data-testid="threats"
+								checked={showThreats}
+								onchange={() => void setConfig({ threats: !showThreats })}
+							/>
+							<span>{t('play.showThreats')}</span>
+						</label>{/if}
+					<label class="check-row">
+						<input
+							type="checkbox"
+							data-testid="toggle-thinking-arrow"
+							checked={showThinkingArrow}
+							title={t('play.thinkTitle')}
+							onchange={() => {
+								void setConfig({ think: !showThinkingArrow });
+								if (showThinkingArrow) thinkingArrow = null;
+							}}
+						/>
+						<span>{t('play.showIdea')}</span>
+					</label>
 				</div>
 				{#if !jieqi || hintTip}<div class="coach-tip" data-testid="move-badge">
 						{#if hintTip}
@@ -2780,24 +2779,64 @@
 		text-overflow: ellipsis;
 	}
 
-	.coach-btns {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 6px;
-	}
-
-	.coach-btn {
-		min-height: 36px;
-		padding: 0 8px;
-		font-size: 12.5px;
+	.hint-btn {
+		width: 100%;
+		min-height: 40px;
 		border-radius: 6px;
-		gap: 5px;
+		font-weight: 800;
 	}
 
-	.coach-btn[aria-pressed='true'] {
-		background: var(--accent-soft);
+	.show-board {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px 10px;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface-2);
+	}
+
+	.show-board-title {
+		font-size: 12px;
+		font-weight: 800;
+		color: var(--muted);
+	}
+
+	.check-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		font-size: 13px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.check-row input {
+		appearance: none;
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		border: 1.5px solid var(--border-strong);
+		border-radius: 4px;
+		background: var(--surface);
+		display: grid;
+		place-items: center;
+		flex: none;
+	}
+
+	.check-row input:checked {
+		background: var(--accent);
 		border-color: var(--accent);
-		color: var(--text);
+	}
+
+	.check-row input:checked::after {
+		content: '';
+		width: 5px;
+		height: 9px;
+		border: solid var(--accent-text);
+		border-width: 0 2px 2px 0;
+		transform: rotate(45deg) translate(-1px, -1px);
 	}
 
 	.coach-tip {

@@ -5,10 +5,12 @@
 
 	let {
 		move,
-		onselect
+		onselect,
+		selected = false
 	}: {
 		move: MoveData;
 		onselect?: (ply: number) => void;
+		selected?: boolean;
 	} = $props();
 
 	const color = $derived(move.quality ? QUALITY_INFO[move.quality].color : undefined);
@@ -18,7 +20,7 @@
 	<span
 		role="button"
 		tabindex="0"
-		class="inline-move clickable"
+		class={['inline-move', 'clickable', { selected }]}
 		style:--c={color}
 		data-testid="inline-move"
 		data-quality={move.quality ?? undefined}
@@ -76,6 +78,9 @@
 	}
 	.clickable:hover {
 		background: color-mix(in srgb, var(--c, var(--muted)) 32%, var(--surface));
+	}
+	.selected {
+		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	.clickable:focus-visible {
 		outline: 2px solid var(--accent);

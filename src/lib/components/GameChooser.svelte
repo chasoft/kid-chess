@@ -545,7 +545,7 @@
 	.list {
 		flex: 0 1 auto;
 		min-height: 0;
-		width: 100%;
+		width: min(1200px, 100%);
 		margin-top: auto;
 		overflow-y: auto;
 		display: flex;

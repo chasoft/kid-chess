@@ -1114,7 +1114,7 @@ export class BoardRenderer {
 		ctx.font = '500 ' + size + 'px system-ui, -apple-system, sans-serif';
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'alphabetic';
-		ctx.fillStyle = dark ? '#bdbdbd' : '#777777';
+		ctx.fillStyle = dark ? '#bdbdbd' : '#000000';
 		const gap = Math.max(2.5, this.cell * 0.075);
 		const hidden = new Set(occupied);
 		for (let rank = 0; rank < s.ranks; rank++) {

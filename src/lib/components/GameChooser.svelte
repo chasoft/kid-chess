@@ -46,13 +46,20 @@
 	let tileW = $state(160);
 	let pageIndex = $state(0);
 
-	function fit() {
-		if (!area) return;
-		const w = area.clientWidth;
-		const h = area.clientHeight;
-		if (!w || !h) return;
-		const n = GAMES.length;
-		let best: { cols: number; rows: number; tileW: number; score: number[] } | null = null;
+	type Fit = { cols: number; rows: number; tileW: number; score: number[] };
+
+	function betterFit(best: Fit | null, next: Fit) {
+		if (!best) return true;
+		return next.score.some(
+			(v, i) =>
+				v !== best.score[i] &&
+				v > best.score[i] &&
+				next.score.slice(0, i).every((u, j) => u === best.score[j])
+		);
+	}
+
+	function layout(w: number, h: number, n: number): Fit | null {
+		let best: Fit | null = null;
 		for (let c = 1; c <= Math.min(n, 6); c++) {
 			let tw = Math.min(MAX_W, (w - GAP * (c - 1)) / c);
 			let th = tw * ASPECT;
@@ -71,15 +78,27 @@
 				Math.min(cap, n),
 				-used
 			];
-			const better =
-				!best ||
-				score.some(
-					(v, i) =>
-						v !== best!.score[i] &&
-						v > best!.score[i] &&
-						score.slice(0, i).every((u, j) => u === best!.score[j])
-				);
-			if (better) best = { cols: used, rows: r, tileW: tw, score };
+			const next = { cols: used, rows: r, tileW: tw, score };
+			if (betterFit(best, next)) best = next;
+		}
+		return best;
+	}
+
+	function fit() {
+		if (!area) return;
+		const w = area.clientWidth;
+		if (!w || !area.clientHeight) return;
+		const n = GAMES.length;
+		const remember = area.querySelector('.remember');
+		const stackGap = 12;
+		const rememberH = remember instanceof HTMLElement ? remember.offsetHeight : 0;
+		const base = area.clientHeight - rememberH - stackGap;
+		if (base <= 0) return;
+		let best = layout(w, base, n);
+		if (best && best.cols * best.rows < n) {
+			const pagerH = parseFloat(getComputedStyle(area).getPropertyValue('--btn-height')) || 38;
+			const paged = layout(w, base - pagerH - stackGap, n);
+			if (paged) best = paged;
 		}
 		if (!best) return;
 		cols = best.cols;
@@ -136,12 +155,13 @@
 					data-testid="view-grid"
 					onclick={() => setView('grid')}
 				>
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 						<rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
 						<rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
 						<rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
 						<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
 					</svg>
+					<span class="view-label">{t('chooser.gridShort')}</span>
 				</button>
 				<button
 					type="button"
@@ -151,12 +171,13 @@
 					data-testid="view-list"
 					onclick={() => setView('list')}
 				>
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 						<rect x="3" y="4" width="5" height="5" rx="1.2" fill="currentColor" />
 						<rect x="10" y="5.5" width="11" height="2" rx="1" fill="currentColor" />
 						<rect x="3" y="14" width="5" height="5" rx="1.2" fill="currentColor" />
 						<rect x="10" y="15.5" width="11" height="2" rx="1" fill="currentColor" />
 					</svg>
+					<span class="view-label">{t('chooser.listShort')}</span>
 				</button>
 			</div>
 		</header>
@@ -169,87 +190,94 @@
 				onpointerdown={swipeStart}
 				onpointerup={swipeEnd}
 			>
-				<div
-					class="grid"
-					style:grid-template-columns="repeat({cols}, {tileW}px)"
-					style:--tile-w="{tileW}px"
-				>
-					{#each shown as g (g.type)}
+				<div class="grid-stack">
+					<div
+						class="grid"
+						style:grid-template-columns="repeat({cols}, {tileW}px)"
+						style:--tile-w="{tileW}px"
+					>
+						{#each shown as g (g.type)}
+							<button
+								type="button"
+								class="tile"
+								data-testid={'choose-' + g.type}
+								onclick={() => pick(g.type)}
+							>
+								<span class="tile-art"><GameArt game={g.type} fill /></span>
+								<span class="tile-copy">
+									<strong>{t(gameInfo(g.type).name)}</strong>
+									<span>{t(gameInfo(g.type).tagline)}</span>
+								</span>
+								{#if g.isNew}<span class="badge">{t('picker.new')}</span>{/if}
+							</button>
+						{/each}
+					</div>
+					{#if pages > 1}
+						<div class="pager" data-testid="chooser-pager">
+							<button
+								type="button"
+								class="pager-btn"
+								aria-label={t('chooser.prevPage')}
+								disabled={current === 0}
+								onclick={() => go(current - 1)}
+							>
+								<Icon name="arrow-left" size={18} />
+							</button>
+							<div class="dots">
+								{#each { length: pages }, i (i)}
+									<button
+										type="button"
+										class="dot"
+										aria-label={t('chooser.page', { page: i + 1 })}
+										aria-current={i === current ? 'true' : undefined}
+										onclick={() => go(i)}
+									></button>
+								{/each}
+							</div>
+							<button
+								type="button"
+								class="pager-btn"
+								aria-label={t('chooser.nextPage')}
+								disabled={current === pages - 1}
+								onclick={() => go(current + 1)}
+							>
+								<Icon name="arrow-right" size={18} />
+							</button>
+						</div>
+					{/if}
+					<label class="remember">
+						<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
+						<span>{t('chooser.remember')}</span>
+					</label>
+				</div>
+			</div>
+		{:else}
+			<div class="list-area">
+				<div class="list" data-testid="chooser-list">
+					{#each GAMES as g (g.type)}
 						<button
 							type="button"
-							class="tile"
+							class="row"
 							data-testid={'choose-' + g.type}
 							onclick={() => pick(g.type)}
 						>
-							<span class="tile-art"><GameArt game={g.type} /></span>
-							<span class="tile-copy">
+							<span class="row-art"><GameArt game={g.type} /></span>
+							<span class="row-copy">
 								<strong>{t(gameInfo(g.type).name)}</strong>
 								<span>{t(gameInfo(g.type).tagline)}</span>
 							</span>
-							{#if g.isNew}<span class="badge">{t('picker.new')}</span>{/if}
+							{#if g.isNew}<span class="badge row-badge">{t('picker.new')}</span>{/if}
+							<Icon name="chevron-right" size={18} />
 						</button>
 					{/each}
 				</div>
-			</div>
-			{#if pages > 1}
-				<div class="pager" data-testid="chooser-pager">
-					<button
-						type="button"
-						class="pager-btn"
-						aria-label={t('chooser.prevPage')}
-						disabled={current === 0}
-						onclick={() => go(current - 1)}
-					>
-						<Icon name="arrow-left" size={18} />
-					</button>
-					<div class="dots">
-						{#each { length: pages }, i (i)}
-							<button
-								type="button"
-								class="dot"
-								aria-label={t('chooser.page', { page: i + 1 })}
-								aria-current={i === current ? 'true' : undefined}
-								onclick={() => go(i)}
-							></button>
-						{/each}
-					</div>
-					<button
-						type="button"
-						class="pager-btn"
-						aria-label={t('chooser.nextPage')}
-						disabled={current === pages - 1}
-						onclick={() => go(current + 1)}
-					>
-						<Icon name="arrow-right" size={18} />
-					</button>
-				</div>
-			{/if}
-		{:else}
-			<div class="list" data-testid="chooser-list">
-				{#each GAMES as g (g.type)}
-					<button
-						type="button"
-						class="row"
-						data-testid={'choose-' + g.type}
-						onclick={() => pick(g.type)}
-					>
-						<span class="row-art"><GameArt game={g.type} /></span>
-						<span class="row-copy">
-							<strong>{t(gameInfo(g.type).name)}</strong>
-							<span>{t(gameInfo(g.type).tagline)}</span>
-						</span>
-						{#if g.isNew}<span class="badge row-badge">{t('picker.new')}</span>{/if}
-						<Icon name="chevron-right" size={18} />
-					</button>
-				{/each}
+				<label class="remember">
+					<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
+					<span>{t('chooser.remember')}</span>
+				</label>
 			</div>
 		{/if}
-
 		<div class="chooser-foot">
-			<label class="remember">
-				<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
-				<span>{t('chooser.remember')}</span>
-			</label>
 			<AppVersion />
 		</div>
 	</div>
@@ -261,11 +289,11 @@
 		width: 100%;
 		overflow: hidden;
 		display: flex;
-		justify-content: center;
-		padding: 16px 18px 10px;
+		justify-content: stretch;
+		padding: 12px 12px 10px 0;
 	}
 	.chooser-inner {
-		width: min(1200px, 100%);
+		width: 100%;
 		height: 100%;
 		min-height: 0;
 		display: flex;
@@ -286,14 +314,14 @@
 		min-width: 0;
 	}
 	.brand-logo {
-		width: 40px;
-		height: 40px;
+		width: clamp(40px, 4.2vw, 64px);
+		height: clamp(40px, 4.2vw, 64px);
 		border-radius: 8px;
 		transform: rotate(-6deg);
 	}
 	h1 {
 		margin: 0;
-		font-size: 26px;
+		font-size: clamp(26px, 2.6vw, 40px);
 		font-weight: 900;
 		line-height: 1;
 		letter-spacing: -0.03em;
@@ -306,7 +334,7 @@
 	}
 	.lead {
 		margin: 2px 0 0;
-		font-size: 14px;
+		font-size: clamp(14px, 1.3vw, 20px);
 		font-weight: 700;
 		opacity: 0.8;
 	}
@@ -315,6 +343,7 @@
 		gap: 4px;
 		padding: 3px;
 		height: var(--btn-height);
+		margin-left: auto;
 		box-sizing: border-box;
 		border-radius: 8px;
 		border: 1px solid var(--border);
@@ -322,16 +351,24 @@
 		flex-shrink: 0;
 	}
 	.view-toggle button {
-		width: var(--btn-height);
+		min-width: var(--btn-height);
 		height: 100%;
+		padding: 0 8px;
+		gap: 6px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		min-height: 0;
-		display: grid;
-		place-items: center;
 		border: 0;
 		border-radius: 5px;
 		background: transparent;
 		color: var(--text);
 		cursor: pointer;
+	}
+	.view-label {
+		display: none;
+		font-size: 14px;
+		font-weight: 750;
 	}
 	.view-toggle button[aria-pressed='true'] {
 		background: var(--accent);
@@ -343,8 +380,15 @@
 		min-height: 0;
 		overflow: hidden;
 		display: grid;
-		place-items: center;
+		place-items: safe center;
 		touch-action: pan-y;
+	}
+	.grid-stack {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		max-width: 100%;
 	}
 	.grid {
 		display: grid;
@@ -381,16 +425,28 @@
 		outline-offset: 2px;
 	}
 	.tile-art {
-		position: relative;
+		position: absolute;
+		inset: 0;
 		display: block;
-		flex: 1 1 auto;
-		min-height: 0;
 	}
 	.tile-copy {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 1;
 		display: flex;
 		flex-direction: column;
-		padding: 6px 10px 8px;
-		flex-shrink: 0;
+		align-items: flex-start;
+		padding: 28px 10px 8px;
+		background: linear-gradient(
+			to top,
+			rgba(20, 12, 6, 0.82),
+			rgba(20, 12, 6, 0.45) 55%,
+			transparent
+		);
+		color: #fff;
+		text-align: left;
 	}
 	.tile-copy strong,
 	.row-copy strong {
@@ -398,7 +454,17 @@
 		font-weight: 800;
 		line-height: 1.2;
 	}
-	.tile-copy span,
+	.tile-copy span {
+		font-size: 12.5px;
+		line-height: 1.25;
+		color: #fff;
+		opacity: 0.92;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
 	.row-copy span {
 		font-size: 12.5px;
 		line-height: 1.25;
@@ -409,6 +475,7 @@
 	}
 	.badge {
 		position: absolute;
+		z-index: 2;
 		top: 8px;
 		right: 8px;
 		padding: 1px 6px;
@@ -460,9 +527,19 @@
 		background: var(--accent);
 	}
 
-	.list {
+	.list-area {
 		flex: 1 1 auto;
 		min-height: 0;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.list {
+		flex: 0 1 auto;
+		min-height: 0;
+		width: 100%;
+		margin-top: auto;
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
@@ -514,12 +591,19 @@
 	.chooser-foot {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 12px;
 		flex-shrink: 0;
 	}
+	.list-area .remember {
+		margin-top: 12px;
+		margin-bottom: auto;
+	}
 	.remember {
-		display: inline-flex;
+		display: flex;
+		justify-content: center;
+		align-self: center;
+		flex-shrink: 0;
 		align-items: center;
 		gap: 8px;
 		font-size: 14px;
@@ -530,6 +614,23 @@
 		height: 18px;
 		accent-color: var(--accent);
 	}
+	@media (min-width: 900px) {
+		.view-label {
+			display: inline;
+		}
+		.view-toggle button {
+			padding: 0 12px;
+		}
+	}
+	@media (max-width: 720px) {
+		.view-toggle {
+			height: var(--btn-height-touch);
+		}
+		.view-toggle button {
+			min-width: var(--btn-height-touch);
+			padding: 0;
+		}
+	}
 	@media (max-width: 899px) {
 		/* The top bar already shows aChess. */
 		.brand-logo,
@@ -538,7 +639,7 @@
 		}
 		.lead {
 			margin: 0;
-			font-size: 20px;
+			font-size: clamp(20px, 4.6vw, 28px);
 		}
 	}
 	@media (max-width: 480px) {

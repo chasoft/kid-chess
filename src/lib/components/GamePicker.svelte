@@ -139,7 +139,7 @@
 					>
 						<span class="tile-art all-art">
 							{#each GAMES as g (g.type)}
-								<span><GameArt game={g.type} /></span>
+								<span class="all-icon"><Icon name={g.type} size={28} /></span>
 							{/each}
 						</span>
 						<span class="tile-name">{t('progress.all')}</span>
@@ -303,13 +303,18 @@
 		grid-template-rows: 1fr 1fr;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 2px;
+		gap: 4px;
+		padding: 8px;
+		box-sizing: border-box;
+		background: var(--accent-soft);
+		color: var(--accent);
 	}
-	.all-art span {
-		position: relative;
-		display: block;
-		overflow: hidden;
+	.all-icon {
+		display: grid;
+		place-items: center;
 		min-height: 0;
+		border-radius: 6px;
+		background: var(--surface);
 	}
 	.tile-art {
 		position: relative;

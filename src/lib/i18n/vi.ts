@@ -34,6 +34,8 @@ export const vi: Record<MessageKey, string> = {
 	'chooser.jieqiTag': 'Quân úp, đi lần đầu là lật mở',
 	'chooser.gomokuTag': 'Năm quân liên tiếp trên bàn 15×15',
 	'chooser.view': 'Kiểu xem',
+	'chooser.gridShort': 'Lưới',
+	'chooser.listShort': 'Danh sách',
 	'chooser.gridView': 'Xem lưới',
 	'chooser.listView': 'Xem danh sách',
 	'chooser.prevPage': 'Trò chơi trước',

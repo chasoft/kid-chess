@@ -613,6 +613,9 @@
 		flex-shrink: 0;
 	}
 	@media (min-width: 900px) {
+		.list-area {
+			margin-inline: -6px;
+		}
 		.view-label {
 			display: inline;
 		}
@@ -632,6 +635,9 @@
 	@media (max-width: 899px) {
 		.chooser {
 			padding: 12px 16px 10px;
+		}
+		.list-area {
+			margin-inline: 2px;
 		}
 		/* The top bar already shows aChess. */
 		.brand-logo,

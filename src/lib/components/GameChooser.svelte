@@ -297,7 +297,7 @@
 		overflow: hidden;
 		display: flex;
 		justify-content: stretch;
-		padding: 12px 12px 10px 0;
+		padding: 16px 24px 10px;
 	}
 	.chooser-inner {
 		width: 100%;
@@ -630,6 +630,9 @@
 		}
 	}
 	@media (max-width: 899px) {
+		.chooser {
+			padding: 12px 16px 10px;
+		}
 		/* The top bar already shows aChess. */
 		.brand-logo,
 		h1 {

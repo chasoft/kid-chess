@@ -5,7 +5,7 @@
 browser_start settings
 	expect "profile without a PIN loads normally and removes the boot loader" "!document.getElementById('boot-loader') && !!document.querySelector('.shell') && !document.querySelector('.lock-screen')"
 	expect "default language is Vietnamese (html lang=vi)" "document.documentElement.lang === 'vi' && localStorage.getItem('kid-chess-locale') !== 'en'"
-	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=choose-profile]'); return rail === 'Chơi|Thư viện|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.getAttribute('aria-label') === 'Chọn Hồ Sơ') && document.querySelector('[data-testid=game-chess]').textContent.includes('Cờ Vua'); })()"
+	expect "default Vietnamese UI labels are visible" "(() => { const rail=[...document.querySelectorAll('.rail-item span')].map(x => x.textContent.trim()).join('|'); const sign=document.querySelector('[data-testid=choose-profile]'); return rail === 'Chơi|Thư viện|Tiến bộ|Hồ sơ|Cài đặt' && (!sign || sign.getAttribute('aria-label') === 'Chọn Hồ Sơ') && document.querySelector('[data-testid=game-picker-trigger]').textContent.includes('Cờ Vua'); })()"
 	expect "default appearance resolves to a light or dark mode" "['light','dark'].includes(document.documentElement.dataset.resolvedMode) && document.documentElement.dataset.colorMode === 'system'"
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
@@ -82,7 +82,7 @@ browser_start settings
 	expect "xiangqi styles persist across reload" "document.documentElement.dataset.xiangqiPieceStyle === 'lacquer' && localStorage.getItem('kid-chess-xiangqi-piece-style') === 'lacquer' && document.querySelector('[data-testid=xiangqi-piece-style-lacquer]').getAttribute('aria-pressed') === 'true' && document.documentElement.dataset.xiangqiBoardStyle === 'minimal' && localStorage.getItem('kid-chess-xiangqi-board-style') === 'minimal' && document.querySelector('[data-testid=xiangqi-board-style-minimal]').getAttribute('aria-pressed') === 'true'"
 	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
-	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	pick_game xiangqi
 	sleep 1
 	expect "xiangqi board renders with the selected styles" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.xiangqiPieceStyle === 'lacquer' && d.xiangqiBoardStyle === 'minimal'; })()"
 	expect "no outer scrollbars on xiangqi with minimal board" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"

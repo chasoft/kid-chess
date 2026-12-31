@@ -12,15 +12,13 @@
 	import PinPad from '#lib/components/PinPad.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import UpdateNotice from '#lib/components/UpdateNotice.svelte';
+	import GamePicker from '#lib/components/GamePicker.svelte';
 	import { preloadCode } from '$app/navigation';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref, focusMode } from '#lib/url-config.svelte.js';
-	import { GAME_TYPES, isGameType, type GameType } from '#lib/types.js';
-	import { gameInfo } from '#lib/game/catalog.js';
+	import { isGameType, type GameType } from '#lib/types.js';
 
-	const nextGame = (g: GameType): GameType =>
-		GAME_TYPES[(GAME_TYPES.indexOf(g) + 1) % GAME_TYPES.length];
 	import { applyTheme } from '#lib/themes.js';
 	import { applyColorMode } from '#lib/color-mode.js';
 	import { applyPieceStyle } from '#lib/board/pieces.js';
@@ -295,26 +293,11 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
 				<div class="topbar-play">
-					<button
-						type="button"
-						class="game-toggle"
-						data-testid="mobile-game-toggle"
-						data-game={playHeader.gameType}
-						aria-label={t('game.switchTo', {
-							from: t(gameInfo(playHeader.gameType).name),
-							to: t(gameInfo(nextGame(playHeader.gameType)).name)
-						})}
-						title={t('game.tapFor', {
-							from: t(gameInfo(playHeader.gameType).name),
-							to: t(gameInfo(nextGame(playHeader.gameType)).name)
-						})}
-						onclick={() => playHeader.toggleGame()}
-					>
-						<Icon name={playHeader.gameType} size={16} />
-						<span class="game-toggle-label">
-							{t(gameInfo(playHeader.gameType).name)}
-						</span>
-					</button>
+					<GamePicker
+						game={playHeader.gameType}
+						testid="mobile-game-toggle"
+						onpick={(next: GameType) => playHeader.chooseGame(next)}
+					/>
 				</div>
 			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -402,30 +385,48 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 	}
+	/* Header actions: one height (--btn-height, touch size on phones) and an even 8px gap. */
+	.topbar {
+		gap: 8px;
+	}
 	.topbar-play {
 		display: flex;
 		align-items: center;
-		gap: 6px;
 		margin-left: auto;
 		min-width: 0;
 	}
-	.game-toggle {
-		height: 36px;
-		padding: 0 10px;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
-		color: var(--text);
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 13px;
-		font-weight: 700;
-		white-space: nowrap;
-		flex-shrink: 0;
+	.topbar :global(.profile-chip) {
+		height: var(--btn-height);
+		min-height: 0;
 	}
-	.game-toggle:active {
-		background: var(--accent-soft);
+	/* The gift button floats centred by default; put it in the row before the game picker. */
+	.topbar :global(.update-notice.phone) {
+		position: static;
+		transform: none;
+		order: 1;
+		margin-left: auto;
+	}
+	.topbar:has(:global(.update-notice.phone)) .topbar-play {
+		margin-left: 0;
+	}
+	.topbar-play {
+		order: 2;
+	}
+	.topbar :global(.profile-chip) {
+		order: 3;
+	}
+	.topbar :global(.update-notice.phone .notice-icon) {
+		width: var(--btn-height);
+		height: var(--btn-height);
+	}
+	@media (max-width: 720px) {
+		.topbar :global(.profile-chip),
+		.topbar :global(.update-notice.phone .notice-icon) {
+			height: var(--btn-height-touch);
+		}
+		.topbar :global(.update-notice.phone .notice-icon) {
+			width: var(--btn-height-touch);
+		}
 	}
 	@media (max-width: 430px) {
 		:global(.topbar .profile-chip-label) {

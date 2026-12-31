@@ -54,7 +54,7 @@
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
-	import { GAMES } from '#lib/game/catalog.js';
+	import GamePicker from '#lib/components/GamePicker.svelte';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
 	import {
 		addVariationMove,
@@ -356,8 +356,7 @@
 	$effect(() => {
 		playHeader.active = active;
 		playHeader.gameType = gameType;
-		playHeader.toggleGame = () =>
-			void choose(GAME_TYPES[(GAME_TYPES.indexOf(gameType) + 1) % GAME_TYPES.length]);
+		playHeader.chooseGame = (next) => void choose(next);
 		return () => (playHeader.active = false);
 	});
 
@@ -1850,19 +1849,13 @@
 		<!-- Structured Right Sidebar Panel -->
 		<aside class={['play-panel', { annotating: annotate }]} aria-label={t('play.controls')}>
 			<!-- 1. Game Switcher -->
-			<div class="segmented game-switch four" role="group" aria-label={t('game.choose')}>
-				{#each GAMES as g (g.type)}
-					<button
-						type="button"
-						aria-pressed={gameType === g.type}
-						data-testid={'game-' + g.type}
-						onclick={() => choose(g.type)}
-					>
-						<Icon name={g.icon} size={15} />
-						<span>{t(g.name)}</span>
-					</button>
-				{/each}
-			</div>
+			<!-- 1. Game Picker -->
+			<GamePicker
+				game={gameType}
+				variant="panel"
+				testid="game-picker-trigger"
+				onpick={(next: GameType) => void choose(next)}
+			/>
 
 			<!-- 2. Opponent Card -->
 			<div class="panel-section opponent-block" data-testid="opponent-block">
@@ -3606,7 +3599,8 @@
 	}
 
 	/* ---------- Portrait / Tablet / Phone Responsive ---------- */
-	.play-panel.annotating > :is(.game-switch, .opponent-block, .coach-section, .xq-guide) {
+	.play-panel.annotating
+		> :is(:global(.picker.panel.panel), .opponent-block, .coach-section, .xq-guide) {
 		display: none;
 	}
 
@@ -3633,7 +3627,7 @@
 		.moves-card,
 		.side-switch,
 		.xq-guide,
-		.game-switch,
+		:global(.picker.panel.panel),
 		.mode-switch,
 		.opp-picker-btn,
 		.opponent-block {
@@ -3743,9 +3737,5 @@
 	}
 	.focus-btn:disabled {
 		opacity: 0.4;
-	}
-	.game-switch.four {
-		grid-auto-flow: row;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 </style>

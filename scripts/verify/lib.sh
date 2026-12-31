@@ -174,3 +174,11 @@ simulate_desktop_hover() {
 DESKTOP_JS
 )" >/dev/null 2>&1
 }
+
+# pick_game <chess|xiangqi|jieqi|gomoku> — open the game picker (sidebar on desktop, top bar
+# on iPad and phones) and choose a game tile.
+pick_game() {
+	ab eval "(() => { const t=[...document.querySelectorAll('[data-testid=game-picker-trigger],[data-testid=mobile-game-toggle]')].find(e => e.getClientRects().length); t?.click(); return !!t; })()" >/dev/null 2>&1
+	ab wait "[data-testid=game-$1]" >/dev/null 2>&1
+	ab click "[data-testid=game-$1]" >/dev/null 2>&1
+}

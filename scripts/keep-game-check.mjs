@@ -149,6 +149,14 @@ try {
 		await clickSq(b);
 		await sleep(300);
 	};
+	// Open the game picker (sidebar on desktop, top bar on smaller screens), then pick a tile.
+	const pickGame = async (game) => {
+		await ev(
+			"(() => { const t=[...document.querySelectorAll('[data-testid=game-picker-trigger],[data-testid=mobile-game-toggle]')].find(e => e.getClientRects().length); t?.click(); })()"
+		);
+		await waitFor("!!document.querySelector('[data-testid=game-picker]')");
+		await clickSel('[data-testid=game-' + game + ']');
+	};
 	const clickSel = async (sel) => {
 		const v = await ev(
 			'(() => { const e = document.querySelector(' +
@@ -244,7 +252,7 @@ try {
 	let h = await history();
 	check('chess: reload mid-game restores moves', h === chessHist, h);
 
-	await clickSel('[data-testid=game-xiangqi]');
+	await pickGame('xiangqi');
 	await waitFor(
 		canvasReady +
 			" && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
@@ -253,7 +261,7 @@ try {
 	await move('h2', 'e2');
 	const xqHist = await history();
 	check('xiangqi: move played', xqHist.startsWith('1.'), xqHist);
-	await clickSel('[data-testid=game-chess]');
+	await pickGame('chess');
 	await waitFor(
 		canvasReady +
 			" && document.querySelector('[data-testid=board-canvas]').dataset.game === 'chess'"
@@ -261,7 +269,7 @@ try {
 	await sleep(800);
 	h = await history();
 	check('chess: switching back restores chess game', h === chessHist, h);
-	await clickSel('[data-testid=game-xiangqi]');
+	await pickGame('xiangqi');
 	await waitFor(
 		canvasReady +
 			" && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
@@ -305,7 +313,7 @@ try {
 		await history()
 	);
 
-	await clickSel('[data-testid=game-chess]');
+	await pickGame('chess');
 	await waitFor(canvasReady);
 	await sleep(500);
 	h = await history();

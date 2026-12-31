@@ -105,5 +105,28 @@ browser_start progress
 	expect "closing replay returns to the dashboard" "!!document.querySelector('[data-testid=saved-games]')"
 
 
+
+	# Narrow Progress: each section is a tab, and ?section= survives reload.
+	ab set viewport 390 844 >/dev/null 2>&1; sleep 0.6
+	ab open "$BASE/progress" >/dev/null 2>&1
+	ab wait "[data-testid=progress-tabs]" >/dev/null 2>&1
+	sleep 0.6
+	expect "narrow progress shows section tabs" "getComputedStyle(document.querySelector('[data-testid=progress-tabs]')).display !== 'none' && document.querySelectorAll('[data-testid=progress-tabs] [role=tab]').length === 4"
+	expect "narrow progress starts on training" "document.querySelector('[data-testid=progress-page]').dataset.section === 'training' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display === 'none'"
+	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
+	expect "road tab shows only Road to Dad" "location.search.includes('section=road') && document.querySelector('[data-testid=progress-page]').dataset.section === 'road' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display === 'none'"
+	ab click "[data-testid=progress-tab-chart]" >/dev/null 2>&1; sleep 0.4
+	expect "chart tab shows only the progress chart" "location.search.includes('section=chart') && getComputedStyle(document.querySelector('[data-testid=progress-chart]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display === 'none'"
+	ab click "[data-testid=progress-tab-recent]" >/dev/null 2>&1; sleep 0.4
+	expect "recent tab shows only recent games" "location.search.includes('section=recent') && getComputedStyle(document.querySelector('[data-testid=saved-games]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-chart]')).display === 'none'"
+	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
+	ab reload >/dev/null 2>&1
+	ab wait "[data-testid=progress-tabs]" >/dev/null 2>&1
+	sleep 0.6
+	expect "section=road persists across reload" "location.search.includes('section=road') && document.querySelector('[data-testid=progress-page]').dataset.section === 'road' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none'"
+	expect "no outer page scrollbar on narrow progress tabs" "$NOSCROLL"
+	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.5
+	expect "desktop progress hides section tabs" "getComputedStyle(document.querySelector('[data-testid=progress-tabs]')).display === 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display !== 'none'"
+
 	axe_pages "progress|/progress?lang=vi"
 	browser_end

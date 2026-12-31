@@ -118,7 +118,7 @@ interface Particle {
 
 const FILES = 'abcdefghijklmno';
 const MOVE_MS = 200;
-const GOMOKU_LABEL_MIN_CELL = 28;
+const GOMOKU_LABEL_MIN_CELL = 34;
 const GOMOKU_POP_MS = 260;
 const GOMOKU_RING_MS = 1500;
 const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
@@ -1119,7 +1119,7 @@ export class BoardRenderer {
 		ctx.font = '500 ' + size + 'px system-ui, -apple-system, sans-serif';
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'alphabetic';
-		ctx.fillStyle = dark ? '#bdbdbd' : '#777777';
+		ctx.fillStyle = dark ? '#bdbdbd' : '#000000';
 		const gap = Math.max(2.5, this.cell * 0.075);
 		const hidden = new Set(occupied);
 		for (let rank = 0; rank < s.ranks; rank++) {

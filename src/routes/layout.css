@@ -18,6 +18,9 @@
 	--shadow: 0 2px 10px rgba(28, 25, 23, 0.06);
 	--shadow-lg: 0 18px 48px rgba(28, 25, 23, 0.18);
 	--danger: #dc2626;
+	--btn-height: 38px;
+	--btn-height-touch: 44px;
+	--btn-border-width: 1px;
 	--ok: #16a34a;
 	--board-light: #f0d9b5;
 	--board-dark: #b58863;
@@ -567,10 +570,10 @@ button {
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	min-height: 38px;
+	min-height: var(--btn-height);
 	padding: 0 14px;
 	border-radius: 6px;
-	border: 1px solid var(--border);
+	border: var(--btn-border-width) solid var(--border);
 	background: var(--surface-2);
 	color: var(--text);
 	font-weight: 700;
@@ -912,13 +915,23 @@ button {
 	}
 }
 
+.btn-icon {
+	width: var(--btn-height);
+	min-width: var(--btn-height);
+	padding: 0;
+}
+
 @media (max-width: 720px) {
 	button,
 	.btn,
 	a.rail-item,
 	.tab,
 	.key {
-		min-height: 44px;
+		min-height: var(--btn-height-touch);
+	}
+	.btn-icon {
+		width: var(--btn-height-touch);
+		min-width: var(--btn-height-touch);
 	}
 }
 

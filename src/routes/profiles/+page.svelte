@@ -376,7 +376,7 @@
 								{:else}
 									<button
 										type="button"
-										class="btn btn-danger"
+										class="btn btn-danger btn-icon"
 										aria-label={t('profiles.delete')}
 										onclick={() => (confirmDelete = p.id)}
 									>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { moveKey, scrollMoveIntoView } from '#lib/move-navigation.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -207,6 +208,21 @@
 			if (p) setPath(p);
 		} else setPath(lastPath(libGame, path));
 	}
+	let movesEl = $state<HTMLOListElement | null>(null);
+	$effect(() => {
+		void path;
+		void rows;
+		scrollMoveIntoView(movesEl, '.move-btn.active, .var-chip.active', path.length === 0);
+	});
+
+	function onMovesKey(e: KeyboardEvent) {
+		if (!libGame || !rows.length) return;
+		const key = moveKey(e, movesEl);
+		if (!key) return;
+		e.preventDefault();
+		step(key);
+	}
+
 	const atStart = $derived(path.length === 0);
 	const atEnd = $derived(libGame ? nextPath(libGame, path) === null : true);
 
@@ -413,7 +429,15 @@
 							onclear={() => editNotes((s) => clearNotes(s, noteKey))}
 						/>
 					{/if}
-					<ol class="moves" data-testid="library-moves">
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+					<ol
+						class="moves"
+						bind:this={movesEl}
+						data-testid="library-moves"
+						tabindex={rows.length ? 0 : undefined}
+						aria-label={t('play.moves')}
+						onkeydown={onMovesKey}
+					>
 						{#each rows as row (row.n + ':' + (row.w?.label ?? '') + (row.b?.label ?? ''))}
 							<li class="move-row">
 								<span class="move-num">{row.n}.</span>
@@ -962,6 +986,11 @@
 		border-radius: 8px;
 		background: var(--bg);
 		border: 1px solid var(--border);
+	}
+	.moves:focus-visible,
+	.moves:has(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
 	}
 	.move-row {
 		display: grid;

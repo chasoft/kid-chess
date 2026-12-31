@@ -22,6 +22,7 @@ import {
 } from './xiangqi-styles.js';
 import { findCapturableSquares } from './capture-targets.js';
 import { gomokuLabel } from '#lib/game/gomoku.js';
+import { checkersDarkFirst, checkersRulesOf } from '#lib/game/checkers.js';
 
 /** Checkers square number position (0-based) of a dark square, or null on a light square. */
 function checkersPosition(file: number, rank: number, n: number): number | null {
@@ -57,6 +58,8 @@ export interface BoardState {
 	over: boolean;
 	/** Gomoku: the winning row of stones to highlight. */
 	winLine?: string[];
+	/** Checkers: board size, '8' or '10'; International draws the first player light. */
+	setup?: unknown;
 	/** Checkers: pieces of the side to move that must make a capture. */
 	mustCapture?: string[];
 	/** Checkers: opponent pieces the selected piece can jump over. */
@@ -1021,7 +1024,9 @@ export class BoardRenderer {
 		const c = new Container();
 		const g = new Graphics();
 		const r = this.cell * 0.38;
-		const darkSide = piece.side === 'w';
+		const darkSide = checkersDarkFirst(checkersRulesOf(this.state?.setup))
+			? piece.side === 'w'
+			: piece.side === 'b';
 		const face = darkSide ? '#3b2a22' : '#f6efe2';
 		const edge = darkSide ? '#1c120d' : '#b9a98f';
 		const ring = darkSide ? '#6b4c3b' : '#d8cbb4';

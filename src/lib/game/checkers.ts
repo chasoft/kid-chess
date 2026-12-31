@@ -23,6 +23,9 @@ export const isCheckersRules = (v: unknown): v is CheckersRules => v === '8' || 
 export const checkersRulesOf = (setup: unknown): CheckersRules =>
 	isCheckersRules(setup) ? setup : '8';
 
+/** English draughts starts with the dark pieces, International draughts with the light ones. */
+export const checkersDarkFirst = (rules: CheckersRules): boolean => rules === '8';
+
 type AnyGame = EnglishDraughtsGame | InternationalDraughtsGame;
 
 const FILES = 'abcdefghij';

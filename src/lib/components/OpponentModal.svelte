@@ -15,6 +15,7 @@
 	let {
 		open,
 		gameType,
+		darkFirst = undefined,
 		currentMode,
 		currentLevel,
 		currentSide,
@@ -24,6 +25,8 @@
 	}: {
 		open: boolean;
 		gameType: GameType;
+		/** Checkers: whether the first player has the dark pieces. */
+		darkFirst?: boolean;
 		currentMode: Mode;
 		currentLevel: number;
 		currentSide: Side;
@@ -44,9 +47,15 @@
 		}
 	});
 
-	const gomoku = $derived(gameType === 'gomoku' || gameType === 'checkers');
+	const gomoku = $derived(
+		gameType === 'gomoku' || (gameType === 'checkers' && darkFirst !== false)
+	);
 	const firstSideName = $derived(
-		gameType === 'gomoku' ? t('side.black') : gameType !== 'chess' ? t('side.red') : t('side.white')
+		gomoku
+			? t('side.black')
+			: gameType !== 'chess' && gameType !== 'checkers'
+				? t('side.red')
+				: t('side.white')
 	);
 
 	function start() {
@@ -157,7 +166,13 @@
 								onclick={() => (pickedSide = 'w')}
 							>
 								<span
-									class={['swatch-dot', { red: gameType !== 'chess' && !gomoku, black: gomoku }]}
+									class={[
+										'swatch-dot',
+										{
+											red: gameType !== 'chess' && gameType !== 'checkers' && !gomoku,
+											black: gomoku
+										}
+									]}
 								></span>
 								<span>{firstSideName}</span>
 							</button>
@@ -168,7 +183,7 @@
 								onclick={() => (pickedSide = 'b')}
 							>
 								<span class={['swatch-dot', { black: !gomoku }]}></span>
-								<span>{gomoku ? t('side.white') : t('side.black')}</span>
+								<span>{t('side.black')}</span>
 							</button>
 							<button
 								type="button"

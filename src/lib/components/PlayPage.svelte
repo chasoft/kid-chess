@@ -53,7 +53,7 @@
 	import { db, type OngoingGame } from '#lib/db.js';
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, gameSetupOf } from '#lib/game/index.js';
-	import { CheckersGame, parseCheckersFen } from '#lib/game/checkers.js';
+	import { CheckersGame, checkersDarkFirst, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
@@ -331,7 +331,9 @@
 	const gomoku = $derived(game.gameType === 'gomoku');
 	const checkers = $derived(game.gameType === 'checkers');
 	/** Games whose first player `w` is drawn dark: Gomoku and Checkers. */
-	const darkFirst = $derived(gomoku || checkers);
+	const darkFirst = $derived(
+		gomoku || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
+	);
 	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
 	const plain = $derived(jieqi || gomoku);
 	const xiangqiLike = $derived(game.gameType === 'xiangqi' || game.gameType === 'jieqi');
@@ -778,9 +780,8 @@
 	};
 	function capturedLabel(victimSide: Side, role: string): string {
 		if (checkers) {
-			const side = victimSide === 'w' ? t('side.black') : t('side.white');
 			return t('captured.label', {
-				side,
+				side: sideName(victimSide),
 				piece: t(role === 'king' ? 'checkers.king' : 'checkers.man')
 			});
 		}
@@ -856,6 +857,7 @@
 			selected,
 			targets,
 			mustCapture: g instanceof CheckersGame ? g.mustCapture() : [],
+			setup: g instanceof CheckersGame ? g.rules : undefined,
 			victims: g instanceof CheckersGame && selected ? g.captureVictims(selected) : [],
 			lastMove: g.lastMove(),
 			checkedKing: g.checkedKing(),
@@ -1811,7 +1813,7 @@
 											<span
 												class={[
 													'cap-ck-disc',
-													item.victimSide === 'w' ? 'dark' : 'light',
+													(item.victimSide === 'w') === darkFirst ? 'dark' : 'light',
 													{ stacked: item.stacked, king: item.role === 'king' }
 												]}
 												aria-label={item.label}
@@ -1971,7 +1973,7 @@
 											<span
 												class={[
 													'cap-ck-disc',
-													item.victimSide === 'w' ? 'dark' : 'light',
+													(item.victimSide === 'w') === darkFirst ? 'dark' : 'light',
 													{ stacked: item.stacked, king: item.role === 'king' }
 												]}
 												aria-label={item.label}
@@ -2474,6 +2476,7 @@
 {#if OpponentModal}<OpponentModal
 		open={opponentModalOpen}
 		{gameType}
+		darkFirst={game instanceof CheckersGame ? checkersDarkFirst(game.rules) : undefined}
 		currentMode={mode}
 		currentLevel={level}
 		currentSide={kidSide}

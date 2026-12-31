@@ -3423,6 +3423,9 @@
 	.action-footer .btn[data-testid='flip'],
 	.action-footer .btn[data-testid='mirror'] {
 		grid-column: span 2;
+		padding-left: 4px;
+		padding-right: 4px;
+		gap: 4px;
 	}
 	@media (max-width: 899px), (pointer: coarse) {
 		.action-footer .btn {

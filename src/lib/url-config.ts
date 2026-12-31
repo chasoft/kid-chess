@@ -37,6 +37,8 @@ export interface Config {
 	talk: boolean;
 	/** Checkers board: 8×8 English or 10×10 International. */
 	rules: CheckersRules;
+	coords: boolean;
+	boardbg: boolean;
 }
 
 export type ConfigKey = keyof Config;
@@ -61,7 +63,9 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'annotate',
 	'human',
 	'talk',
-	'rules'
+	'rules',
+	'coords',
+	'boardbg'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -96,7 +100,9 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	annotate: bool,
 	human: bool,
 	talk: bool,
-	rules: pick(isCheckersRules)
+	rules: pick(isCheckersRules),
+	coords: bool,
+	boardbg: bool
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

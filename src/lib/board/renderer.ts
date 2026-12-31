@@ -21,6 +21,7 @@ import {
 	type XiangqiPieceStyleId
 } from './xiangqi-styles.js';
 import { findCapturableSquares } from './capture-targets.js';
+import { gomokuLabel } from '#lib/game/gomoku.js';
 
 /** Checkers square number position (0-based) of a dark square, or null on a light square. */
 function checkersPosition(file: number, rank: number, n: number): number | null {
@@ -60,6 +61,12 @@ export interface BoardState {
 	mustCapture?: string[];
 	/** Checkers: opponent pieces the selected piece can jump over. */
 	victims?: string[];
+	/** Show a small coordinate label beside each empty intersection. */
+	showCoords?: boolean;
+	/** Draw the board surface; false leaves a transparent grid. Defaults to true. */
+	boardBackground?: boolean;
+	/** Live Gomoku play; read-only boards leave this unset. */
+	liveStones?: { preview: Side | null };
 }
 
 export interface BoardCallbacks {
@@ -108,6 +115,9 @@ interface Particle {
 
 const FILES = 'abcdefghijklmno';
 const MOVE_MS = 200;
+const GOMOKU_LABEL_MIN_CELL = 28;
+const GOMOKU_POP_MS = 260;
+const GOMOKU_RING_MS = 1500;
 const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
 const KAI_FONT =
 	'"KaiTi", "STKaiti", "Kaiti SC", "DFKai-SB", "Noto Serif TC", "Noto Serif SC", "Songti SC", Georgia, serif';
@@ -117,6 +127,13 @@ export const XIANGQI_GLYPH: Record<Side, Record<string, string>> = {
 	w: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
 	b: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒' }
 };
+
+function isDarkColor(color: string): boolean {
+	const hex = color.trim().replace('#', '');
+	if (!/^[0-9a-f]{6}$/i.test(hex)) return false;
+	const n = parseInt(hex, 16);
+	return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) < 140;
+}
 
 function readTheme(): Theme {
 	const root = document.documentElement;
@@ -222,6 +239,16 @@ export class BoardRenderer {
 	private checkPulseG = new Graphics();
 	private fxG = new Graphics();
 	private sprites = new Map<string, Container>();
+	private stoneGhost = new Graphics();
+	private stoneGhostKey = '';
+	private hoverPoint: { x: number; y: number } | null = null;
+	private stoneLabels: Sprite | null = null;
+	private stoneLabelsKey = '';
+	private stoneLabelsHoverKey = '';
+	private stoneLabelMask = new Graphics();
+	private stoneMark = new Graphics();
+	private stoneRing = new Graphics();
+	private stoneAnim: { square: string; ply: number; start: number } | null = null;
 	private spritesKey = '';
 	private textureCache = new Map<string, Texture>();
 	private xqBoardTexKey = '';
@@ -297,8 +324,19 @@ export class BoardRenderer {
 
 		this.boardLayer.addChild(this.boardG);
 		this.markLayer.addChild(this.markG, this.checkPulseG);
-		this.fxLayer.addChild(this.fxG);
+		this.stoneLabelMask.eventMode = 'none';
+		this.markLayer.addChild(this.stoneLabelMask);
+		this.stoneGhost.visible = false;
+		this.stoneRing.visible = false;
+		this.stoneGhost.eventMode = 'none';
+		this.stoneMark.eventMode = 'none';
+		this.stoneRing.eventMode = 'none';
+		this.fxLayer.addChild(this.stoneMark, this.stoneRing, this.stoneGhost, this.fxG);
 		this.captureLayer.addChild(this.captureG);
+		canvas.addEventListener('pointermove', this.onStoneHover);
+		canvas.addEventListener('pointerenter', this.onStoneHover);
+		canvas.addEventListener('pointerleave', this.onStoneLeave);
+		canvas.addEventListener('pointerdown', this.onStoneHover);
 		this.arrowLayer.addChild(this.arrowG);
 		this.app.stage.addChild(
 			this.boardLayer,
@@ -320,6 +358,7 @@ export class BoardRenderer {
 			attributes: true,
 			attributeFilter: [
 				'data-theme',
+				'data-resolved-mode',
 				'data-piece-style',
 				'data-xiangqi-piece-style',
 				'data-xiangqi-board-style'
@@ -346,6 +385,7 @@ export class BoardRenderer {
 
 	private onContextRestored = () => {
 		if (this.destroyed || !this.app.renderer) return;
+		this.stoneLabelsKey = '';
 		this.textureCache.clear();
 		this.spritesKey = '';
 		this.xqBoardTex = null;
@@ -360,6 +400,11 @@ export class BoardRenderer {
 		const canvas = this.app.canvas;
 		canvas?.removeEventListener('webglcontextlost', this.onContextLost);
 		canvas?.removeEventListener('webglcontextrestored', this.onContextRestored);
+		canvas?.removeEventListener('pointermove', this.onStoneHover);
+		canvas?.removeEventListener('pointerenter', this.onStoneHover);
+		canvas?.removeEventListener('pointerleave', this.onStoneLeave);
+		canvas?.removeEventListener('pointerdown', this.onStoneHover);
+		this.clearStoneLabels();
 		this.resizeObs.disconnect();
 		this.themeObs.disconnect();
 		this.xqBoardTex = null;
@@ -377,6 +422,26 @@ export class BoardRenderer {
 		this.state = next;
 		if (!this.app.renderer) return;
 		const switched = !prev || prev.gameType !== next.gameType;
+		if (
+			this.stoneAnim &&
+			(switched ||
+				!next.liveStones ||
+				next.ply !== this.stoneAnim.ply ||
+				next.lastMove?.to !== this.stoneAnim.square)
+		) {
+			this.stoneAnim = null;
+		}
+		if (
+			prev &&
+			!switched &&
+			next.gameType === 'gomoku' &&
+			next.liveStones &&
+			next.ply === prev.ply + 1 &&
+			next.lastMove &&
+			!matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			this.stoneAnim = { square: next.lastMove.to, ply: next.ply, start: performance.now() };
+		}
 		if (switched) this.layout();
 		else this.redrawAll();
 
@@ -384,7 +449,7 @@ export class BoardRenderer {
 			const from = this.center(next.lastMove.from);
 			const moved = next.pieces.find((p) => p.square === next.lastMove!.to);
 			if (from && moved) {
-				if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+				if (next.gameType !== 'gomoku' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
 					this.anim = { square: moved.square, fromX: from.x, fromY: from.y, start: this.time };
 			}
 			if (next.gameType === 'jieqi' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -417,8 +482,14 @@ export class BoardRenderer {
 		if (paused === this.paused) return;
 		this.paused = paused;
 		if (!this.app.renderer || this.destroyed) return;
-		if (paused) this.app.ticker.stop();
-		else {
+		if (paused) {
+			this.hoverPoint = null;
+			this.updateStoneGhost();
+			this.stoneAnim = null;
+			this.placePieces();
+			this.applyStoneAnimation();
+			this.app.ticker.stop();
+		} else {
 			this.layout();
 			this.redrawAll();
 			this.syncTicker();
@@ -521,14 +592,19 @@ export class BoardRenderer {
 		c.dataset.flipped = String(this.state.flipped);
 		c.dataset.mirrored = String(!!this.state.mirrored);
 		c.dataset.selected = this.state.selected ?? '';
+		c.dataset.boardBackground =
+			this.state.gameType === 'gomoku' ? String(this.state.boardBackground !== false) : 'true';
 		c.dataset.pieceStyle = this.pieceStyle;
 		c.dataset.xiangqiPieceStyle = this.xqPieceStyle;
 		c.dataset.xiangqiBoardStyle = this.xqBoardStyle;
 		this.drawBoard();
+		this.drawStoneLabels();
 		this.drawMarks();
 		this.rebuildPieces();
 		this.drawCaptures();
 		this.drawArrows();
+		this.updateStoneGhost();
+		this.applyStoneAnimation();
 		c.dataset.pieces = String(this.state.pieces.length);
 		c.dataset.boardReady = this.state.pieces.length > 0 && this.width > 10 ? 'true' : 'false';
 		this.syncTicker();
@@ -768,6 +844,7 @@ export class BoardRenderer {
 		const s = this.state!;
 		const key = [
 			s.gameType,
+			s.boardBackground !== false,
 			s.flipped,
 			!!s.mirrored,
 			this.cell,
@@ -876,7 +953,7 @@ export class BoardRenderer {
 		}
 	}
 
-	/** Gomoku: warm wooden 15×15 grid with the five star points. */
+	/** Intersection grid with star points, on wood or on the app background. */
 	private drawGomokuBoard(): void {
 		const s = this.state!;
 		const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -888,15 +965,19 @@ export class BoardRenderer {
 		ctx.scale(dpr, dpr);
 		const w = this.width;
 		const h = this.height;
-		const wood = ctx.createLinearGradient(0, 0, w * 0.8, h);
-		wood.addColorStop(0, '#f3d7a1');
-		wood.addColorStop(1, '#e2b877');
-		ctx.fillStyle = wood;
-		ctx.fillRect(0, 0, w, h);
+		const background = s.boardBackground !== false;
+		if (background) {
+			const wood = ctx.createLinearGradient(0, 0, w * 0.8, h);
+			wood.addColorStop(0, '#f3d7a1');
+			wood.addColorStop(1, '#e2b877');
+			ctx.fillStyle = wood;
+			ctx.fillRect(0, 0, w, h);
+		}
+		const ink = background ? '#5a3a1e' : isDarkColor(this.theme.pageBg) ? '#a1a8b3' : '#737984';
 		const X = (f: number) => this.pad + f * this.cell;
 		const Y = (r: number) => this.pad + r * this.cell;
 		const last = s.files - 1;
-		ctx.strokeStyle = '#5a3a1e';
+		ctx.strokeStyle = ink;
 		ctx.lineWidth = Math.max(1, this.cell * 0.035);
 		ctx.strokeRect(X(0), Y(0), last * this.cell, (s.ranks - 1) * this.cell);
 		ctx.beginPath();
@@ -910,7 +991,7 @@ export class BoardRenderer {
 		}
 		ctx.lineWidth = Math.max(0.8, this.cell * 0.022);
 		ctx.stroke();
-		ctx.fillStyle = '#5a3a1e';
+		ctx.fillStyle = ink;
 		const mid = Math.floor(last / 2);
 		for (const [f, r] of [
 			[3, 3],
@@ -988,15 +1069,245 @@ export class BoardRenderer {
 		return c;
 	}
 
+	private clearStoneLabels(): void {
+		const old = this.stoneLabels;
+		if (!old) return;
+		const texture = old.texture;
+		old.mask = null;
+		old.destroy();
+		texture.destroy(true);
+		this.stoneLabels = null;
+		this.stoneLabelsKey = '';
+		this.stoneLabelsHoverKey = '';
+	}
+
+	private drawStoneLabels(): void {
+		const s = this.state!;
+		const show = s.gameType === 'gomoku' && !!s.showCoords && this.cell >= GOMOKU_LABEL_MIN_CELL;
+		this.app.canvas.dataset.stoneLabels = show ? 'true' : 'false';
+		if (!show) {
+			this.clearStoneLabels();
+			return;
+		}
+		const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+		const dark = s.boardBackground === false && isDarkColor(this.theme.pageBg);
+		const occupied = s.pieces.map((p) => p.square).sort();
+		const geometry = [this.cell, this.width, this.height, s.flipped, !!s.mirrored, dpr, dark].join(
+			'|'
+		);
+		const key = geometry + '#' + occupied.join(',');
+		if (this.stoneLabels && key === this.stoneLabelsKey) return;
+		const reuse = this.stoneLabels !== null && this.stoneLabelsKey.split('#')[0] === geometry;
+		const canvas = reuse
+			? (this.stoneLabels!.texture.source.resource as HTMLCanvasElement)
+			: document.createElement('canvas');
+		if (!reuse) {
+			canvas.width = Math.max(1, Math.round(this.width * dpr));
+			canvas.height = Math.max(1, Math.round(this.height * dpr));
+		}
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.scale(dpr, dpr);
+		const size = Math.min(9, Math.max(7, this.cell * 0.19));
+		ctx.font = '500 ' + size + 'px system-ui, -apple-system, sans-serif';
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'alphabetic';
+		ctx.fillStyle = dark ? '#bdbdbd' : '#777777';
+		const gap = Math.max(2.5, this.cell * 0.075);
+		const hidden = new Set(occupied);
+		for (let rank = 0; rank < s.ranks; rank++) {
+			for (let file = 0; file < s.files; file++) {
+				const square = this.name(file, rank);
+				if (hidden.has(square)) continue;
+				const c = this.center(square)!;
+				const label = gomokuLabel(square);
+				const m = ctx.measureText(label);
+				// Just below and left of the intersection, clear of both grid lines.
+				const x = c.x - gap - m.actualBoundingBoxRight;
+				const y = c.y + gap + m.actualBoundingBoxAscent;
+				ctx.fillText(label, x, y);
+			}
+		}
+		if (reuse) {
+			this.stoneLabels!.texture.source.update();
+		} else {
+			this.clearStoneLabels();
+			this.stoneLabels = new Sprite(Texture.from(canvas));
+			this.stoneLabels.width = this.width;
+			this.stoneLabels.height = this.height;
+			this.stoneLabels.eventMode = 'none';
+			this.markLayer.addChildAt(this.stoneLabels, 0);
+		}
+		this.stoneLabelsKey = key;
+		this.updateStoneLabelMask();
+	}
+
+	/** Hide the label at the hovered intersection without repainting the label texture. */
+	private updateStoneLabelMask(): void {
+		const labels = this.stoneLabels;
+		if (!labels) return;
+		const ghost = this.stoneGhost.visible ? (this.app.canvas.dataset.stoneGhost ?? '') : '';
+		const square = ghost.split(':')[0];
+		const key = square + ':' + this.cell;
+		if (key === this.stoneLabelsHoverKey) return;
+		this.stoneLabelsHoverKey = key;
+		this.stoneLabelMask.clear();
+		const c = square ? this.center(square) : null;
+		if (!c) {
+			labels.mask = null;
+			return;
+		}
+		this.stoneLabelMask
+			.rect(c.x - this.cell * 0.675, c.y + 1, this.cell * 0.675 - 1, this.cell * 0.675 - 1)
+			.fill(0xffffff);
+		labels.setMask({ mask: this.stoneLabelMask, inverse: true });
+	}
+
+	private onStoneHover = (e: PointerEvent): void => {
+		if (this.destroyed || !this.app.renderer) return;
+		if (this.state?.gameType !== 'gomoku') return;
+		// The event itself identifies the pointer, including a mouse attached to a tablet.
+		if (e.pointerType !== 'mouse') {
+			this.onStoneLeave();
+			return;
+		}
+		this.hoverPoint = { x: e.clientX, y: e.clientY };
+		if (this.updateStoneGhost() && !this.paused) this.app.render();
+	};
+
+	private onStoneLeave = (): void => {
+		this.hoverPoint = null;
+		if (this.updateStoneGhost() && !this.paused && this.app.renderer && !this.destroyed)
+			this.app.render();
+	};
+
+	/** Move the single preview graphic; hovering never updates the Svelte board state. */
+	private updateStoneGhost(): boolean {
+		const changed = this.positionStoneGhost();
+		this.updateStoneLabelMask();
+		return changed;
+	}
+
+	private positionStoneGhost(): boolean {
+		const s = this.state;
+		const side = s?.gameType === 'gomoku' && !this.paused ? s.liveStones?.preview : null;
+		let square: string | null = null;
+		if (side && this.hoverPoint && s) {
+			const r = this.app.canvas.getBoundingClientRect();
+			const { x, y } = this.hoverPoint;
+			if (r.width > 0 && r.height > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+				square = this.squareAtPoint(
+					((x - r.left) * this.width) / r.width,
+					((y - r.top) * this.height) / r.height
+				);
+				if (square && s.pieces.some((p) => p.square === square)) square = null;
+			}
+		}
+		const before = this.app.canvas.dataset.stoneGhost ?? '';
+		const after = square && side ? square + ':' + side : '';
+		if (!square || !side) {
+			this.stoneGhost.visible = false;
+			this.app.canvas.dataset.stoneGhost = '';
+			return before !== '';
+		}
+		const plainDark = this.state?.boardBackground === false && isDarkColor(this.theme.pageBg);
+		const key = side + ':' + this.cell + ':' + plainDark;
+		let changed = before !== after || !this.stoneGhost.visible;
+		if (key !== this.stoneGhostKey) {
+			this.stoneGhostKey = key;
+			const r = this.cell * 0.44;
+			const darkGhost = this.state?.boardBackground === false && isDarkColor(this.theme.pageBg);
+			this.stoneGhost
+				.clear()
+				.circle(0, 0, r)
+				.fill({ color: side === 'w' ? '#1f2328' : '#fbfaf7', alpha: 0.42 })
+				.circle(0, 0, r)
+				.stroke({
+					color: side === 'w' ? (darkGhost ? '#cbd0d6' : '#1f2328') : '#6b5335',
+					alpha: 0.65,
+					width: Math.max(1, this.cell * 0.035)
+				});
+			changed = true;
+		}
+		const c = this.center(square)!;
+		if (this.stoneGhost.x !== c.x || this.stoneGhost.y !== c.y) changed = true;
+		this.stoneGhost.position.set(c.x, c.y);
+		this.stoneGhost.visible = true;
+		this.app.canvas.dataset.stoneGhost = after;
+		return changed;
+	}
+
+	private applyStoneAnimation(): void {
+		const a = this.stoneAnim;
+		this.stoneMark.visible = true;
+		if (!a) {
+			this.stoneRing.visible = false;
+			this.stoneMark.scale.set(1);
+			this.resetStoneMark();
+			return;
+		}
+		const c = this.center(a.square);
+		const node = this.sprites.get(a.square);
+		const elapsed = performance.now() - a.start;
+		if (!c || !node || elapsed >= GOMOKU_RING_MS) {
+			this.stoneAnim = null;
+			if (c && node) {
+				node.position.set(c.x, c.y);
+				node.scale.set(1);
+			}
+			this.stoneRing.visible = false;
+			this.stoneMark.scale.set(1);
+			this.resetStoneMark();
+			return;
+		}
+		const pop = Math.min(1, elapsed / GOMOKU_POP_MS);
+		const scale =
+			pop < 0.65
+				? 0.55 + (1.12 - 0.55) * easeOut(pop / 0.65)
+				: 1.12 - 0.12 * easeOut((pop - 0.65) / 0.35);
+		const y = c.y - this.cell * 0.18 * (1 - easeOut(pop));
+		node.position.set(c.x, y);
+		node.scale.set(scale);
+		this.stoneMark.position.set(c.x, y);
+		this.stoneMark.scale.set(scale);
+
+		if (!this.stoneRingDrawn) {
+			this.stoneRing
+				.circle(0, 0, 20)
+				.stroke({ color: '#fff7d6', alpha: 0.95, width: 5 })
+				.circle(0, 0, 20)
+				.stroke({ color: '#1d4ed8', alpha: 1, width: 2.8 });
+			this.stoneRingDrawn = true;
+		}
+		const progress = elapsed / GOMOKU_RING_MS;
+		const pulse = (progress * 3) % 1;
+		this.stoneRing.position.set(c.x, c.y);
+		this.stoneRing.scale.set((this.cell * (0.46 + 0.18 * pulse)) / 20);
+		this.stoneRing.alpha = (1 - pulse * 0.45) * (1 - progress * 0.55);
+		this.stoneRing.visible = true;
+	}
+
+	private stoneRingDrawn = false;
+
+	private resetStoneMark(): void {
+		this.stoneMark.scale.set(1);
+		const last = this.state?.gameType === 'gomoku' ? this.state.lastMove : null;
+		const c = last ? this.center(last.to) : null;
+		if (c) this.stoneMark.position.set(c.x, c.y);
+	}
+
 	private gomokuStone(piece: PieceView): Container {
 		const c = new Container();
 		const g = new Graphics();
 		const r = this.cell * 0.44;
 		const black = piece.side === 'w';
+		const darkPage = this.state?.boardBackground === false && isDarkColor(this.theme.pageBg);
 		g.circle(r * 0.06, r * 0.1, r).fill({ color: '#000000', alpha: 0.22 });
 		g.circle(0, 0, r).fill(black ? '#1f2328' : '#fbfaf7');
 		g.circle(0, 0, r).stroke({
-			color: black ? '#0b0d10' : '#b8b2a6',
+			color: black ? (darkPage ? '#9ca3af' : '#0b0d10') : '#b8b2a6',
 			width: Math.max(1, this.cell * 0.025)
 		});
 		g.ellipse(-r * 0.32, -r * 0.36, r * 0.3, r * 0.2).fill({
@@ -1055,11 +1366,15 @@ export class BoardRenderer {
 			}
 		};
 
+		this.stoneMark.clear();
 		if (s.lastMove && s.gameType === 'gomoku') {
 			const c = this.center(s.lastMove.to);
 			const stone = s.pieces.find((p) => p.square === s.lastMove!.to);
 			if (c && stone) {
-				g.circle(c.x, c.y, this.cell * 0.13).fill(stone.side === 'w' ? '#f87171' : '#dc2626');
+				this.stoneMark.position.set(c.x, c.y);
+				this.stoneMark
+					.circle(0, 0, Math.max(2.5, this.cell * 0.12))
+					.fill({ color: stone.side === 'w' ? '#fca5a5' : '#dc2626', alpha: 0.9 });
 			}
 		} else if (s.lastMove) {
 			if (s.intersections) {
@@ -1344,6 +1659,7 @@ export class BoardRenderer {
 			this.pieceStyle,
 			this.xqPieceStyle,
 			this.theme.id,
+			this.state?.boardBackground === false && isDarkColor(this.theme.pageBg),
 			...s.pieces.map((p) => p.square + p.side + p.role)
 		].join('|');
 		if (key === this.spritesKey && this.sprites.size === s.pieces.length) {
@@ -1654,7 +1970,9 @@ export class BoardRenderer {
 
 	private animating(): boolean {
 		const pulse = !!this.state?.checkedKing && !!this.state.intersections;
-		return !!this.anim || this.flips.length > 0 || this.particles.length > 0 || pulse;
+		return (
+			!!this.stoneAnim || !!this.anim || this.flips.length > 0 || this.particles.length > 0 || pulse
+		);
 	}
 
 	/** Start or stop the frame loop so an idle board draws no frames. */
@@ -1670,6 +1988,7 @@ export class BoardRenderer {
 
 	private tick(dtMs: number): void {
 		this.time += dtMs;
+		if (this.stoneAnim) this.applyStoneAnimation();
 		if (this.state?.checkedKing && this.state.intersections) {
 			this.checkPulseG.alpha = 0.55 + 0.45 * Math.sin(this.time * 0.007);
 		}

@@ -610,3 +610,81 @@
 		</g>
 	</svg>
 {/if}
+
+{#if slot === 'ask-think' && layer === 'front'}
+	<svg
+		class="mascot-svg"
+		viewBox="0 0 140 112"
+		width="140"
+		height="112"
+		aria-hidden="true"
+		xmlns="http://www.w3.org/2000/svg"
+	>
+		<g class="m-think">
+			<path
+				d="M52 94 L48 108 M86 94 L92 108"
+				stroke="#334155"
+				stroke-width="7"
+				stroke-linecap="round"
+			/>
+			<path
+				d="M46 62 Q70 54 94 62 L96 96 L44 96 Z"
+				fill="#f59e0b"
+				stroke="#2b2118"
+				stroke-width="2.5"
+				stroke-linejoin="round"
+			/>
+			<path
+				d="M48 68 Q34 78 36 90"
+				stroke="#f8cfa6"
+				stroke-width="7"
+				stroke-linecap="round"
+				fill="none"
+			/>
+			<circle cx="36" cy="92" r="6" fill="#f8cfa6" stroke="#2b2118" stroke-width="2" />
+			<path
+				d="M92 66 Q112 58 108 36 Q104 24 92 28"
+				stroke="#f8cfa6"
+				stroke-width="7"
+				stroke-linecap="round"
+				fill="none"
+			/>
+			<circle cx="90" cy="26" r="6.5" fill="#f8cfa6" stroke="#2b2118" stroke-width="2" />
+
+			<circle cx="48" cy="40" r="5" fill="#f8cfa6" stroke="#2b2118" stroke-width="2" />
+			<circle cx="92" cy="40" r="5" fill="#f8cfa6" stroke="#2b2118" stroke-width="2" />
+			<circle cx="70" cy="38" r="23" fill="#f8cfa6" stroke="#2b2118" stroke-width="2.5" />
+			<path d="M47 34 Q50 11 70 13 Q92 11 93 35 Q84 24 74 26 Q62 20 47 34Z" fill="#3b2a22" />
+
+			<circle cx="61" cy="38" r="3" fill="#2b2118" />
+			<circle cx="79" cy="36" r="3" fill="#2b2118" />
+			<path
+				d="M55 30 Q61 26 67 30"
+				fill="none"
+				stroke="#2b2118"
+				stroke-width="2.2"
+				stroke-linecap="round"
+			/>
+			<path
+				d="M74 28 Q80 24 86 29"
+				fill="none"
+				stroke="#2b2118"
+				stroke-width="2.2"
+				stroke-linecap="round"
+			/>
+			<ellipse cx="56" cy="45" rx="4" ry="2.5" fill="#f49a8a" opacity=".7" />
+			<ellipse cx="84" cy="45" rx="4" ry="2.5" fill="#f49a8a" opacity=".7" />
+			<ellipse cx="70" cy="49" rx="4.5" ry="5.5" fill="#b4443a" stroke="#2b2118" stroke-width="2" />
+			<text
+				x="112"
+				y="22"
+				font-size="22"
+				font-weight="800"
+				fill="#0f766e"
+				font-family="system-ui, sans-serif"
+			>
+				?
+			</text>
+		</g>
+	</svg>
+{/if}

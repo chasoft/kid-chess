@@ -102,6 +102,8 @@ class AppState {
 			annotate: false,
 			human: true,
 			talk: true,
+			coords: false,
+			boardbg: true,
 			think: true,
 			sound: p?.soundEnabled ?? true,
 			theme: p ? normalizeTheme(p.theme) : readStoredTheme(store),

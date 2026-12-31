@@ -6,7 +6,8 @@ export const kid: Mascot = {
 	slots: {
 		win: ['win-jump', 'win-peek'],
 		loss: ['lose-sit', 'lose-flop'],
-		draw: ['draw-highfive', 'draw-cheer']
+		draw: ['draw-highfive', 'draw-cheer'],
+		ask: ['ask-think']
 	},
 	view: KidMascot,
 	layers: {
@@ -15,6 +16,7 @@ export const kid: Mascot = {
 		'lose-sit': ['front'],
 		'lose-flop': ['front'],
 		'draw-highfive': ['front'],
-		'draw-cheer': ['front']
+		'draw-cheer': ['front'],
+		'ask-think': ['front']
 	}
 };

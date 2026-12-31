@@ -23,7 +23,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { app } from '#lib/app.svelte.js';
-	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import { t, tParts, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import Board from '#lib/board/Board.svelte';
 	import {
 		clearNotes,
@@ -70,6 +70,8 @@
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import MoveText from '#lib/components/MoveText.svelte';
+	import { numberedMove, type MoveData, type TextPart } from '#lib/move-text.js';
 	import StylePopover from '#lib/components/StylePopover.svelte';
 	import ResultDialog from '#lib/components/ResultDialog.svelte';
 	import NewGameDialog from '#lib/components/NewGameDialog.svelte';
@@ -297,17 +299,22 @@
 	let evalScore = $state<Score | null>(null);
 	const showThreats = $derived(config.threats);
 	type HintTip =
-		{ kind: 'thinking' } | { kind: 'failed' } | { kind: 'best'; move: string; rest: string } | null;
+		| { kind: 'thinking' }
+		| { kind: 'failed' }
+		| { kind: 'best'; move: MoveData; score: string; line: MoveData[] }
+		| null;
 	let hintTip = $state<HintTip>(null);
-	const hintText = $derived(
-		!hintTip
-			? ''
-			: hintTip.kind === 'best'
-				? t('play.best', { move: hintTip.move }) + hintTip.rest
-				: hintTip.kind === 'thinking'
-					? t('play.coachThinking')
-					: t('play.engineFailed')
-	);
+	const hintParts = $derived.by((): TextPart[] => {
+		if (!hintTip) return [];
+		if (hintTip.kind === 'thinking') return [{ text: t('play.coachThinking') }];
+		if (hintTip.kind === 'failed') return [{ text: t('play.engineFailed') }];
+		const parts: TextPart[] = [...tParts('play.best', { move: hintTip.move })];
+		if (hintTip.score) parts.push({ text: hintTip.score });
+		hintTip.line.forEach((move, i) => {
+			parts.push({ text: i === 0 ? ' · ' : ' ' }, { move });
+		});
+		return parts;
+	});
 	let judgements = $state<(Judgement | null)[]>([]);
 	/** Eval after each ply (index = ply, 0 = start), White/Red point of view. */
 	let evals = $state<(EvalPoint | undefined)[]>([{ ply: 0, cp: 0 }]);
@@ -1313,8 +1320,16 @@
 			const first =
 				targetType === 'gomoku' ? gomokuLabel(a.bestMove) : (pvSteps[0]?.label ?? a.bestMove);
 			const scoreStr = a.score ? ' (' + formatScore(toFirstPov(a.score, targetSide)) + ')' : '';
-			const lineStr = pvSteps.length > 1 ? ' · ' + pvSteps.map((s) => s.label).join(' ') : '';
-			hintTip = { kind: 'best', move: first, rest: scoreStr + lineStr };
+			const startPly = targetMoves.length + 1;
+			const line = pvSteps
+				.slice(1)
+				.map((step, i) => numberedMove(step.label, startPly + i + 1, step.side));
+			hintTip = {
+				kind: 'best',
+				move: numberedMove(first, startPly, targetSide, 'best'),
+				score: scoreStr,
+				line
+			};
 		} catch {
 			hintTip = { kind: 'failed' };
 		} finally {
@@ -1621,19 +1636,31 @@
 	};
 	const botName = (lvl: number) => tDynamic('level.' + lvl + '.name');
 
-	const latestBadge = $derived.by(() => {
+	const latestBadge = $derived.by((): TextPart[] => {
 		for (let i = judgements.length - 1; i >= 0; i--) {
 			const j = judgements[i];
-			if (j && (mode !== 'bot' || history[i]?.side === kidSide))
-				return (
-					QUALITY_EMOJI[j.quality] +
-					' ' +
-					t(('quality.' + j.quality) as MessageKey) +
-					' · ' +
-					t(('tip.' + j.quality) as MessageKey)
-				);
+			const played = history[i];
+			if (j && (mode !== 'bot' || played?.side === kidSide)) {
+				const parts: TextPart[] = [];
+				const quality = bucketQuality(j.quality);
+				if (played) {
+					parts.push({
+						move: numberedMove(played.label, i + 1, played.side, quality, i + 1)
+					});
+					parts.push({ text: ' ' });
+				}
+				parts.push({
+					text:
+						QUALITY_EMOJI[j.quality] +
+						' ' +
+						t(('quality.' + j.quality) as MessageKey) +
+						' · ' +
+						t(('tip.' + j.quality) as MessageKey)
+				});
+				return parts;
+			}
 		}
-		return t('play.coachIdle');
+		return [{ text: t('play.coachIdle') }];
 	});
 
 	const pairs = $derived.by(() => {
@@ -2123,9 +2150,11 @@
 			{#if !plain || hintTip}<div class="panel-section coach-section" data-testid="coach">
 					<div class="coach-tip" data-testid="move-badge">
 						{#if hintTip}
-							<span data-testid="hint-tip" data-kind={hintTip?.kind}>{hintText}</span>
+							<span data-testid="hint-tip" data-kind={hintTip?.kind}>
+								<MoveText parts={hintParts} />
+							</span>
 						{:else if !plain}
-							{latestBadge}
+							<MoveText parts={latestBadge} onselect={jumpToPly} />
 						{/if}
 					</div>
 				</div>{/if}

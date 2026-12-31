@@ -3,7 +3,10 @@
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import GameArt from '#lib/components/GameArt.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import { chooseGame } from '#lib/url-config.svelte.js';
+	import { chooseGame, config } from '#lib/url-config.svelte.js';
+	import { chooseAppearance } from '#lib/appearance.js';
+	import type { Locale } from '#lib/i18n/index.svelte.js';
+	import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -137,6 +140,24 @@
 	}
 </script>
 
+{#snippet viewIcon(v: View)}
+	{#if v === 'grid'}
+		<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+			<rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+			<rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+			<rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+			<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+		</svg>
+	{:else}
+		<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+			<rect x="3" y="4" width="5" height="5" rx="1.2" fill="currentColor" />
+			<rect x="10" y="5.5" width="11" height="2" rx="1" fill="currentColor" />
+			<rect x="3" y="14" width="5" height="5" rx="1.2" fill="currentColor" />
+			<rect x="10" y="15.5" width="11" height="2" rx="1" fill="currentColor" />
+		</svg>
+	{/if}
+{/snippet}
+
 <section class="chooser" data-testid="game-chooser" data-view={view}>
 	<div class="chooser-inner">
 		<header class="chooser-head">
@@ -147,41 +168,51 @@
 					<p class="lead">{t('game.choose')}</p>
 				</div>
 			</div>
-			<div class="view-toggle" role="group" aria-label={t('chooser.view')}>
-				<button
-					type="button"
-					aria-pressed={view === 'grid'}
-					class="btn-icon view-btn"
-					aria-label={t('chooser.gridView')}
-					title={t('chooser.gridView')}
-					data-testid="view-grid"
-					onclick={() => setView('grid')}
-				>
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-						<rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
-						<rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
-						<rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
-						<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
-					</svg>
-					<span class="view-label">{t('chooser.gridShort')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={view === 'list'}
-					class="btn-icon view-btn"
-					aria-label={t('chooser.listView')}
-					title={t('chooser.listView')}
-					data-testid="view-list"
-					onclick={() => setView('list')}
-				>
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-						<rect x="3" y="4" width="5" height="5" rx="1.2" fill="currentColor" />
-						<rect x="10" y="5.5" width="11" height="2" rx="1" fill="currentColor" />
-						<rect x="3" y="14" width="5" height="5" rx="1.2" fill="currentColor" />
-						<rect x="10" y="15.5" width="11" height="2" rx="1" fill="currentColor" />
-					</svg>
-					<span class="view-label">{t('chooser.listShort')}</span>
-				</button>
+			<div class="chooser-controls">
+				<SegmentedToggle
+					label={t('settings.language')}
+					value={config.lang}
+					options={[
+						{
+							value: 'vi',
+							label: 'VI',
+							ariaLabel: 'VI – Tiếng Việt',
+							testid: 'chooser-lang-vi',
+							lang: 'vi'
+						},
+						{
+							value: 'en',
+							label: 'EN',
+							ariaLabel: 'EN – English',
+							testid: 'chooser-lang-en',
+							lang: 'en'
+						}
+					]}
+					onchange={(lang) =>
+						chooseAppearance({ lang: lang as Locale }, (id) =>
+							app.update(id, { locale: lang as Locale })
+						)}
+				/>
+				<SegmentedToggle
+					label={t('chooser.view')}
+					value={view}
+					options={[
+						{
+							value: 'grid',
+							label: t('chooser.gridShort'),
+							ariaLabel: t('chooser.gridView'),
+							testid: 'view-grid'
+						},
+						{
+							value: 'list',
+							label: t('chooser.listShort'),
+							ariaLabel: t('chooser.listView'),
+							testid: 'view-list'
+						}
+					]}
+					onchange={setView}
+					icon={viewIcon}
+				/>
 			</div>
 		</header>
 
@@ -347,34 +378,12 @@
 		font-weight: 700;
 		opacity: 0.8;
 	}
-	.view-toggle {
-		display: inline-flex;
-		gap: 4px;
-		padding: 3px;
+	.chooser-controls {
+		display: flex;
 		align-items: center;
+		gap: 8px;
 		margin-left: auto;
-		box-sizing: border-box;
-		border-radius: 8px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
 		flex-shrink: 0;
-	}
-	.view-toggle button {
-		gap: 6px;
-		border: 0;
-		border-radius: 5px;
-		background: transparent;
-		color: var(--text);
-		cursor: pointer;
-	}
-	.view-label {
-		display: none;
-		font-size: 14px;
-		font-weight: 750;
-	}
-	.view-toggle button[aria-pressed='true'] {
-		background: var(--accent);
-		color: var(--accent-text);
 	}
 
 	.grid-area {
@@ -604,15 +613,6 @@
 		.list-area {
 			margin-inline: -6px;
 		}
-		.view-label {
-			display: inline;
-		}
-		.view-toggle .view-btn {
-			width: auto;
-			height: auto;
-			padding: 0 12px;
-			aspect-ratio: auto;
-		}
 	}
 	@media (max-width: 899px) {
 		.chooser {
@@ -634,6 +634,13 @@
 	@media (max-width: 480px) {
 		.chooser {
 			padding: 10px 12px 8px;
+		}
+		.chooser-head {
+			gap: 8px;
+		}
+		.lead {
+			font-size: 16px;
+			line-height: 1.15;
 		}
 		h1 {
 			font-size: 22px;

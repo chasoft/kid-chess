@@ -2049,6 +2049,7 @@
 							evals={finished.evals}
 							plies={history.length}
 							red={finished.gameType === 'xiangqi'}
+							you={finished.playerSide}
 						/>
 					</div>
 				{/if}

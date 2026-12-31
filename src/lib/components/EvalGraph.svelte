@@ -5,14 +5,19 @@
 		graphPoints,
 		type EvalPoint
 	} from '#lib/analytics/analytics.js';
-	import { t } from '#lib/i18n/index.svelte.js';
+	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let {
 		evals,
 		plies,
 		current = null,
 		onselect,
-		red = false
+		red = false,
+		you = 'w',
+		topLabel = undefined,
+		bottomLabel = undefined,
+		marks = undefined,
+		onmarker = undefined
 	}: {
 		evals: EvalPoint[];
 		plies: number;
@@ -20,31 +25,91 @@
 		onselect?: (ply: number) => void;
 		/** Xiangqi: the first player is Red instead of White. */
 		red?: boolean;
+		/** The side the kid played. Evals are from White/Red's view, so Black flips the fill colors. */
+		you?: 'w' | 'b';
+		topLabel?: string;
+		bottomLabel?: string;
+		/** Plies to mark. Default: mistakes, blunders and best moves. */
+		marks?: number[];
+		onmarker?: (ply: number) => void;
 	} = $props();
 
 	const W = 320;
 	const H = 120;
 	const PAD = 6;
+	const uid = $props.id();
 
 	const pts = $derived(graphPoints(evals, plies));
 	const px = (x: number) => PAD + x * (W - 2 * PAD);
 	const py = (y: number) => PAD + y * (H - 2 * PAD);
-	const line = $derived(pts.map((p) => `${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`).join(' '));
+
+	/** Smooth line through the points (Catmull-Rom turned into cubic curves). */
+	const line = $derived.by(() => {
+		const p = pts.map((q) => [px(q.x), py(q.y)]);
+		if (p.length < 2) return '';
+		let d = 'M' + p[0][0].toFixed(1) + ',' + p[0][1].toFixed(1);
+		for (let i = 0; i < p.length - 1; i++) {
+			const p0 = p[i - 1] ?? p[i];
+			const p1 = p[i];
+			const p2 = p[i + 1];
+			const p3 = p[i + 2] ?? p2;
+			const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+			const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+			d +=
+				' C' +
+				c1[0].toFixed(1) +
+				',' +
+				c1[1].toFixed(1) +
+				' ' +
+				c2[0].toFixed(1) +
+				',' +
+				c2[1].toFixed(1) +
+				' ' +
+				p2[0].toFixed(1) +
+				',' +
+				p2[1].toFixed(1);
+		}
+		return d;
+	});
 	const area = $derived(
-		pts.length
-			? `${px(0)},${py(0.5)} ${line} ${px(pts[pts.length - 1].x).toFixed(1)},${py(0.5)}`
+		pts.length > 1
+			? line +
+					' L' +
+					px(pts[pts.length - 1].x).toFixed(1) +
+					',' +
+					(H / 2).toFixed(1) +
+					' L' +
+					px(0) +
+					',' +
+					H / 2 +
+					' Z'
 			: ''
 	);
 	const cursor = $derived(current === null ? null : (pts.find((p) => p.ply === current) ?? null));
 	const currentEval = $derived(evals.find((e) => e.ply === current));
+
+	const marked = $derived(
+		pts.filter((p) =>
+			marks
+				? marks.includes(p.ply)
+				: p.quality === 'mistake' || p.quality === 'blunder' || p.quality === 'best'
+		)
+	);
+	const left = (x: number) => (px(x) / W) * 100;
+	const top = (y: number) => (py(y) / H) * 100;
+
+	const first = $derived(red ? t('side.red') : t('side.white'));
+	const second = $derived(t('side.black'));
+	const topText = $derived(topLabel ?? (you === 'w' ? first : second));
+	const bottomText = $derived(bottomLabel ?? (you === 'w' ? second : first));
 
 	function pick(event: PointerEvent) {
 		if (!onselect || pts.length < 2) return;
 		const svg = event.currentTarget as SVGSVGElement;
 		const r = svg.getBoundingClientRect();
 		const x = ((event.clientX - r.left) / r.width) * W;
-		const t = Math.max(0, Math.min(1, (x - PAD) / (W - 2 * PAD)));
-		onselect(Math.round(t * (pts.length - 1)));
+		const f = Math.max(0, Math.min(1, (x - PAD) / (W - 2 * PAD)));
+		onselect(Math.round(f * (pts.length - 1)));
 	}
 </script>
 
@@ -57,29 +122,48 @@
 		onpointerdown={pick}
 		class:clickable={!!onselect}
 	>
-		<rect x="0" y="0" width={W} height={H / 2} class="top-half" class:red />
-		<polygon points={area} class="area" class:red />
+		<defs>
+			<clipPath id={uid + '-top'}><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
+			<clipPath id={uid + '-bottom'}><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
+			<linearGradient class:swap={you === 'b'} id={uid + '-up'} x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0" class="stop-top" stop-opacity="0.3" />
+				<stop offset="1" class="stop-top" stop-opacity="0.03" />
+			</linearGradient>
+			<linearGradient class:swap={you === 'b'} id={uid + '-down'} x1="0" y1="1" x2="0" y2="0">
+				<stop offset="0" class="stop-bottom" stop-opacity="0.3" />
+				<stop offset="1" class="stop-bottom" stop-opacity="0.03" />
+			</linearGradient>
+		</defs>
+		<path d={area} fill="url(#{uid}-up)" clip-path="url(#{uid}-top)" />
+		<path d={area} fill="url(#{uid}-down)" clip-path="url(#{uid}-bottom)" />
 		<line x1="0" x2={W} y1={H / 2} y2={H / 2} class="zero" />
-		<polyline points={line} class="line" />
+		<path d={line} class="line" />
 		{#if cursor}
 			<line x1={px(cursor.x)} x2={px(cursor.x)} y1="0" y2={H} class="cursor" />
 		{/if}
-		{#each pts.filter((p) => p.quality) as p (p.ply)}
-			<circle
-				cx={px(p.x)}
-				cy={py(p.y)}
-				r={current === p.ply ? 6 : 4.5}
-				fill={QUALITY_INFO[p.quality!].color}
-				class="dot"
-				data-quality={p.quality}
-			/>
-		{/each}
 	</svg>
+	<span class="side-label top" aria-hidden="true">{topText}</span>
+	<span class="side-label bottom" aria-hidden="true">{bottomText}</span>
+	{#each marked as p (p.ply)}
+		<button
+			type="button"
+			class={['mark', p.quality]}
+			class:on={current === p.ply}
+			style:left={left(p.x) + '%'}
+			style:top={top(p.y) + '%'}
+			data-quality={p.quality}
+			aria-label={t('graph.move', { n: Math.ceil(p.ply / 2) })}
+			tabindex={onmarker || onselect ? 0 : -1}
+			onclick={() => (onmarker ? onmarker(p.ply) : onselect?.(p.ply))}
+		></button>
+	{/each}
 	{#if current !== null}
 		<span class="readout" data-testid="eval-graph-readout">
-			Move {current} · {formatEval(currentEval ?? (cursor ? { cp: cursor.cp } : undefined))}
+			{t('graph.move', { n: Math.ceil(current / 2) })} · {formatEval(
+				currentEval ?? (cursor ? { cp: cursor.cp } : undefined)
+			)}
 			{#if currentEval?.quality}· {QUALITY_INFO[currentEval.quality].icon}
-				{QUALITY_INFO[currentEval.quality].label}{/if}
+				{t(('quality.' + currentEval.quality) as MessageKey)}{/if}
 		</span>
 	{/if}
 </div>
@@ -97,49 +181,83 @@
 		height: 100%;
 		display: block;
 		border-radius: 6px;
-		background: #3a3a3a;
-		border: 2px solid var(--border);
+		background: var(--card-surface, var(--surface-2));
+		border: 1px solid var(--border);
 		touch-action: none;
 	}
 	svg.clickable {
 		cursor: pointer;
 	}
-	.top-half {
-		fill: #f7f3e8;
-		opacity: 0.12;
+	.stop-top {
+		stop-color: #2563eb;
 	}
-	.top-half.red {
-		fill: #e53935;
+	.stop-bottom {
+		stop-color: #ea580c;
 	}
-	.area {
-		fill: #f7f3e8;
-		opacity: 0.55;
+	.swap .stop-top {
+		stop-color: #ea580c;
 	}
-	.area.red {
-		fill: #e53935;
-		opacity: 0.6;
+	.swap .stop-bottom {
+		stop-color: #2563eb;
 	}
 	.zero {
-		stroke: var(--muted);
+		stroke: var(--border-strong);
 		stroke-width: 1;
-		stroke-dasharray: 4 4;
+		stroke-dasharray: 3 4;
 		vector-effect: non-scaling-stroke;
 	}
 	.line {
 		fill: none;
-		stroke: var(--accent);
-		stroke-width: 2.5;
+		stroke: var(--text);
+		stroke-opacity: 0.75;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 		vector-effect: non-scaling-stroke;
 	}
 	.cursor {
-		stroke: var(--text);
+		stroke: var(--accent);
 		stroke-width: 1.5;
 		vector-effect: non-scaling-stroke;
 	}
-	.dot {
-		stroke: #fff;
-		stroke-width: 1.5;
-		vector-effect: non-scaling-stroke;
+	.side-label {
+		position: absolute;
+		left: 6px;
+		font-size: 10.5px;
+		font-weight: 700;
+		color: var(--muted);
+		pointer-events: none;
+		padding: 0 4px;
+		border-radius: 4px;
+	}
+	.side-label.top {
+		top: 4px;
+	}
+	.side-label.bottom {
+		bottom: 4px;
+	}
+	.mark {
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		margin: -6px 0 0 -6px;
+		padding: 0;
+		border-radius: 50%;
+		border: 2px solid var(--card-surface, #fff);
+		background: #f28c28;
+		cursor: pointer;
+	}
+	.mark.blunder {
+		background: #e53935;
+	}
+	.mark.best {
+		background: #f5b700;
+		width: 9px;
+		height: 9px;
+		margin: -4.5px 0 0 -4.5px;
+	}
+	.mark.on {
+		box-shadow: 0 0 0 2px var(--accent);
 	}
 	.readout {
 		position: absolute;
@@ -149,8 +267,8 @@
 		font-weight: 800;
 		padding: 2px 8px;
 		border-radius: 4px;
-		background: rgb(0 0 0 / 0.55);
-		color: #fff;
+		background: color-mix(in srgb, var(--text) 85%, transparent);
+		color: var(--bg);
 		pointer-events: none;
 	}
 </style>

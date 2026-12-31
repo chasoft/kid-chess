@@ -59,7 +59,7 @@ browser_start progress
 	expect "clicking a move jumps to that ply" "document.querySelector('[data-testid=replay]')?.dataset.ply === '1'"
 	ab click "[data-testid=replay-prev]" >/dev/null 2>&1; sleep 0.3
 	expect "replay prev steps back" "document.querySelector('[data-testid=replay]')?.dataset.ply === '0'"
-	expect "review renders eval graph with quality dots" "document.querySelectorAll('[data-testid=replay] [data-testid=eval-graph] circle[data-quality]').length >= 3"
+	expect "review renders eval graph with quality dots" "document.querySelectorAll('[data-testid=replay] [data-testid=eval-graph] [data-quality]').length >= 3"
 	expect "no outer page scrollbar in review (1280x800)" "$NOSCROLL"
 	ab set viewport 390 844 >/dev/null 2>&1; sleep 0.6
 	expect "no outer page scrollbar in review (phone)" "$NOSCROLL"

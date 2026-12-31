@@ -43,7 +43,8 @@
 		notes: savedNotes = undefined,
 		setup = undefined,
 		onclose,
-		closeLabel = undefined
+		closeLabel = undefined,
+		startAt = 0
 	}: {
 		gameType: GameType;
 		moves: string;
@@ -59,11 +60,14 @@
 		setup?: unknown;
 		onclose: () => void;
 		closeLabel?: string;
+		/** Ply to open at. */
+		startAt?: number;
 	} = $props();
 
 	const built = $derived(replayFrames(gameType, moves, setup));
 	const lastPly = $derived(built.frames.length - 1);
-	let ply = $state(0);
+	// svelte-ignore state_referenced_locally
+	let ply = $state(startAt);
 	const at = $derived(Math.min(ply, lastPly));
 	const frame = $derived(built.frames[at]);
 	const point = $derived(evals.find((e) => e.ply === at));
@@ -186,6 +190,7 @@
 					current={at}
 					onselect={go}
 					red={gameType === 'xiangqi'}
+					you={flipped ? 'b' : 'w'}
 				/>
 			</div>{/if}
 

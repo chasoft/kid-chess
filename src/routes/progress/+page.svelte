@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { keepParams } from '#lib/url-config.svelte.js';
+	import { writeConfig } from '#lib/url-config.js';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -19,6 +20,8 @@
 		summarize
 	} from '#lib/analytics/analytics.js';
 	import { LEVELS } from '#lib/engine/levels.js';
+	import { replayFrames } from '#lib/analytics/analytics.js';
+	import type { EvalPoint } from '#lib/analytics/analytics.js';
 	import type { Game, GameType } from '#lib/types.js';
 	import { i18n, t, tDynamic } from '#lib/i18n/index.svelte.js';
 
@@ -37,7 +40,6 @@
 	});
 
 	const stats = $derived(summarize(games));
-	const ringDash = $derived(((stats.avgAccuracy ?? 0) / 100) * 94.25 + ' 94.25');
 	const beaten = $derived(levelsBeaten(games));
 	const newest = $derived(sortNewest(games));
 
@@ -85,10 +87,111 @@
 	const variantName = (type: GameType) =>
 		t(type === 'xiangqi' ? 'game.xiangqi' : type === 'jieqi' ? 'game.jieqi' : 'game.chess');
 
+	function levelName(level: number) {
+		return tDynamic('level.' + level + '.name');
+	}
 	function opponent(g: Game) {
-		return g.mode === 'bot'
-			? t('progress.levelBot', { level: g.botLevel ?? '?' })
-			: t('play.twoPlayers');
+		return g.mode === 'bot' ? levelName(g.botLevel ?? 1) : t('play.twoPlayers');
+	}
+	/** Play link that always writes game, play and level, so a saved game cannot override the level. */
+	function playHref(game: GameType, level: number) {
+		const q = writeConfig(page.url.searchParams, { game, play: 'bot', level }, app.fallbackConfig);
+		q.delete('replay');
+		q.set('game', game);
+		q.set('play', 'bot');
+		q.set('level', String(level));
+		return resolve('/') + '?' + q.toString();
+	}
+
+	// Explanation dialog shared by the stat boxes and the ladder.
+	type Topic = 'games' | 'record' | 'accuracy' | 'streak' | 'ladder';
+	let topic = $state<Topic | null>(null);
+	let dialogEl = $state<HTMLDialogElement | null>(null);
+	function explain(next: Topic) {
+		topic = next;
+		dialogEl?.showModal();
+	}
+
+	const byType = $derived(
+		VARIANTS.map((v) => {
+			const list = games.filter((g) => g.gameType === v.type);
+			return {
+				type: v.type,
+				played: list.length,
+				wins: list.filter((g) => g.result === 'win').length,
+				draws: list.filter((g) => g.result === 'draw').length,
+				losses: list.filter((g) => g.result === 'loss').length
+			};
+		})
+	);
+	const oldestFirst = $derived(
+		[...games].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+	);
+	const bestStreak = $derived.by(() => {
+		let best = 0;
+		let run = 0;
+		for (const g of oldestFirst) {
+			run = g.result === 'win' ? run + 1 : 0;
+			best = Math.max(best, run);
+		}
+		return best;
+	});
+	const scored = $derived(games.filter((g) => typeof g.accuracy === 'number'));
+	const bestGame = $derived(
+		scored.length ? scored.reduce((a, b) => ((b.accuracy ?? 0) > (a.accuracy ?? 0) ? b : a)) : null
+	);
+	const botGames = $derived(games.filter((g) => g.mode === 'bot').length);
+
+	// Selected game: the 3 biggest mistakes and where the game turned.
+	let replayAt = $state(0);
+	let markPly = $state<number | null>(null);
+	const kidEval = (e: EvalPoint, side: 'w' | 'b') => {
+		const cp = e.mate !== undefined && e.mate !== 0 ? (e.mate > 0 ? 10000 : -10000) : e.cp;
+		return side === 'b' ? -cp : cp;
+	};
+	const pickedFrames = $derived(
+		picked ? replayFrames(picked.gameType, picked.moves, picked.setup).frames : []
+	);
+	const mistakes = $derived.by(() => {
+		if (!picked) return [];
+		const side = picked.playerSide;
+		const list = picked.evals.filter((e) => e.quality === 'mistake' || e.quality === 'blunder');
+		const drop = (e: EvalPoint) => {
+			const before = picked.evals.find((b) => b.ply === e.ply - 1);
+			return (before ? kidEval(before, side) : 0) - kidEval(e, side);
+		};
+		return [...list]
+			.sort((a, b) => drop(b) - drop(a) || a.ply - b.ply)
+			.slice(0, 3)
+			.sort((a, b) => a.ply - b.ply);
+	});
+	const marked = $derived(picked ? (picked.evals.find((e) => e.ply === markPly) ?? null) : null);
+	function moveLabel(ply: number) {
+		const f = pickedFrames[ply];
+		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
+		const name = f?.label || (uci ? '(' + uci + ')' : '');
+		const black = f ? f.side === 'b' : ply % 2 === 0;
+		return Math.ceil(ply / 2) + (black ? '… ' : '. ') + name;
+	}
+	const story = $derived.by(() => {
+		if (!picked) return '';
+		if (!picked.evals.some((e) => e.quality)) return t('chart.noAnalysis');
+		const side = picked.playerSide;
+		const points = [...picked.evals].sort((a, b) => a.ply - b.ply);
+		let worst: { ply: number; drop: number } | null = null;
+		for (const e of points) {
+			if (!e.quality) continue;
+			const before = points.find((b) => b.ply === e.ply - 1);
+			const drop = (before ? kidEval(before, side) : 0) - kidEval(e, side);
+			if (drop >= 150 && (!worst || drop > worst.drop)) worst = { ply: e.ply, drop };
+		}
+		if (worst) return t('chart.turned', { move: moveLabel(worst.ply) });
+		if (picked.result === 'win') return t('chart.steadyWin');
+		return t('chart.noTurn');
+	});
+	function openReplayAt(ply: number) {
+		replayAt = ply;
+		replaying = true;
 	}
 	function variantLabel(g: Game) {
 		return variantName(g.gameType);
@@ -111,6 +214,7 @@
 	}
 	function closeReplay() {
 		replaying = false;
+		replayAt = 0;
 		if (queryId) {
 			const q = page.url.searchParams
 				.toString()
@@ -133,6 +237,7 @@
 			moveCounts={picked.moveCounts}
 			title={replayTitle(picked)}
 			flipped={picked.playerSide === 'b'}
+			startAt={replayAt}
 			gameId={picked.id}
 			notes={picked.notes}
 			setup={picked.setup}
@@ -184,50 +289,61 @@
 						<span>{t('progress.training', { name: app.active.name })}</span>
 					</h2>
 					<div class="kpis">
-						<div class="kpi-item tone-blue">
-							<span class="kpi-icon"><Icon name="chess" size={24} /></span>
-							<b>{stats.played}</b><span class="kpi-label">{t('progress.games')}</span>
-						</div>
-						<div class="kpi-item tone-green" data-testid="kpi-record">
-							<span class="kpi-icon"><Icon name="trophy" size={24} /></span>
-							<div class="wdl-stack">
-								<span><b class="w">{stats.wins}</b> <span class="w">{t('result.win')}</span></span>
-								<span>
-									<b class="d">{stats.draws}</b> <span class="d">{t('progress.drawShort')}</span>
-								</span>
-								<span>
-									<b class="l">{stats.losses}</b> <span class="l">{t('result.loss')}</span>
-								</span>
-							</div>
-						</div>
-						<div class="kpi-item tone-purple">
-							<span
-								class="acc-ring"
-								role="img"
-								aria-label={t('progress.avgAccuracy') + ': ' + (stats.avgAccuracy ?? 0) + '%'}
-							>
-								<svg viewBox="0 0 36 36" aria-hidden="true">
-									<circle cx="18" cy="18" r="15" class="ring-bg" />
-									<circle
-										cx="18"
-										cy="18"
-										r="15"
-										class="ring-fg"
-										stroke-dasharray={ringDash}
-										transform="rotate(-90 18 18)"
-									/>
-								</svg>
-								<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy}</b>
+						<button
+							type="button"
+							class="kpi-item tone-blue"
+							data-testid="kpi-games"
+							onclick={() => explain('games')}
+						>
+							<span class="kpi-icon"><Icon name="chess" size={22} /></span>
+							<span class="pair">
+								<b>{stats.played}</b><span class="kpi-label">{t('progress.games')}</span>
 							</span>
-							<span class="kpi-label">{t('progress.avgAccuracy')}</span>
-						</div>
-						<div class="kpi-item tone-orange" data-testid="kpi-streak">
+						</button>
+						<button
+							type="button"
+							class="kpi-item tone-green"
+							data-testid="kpi-record"
+							onclick={() => explain('record')}
+						>
+							<span class="kpi-icon"><Icon name="trophy" size={22} /></span>
+							<span class="wdl-stack">
+								<span class="pair">
+									<b class="w">{stats.wins}</b><span class="w">{t('progress.wins')}</span>
+								</span>
+								<span class="pair">
+									<b class="d">{stats.draws}</b><span class="d">{t('progress.draws')}</span>
+								</span>
+								<span class="pair">
+									<b class="l">{stats.losses}</b><span class="l">{t('progress.losses')}</span>
+								</span>
+							</span>
+						</button>
+						<button
+							type="button"
+							class="kpi-item tone-purple"
+							data-testid="kpi-accuracy"
+							onclick={() => explain('accuracy')}
+						>
+							<span class="kpi-icon"><Icon name="target" size={22} /></span>
+							<span class="pair">
+								<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy + '%'}</b>
+								<span class="kpi-label">{t('progress.accuracy')}</span>
+							</span>
+						</button>
+						<button
+							type="button"
+							class="kpi-item tone-orange"
+							data-testid="kpi-streak"
+							onclick={() => explain('streak')}
+						>
 							<span class="kpi-icon flame" style:--flame={Math.min(1.6, 1 + stats.streak * 0.12)}>
-								<Icon name="flame" size={26} />
+								<Icon name="flame" size={24} />
 							</span>
-							<b>{stats.streak}</b>
-							<span class="kpi-label">{t('progress.winStreak')}</span>
-						</div>
+							<span class="pair">
+								<b>{stats.streak}</b><span class="kpi-label">{t('progress.winStreak')}</span>
+							</span>
+						</button>
 					</div>
 				</section>
 			{/if}
@@ -236,42 +352,72 @@
 				<h2>
 					<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
 					<span>{t('progress.ladder')}</span>
+					<button
+						type="button"
+						class="help"
+						aria-label={t('progress.ladderHelp')}
+						data-testid="ladder-help"
+						onclick={() => explain('ladder')}
+					>
+						?
+					</button>
 				</h2>
+				<p class="ladder-intro">{t('progress.ladderIntro')}</p>
 				{#each VARIANTS as v (v.type)}
-					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={beaten[v.type]}>
-						<span class="variant">
-							<Icon name={v.icon} size={18} />
-							{variantName(v.type)}
-						</span>
-						{#each LEVELS as l (l.level)}
-							<span
-								role="img"
-								class={[
-									'badge-lvl',
-									{
-										beaten: l.level <= beaten[v.type],
-										target: l.level === beaten[v.type] + 1
-									}
-								]}
-								title={tDynamic('level.' + l.level + '.name')}
-								aria-label={`${tDynamic('level.' + l.level + '.name')}${l.level <= beaten[v.type] ? t('progress.beatenSuffix') : ''}`}
-							>
-								<BotAvatar variant={l.icon} size={40} />
-								{#if l.level <= beaten[v.type]}
-									<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
+					{@const done = beaten[v.type]}
+					{@const next = Math.min(6, done + 1)}
+					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={done}>
+						<div class="ladder-top">
+							<span class="variant">
+								<Icon name={v.icon} size={18} />
+								{variantName(v.type)}
+							</span>
+							<span class="ladder-next">
+								{#if done >= 6}
+									{t('progress.allBeaten')}
+								{:else}
+									{t('progress.nextUp', { name: levelName(next) })}
 								{/if}
 							</span>
-						{/each}
+							<!-- eslint-disable svelte/no-navigation-without-resolve -->
+							<a
+								class="btn small play-next"
+								href={playHref(v.type, next)}
+								data-testid={'ladder-play-' + v.type}
+							>
+								<Icon name="play" size={12} />
+								<span>{t('progress.play')}</span>
+							</a>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						</div>
+						<div class="steps">
+							{#each LEVELS as l (l.level)}
+								<span
+									role="img"
+									class={[
+										'badge-lvl',
+										'step',
+										{
+											beaten: l.level <= done,
+											target: done < 6 && l.level === next
+										}
+									]}
+									title={tDynamic('level.' + l.level + '.name')}
+									aria-label={l.level +
+										'. ' +
+										tDynamic('level.' + l.level + '.name') +
+										(l.level <= done ? t('progress.beatenSuffix') : '')}
+								>
+									<BotAvatar variant={l.icon} size={34} />
+									<span class="step-no">{l.level}</span>
+									{#if l.level <= done}
+										<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
+									{/if}
+								</span>
+							{/each}
+						</div>
 					</div>
 				{/each}
-				<p class="muted goal" data-testid="beat-dad-goal">
-					<Icon name="crown" size={18} />
-					{#if Math.max(beaten.chess, beaten.xiangqi, beaten.jieqi) >= 6}
-						{t('progress.beatLevel6')}
-					{:else}
-						{t('progress.goal', { done: Math.max(beaten.chess, beaten.xiangqi, beaten.jieqi) })}
-					{/if}
-				</p>
 			</section>
 
 			{#if stats.played > 0}
@@ -280,28 +426,78 @@
 						<div class="chart-head">
 							<h2>{replayTitle(picked)}</h2>
 							<button type="button" class="btn small" onclick={() => (pickedId = null)}>
-								{t('progress.trend')}
+								<Icon name="arrow-left" size={13} />
+								{t('progress.backToTrend')}
 							</button>
 						</div>
-						<div class="chart-box">
+						<p class="story" data-testid="chart-story">{story}</p>
+						<div class="chart-box game-chart">
 							<EvalGraph
 								evals={picked.evals}
 								plies={picked.moves.split(/\s+/).filter(Boolean).length}
 								red={picked.gameType === 'xiangqi'}
+								you={picked.playerSide}
+								topLabel={picked.playerSide === 'w'
+									? t('chart.youWin')
+									: picked.mode === 'bot'
+										? t('chart.computerWins')
+										: t('chart.opponentWins')}
+								bottomLabel={picked.playerSide === 'b'
+									? t('chart.youWin')
+									: picked.mode === 'bot'
+										? t('chart.computerWins')
+										: t('chart.opponentWins')}
+								marks={mistakes.map((m) => m.ply)}
+								current={markPly}
+								onmarker={(ply: number) => (markPly = ply)}
 							/>
 						</div>
-						<div class="pills">
+						<div class="legend">
 							<span class="acc">
 								<Icon name="target" size={13} />
-								{picked.accuracy === null ? '–' : picked.accuracy + '%'}
+								{t('progress.accuracy')}: {picked.accuracy === null ? '–' : picked.accuracy + '%'}
 							</span>
 							{#each MOVE_QUALITIES as q (q)}
 								<span class="q-pill" style:--c={QUALITY_INFO[q].color}>
 									<span class="q-pill-dot"></span>
 									{picked.moveCounts[q]}
+									{t(('quality.' + q) as 'quality.best')}
 								</span>
 							{/each}
 						</div>
+						{#if mistakes.length}
+							<ul class="mistakes" data-testid="chart-mistakes">
+								{#each mistakes as m (m.ply)}
+									<li>
+										<button
+											type="button"
+											class:on={markPly === m.ply}
+											onclick={() => (markPly = m.ply)}
+										>
+											<span class="q-pill-dot" style:--c={QUALITY_INFO[m.quality!].color}></span>
+											{moveLabel(m.ply)} · {t(('quality.' + m.quality) as 'quality.best')}
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{:else if picked.evals.some((e) => e.quality)}
+							<p class="muted small-note">{t('chart.noMistakes')}</p>
+						{/if}
+						{#if marked}
+							<div class="mark-detail" data-testid="chart-detail">
+								<p>
+									<b>{moveLabel(marked.ply)}</b>
+									· {t(('chart.what.' + marked.quality) as 'chart.what.mistake')}
+									{#if marked.bestMove}
+										{t('chart.better', { move: marked.bestMove })}
+									{/if}
+								</p>
+								<button type="button" class="btn small" onclick={() => openReplayAt(marked.ply)}>
+									<Icon name="play" size={12} />
+									{t('chart.showMove')}
+								</button>
+							</div>
+						{/if}
 					{:else}
 						<h2>
 							<span class="sec-icon tone-green"><Icon name="target" size={22} /></span>
@@ -317,6 +513,8 @@
 									data-testid="accuracy-trend"
 								>
 									<line x1="10" y1="60" x2="310" y2="60" class="mid" />
+									<text x="4" y="12" class="axis start">100%</text>
+									<text x="4" y="118" class="axis start">0%</text>
 									{#if trend.length >= 2}
 										<polyline points={trendLine} class="line" />
 									{/if}
@@ -330,6 +528,11 @@
 								<p class="muted empty-chart">{t('progress.emptyChart')}</p>
 							{/if}
 						</div>
+						<p class="muted chart-caption">
+							{trend.length < 2
+								? t('progress.fewGames')
+								: t('progress.trendCaption', { count: trend.length })}
+						</p>
 					{/if}
 				</section>
 
@@ -381,8 +584,9 @@
 										</span>
 										<span class="g-sub">
 											<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
-											{#if g.gameType !== 'jieqi'}<span>
-													{g.accuracy === null ? '–' : g.accuracy + '%'}
+											{#if g.gameType !== 'jieqi' && g.accuracy !== null}<span>
+													{t('progress.accuracy')}
+													{g.accuracy}%
 												</span>{/if}
 											<span class="muted">{dateLabel(g.createdAt)}</span>
 										</span>
@@ -408,6 +612,105 @@
 		{/if}
 	</div>
 {/if}
+
+<dialog
+	bind:this={dialogEl}
+	class="explain"
+	data-testid="explain-dialog"
+	onclose={() => (topic = null)}
+	onclick={(e) => {
+		if (e.target === dialogEl) dialogEl?.close();
+	}}
+>
+	{#if topic}
+		<div class="explain-body">
+			<div class="explain-head">
+				<h2>{t(('explain.' + topic + '.title') as 'explain.games.title')}</h2>
+				<button
+					type="button"
+					class="help"
+					aria-label={t('opp.close')}
+					onclick={() => dialogEl?.close()}
+				>
+					<Icon name="close" size={16} />
+				</button>
+			</div>
+			<p>{t(('explain.' + topic + '.what') as 'explain.games.what')}</p>
+			<p class="muted">{t(('explain.' + topic + '.how') as 'explain.games.how')}</p>
+			<h3>{t('explain.yours')}</h3>
+			{#if topic === 'games' || topic === 'record'}
+				<ul class="detail-list">
+					{#each byType as row (row.type)}
+						<li>
+							<span>{variantName(row.type)}</span>
+							<span class="pair small">
+								<b>{topic === 'games' ? row.played : row.wins}</b>
+								<span>{topic === 'games' ? t('progress.games') : t('progress.wins')}</span>
+							</span>
+						</li>
+					{/each}
+					{#if topic === 'games'}
+						<li>
+							<span>{t('explain.vsComputer')}</span><span class="pair small">
+								<b>{botGames}</b><span>{t('progress.games')}</span>
+							</span>
+						</li>
+						<li>
+							<span>{t('play.twoPlayers')}</span><span class="pair small">
+								<b>{stats.played - botGames}</b><span>{t('progress.games')}</span>
+							</span>
+						</li>
+					{/if}
+				</ul>
+			{:else if topic === 'accuracy'}
+				<ul class="detail-list">
+					<li>
+						<span>{t('explain.scoredGames')}</span><span class="pair small">
+							<b>{scored.length}</b><span>{t('progress.games')}</span>
+						</span>
+					</li>
+					{#if bestGame}
+						<li>
+							<span>
+								{t('explain.bestGame')}: {variantLabel(bestGame)} · {opponent(bestGame)}
+							</span><span class="pair small">
+								<b>{bestGame.accuracy}%</b><span>{t('progress.accuracy')}</span>
+							</span>
+						</li>
+					{/if}
+				</ul>
+			{:else if topic === 'streak'}
+				<ul class="detail-list">
+					<li>
+						<span>{t('progress.winStreak')}</span><span class="pair small">
+							<b>{stats.streak}</b><span>{t('explain.inARow')}</span>
+						</span>
+					</li>
+					<li>
+						<span>{t('explain.bestStreak')}</span><span class="pair small">
+							<b>{bestStreak}</b><span>{t('explain.inARow')}</span>
+						</span>
+					</li>
+				</ul>
+			{:else}
+				<ul class="detail-list">
+					{#each VARIANTS as v (v.type)}
+						<li>
+							<span>{variantName(v.type)}</span>
+							<span class="pair small">
+								<b>{beaten[v.type]}</b><span>{t('explain.ofSix')}</span>
+							</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<p class="tip">
+				<b>{t('explain.tip')}</b>
+				{t(('explain.' + topic + '.tip') as 'explain.games.tip')}
+			</p>
+		</div>
+	{/if}
+</dialog>
 
 <style>
 	.progress {
@@ -448,6 +751,7 @@
 	.chart {
 		grid-column: 1;
 		grid-row: 3;
+		overflow-y: auto;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
@@ -1065,6 +1369,293 @@
 		}
 		.games-head {
 			flex-wrap: wrap;
+		}
+	}
+
+	/* Kid-friendly stats */
+	.kpi-item {
+		cursor: pointer;
+		text-align: left;
+		align-items: flex-start;
+		font: inherit;
+		color: inherit;
+		position: relative;
+		gap: 4px;
+	}
+	.kpi-item::after {
+		content: '';
+		position: absolute;
+		right: 7px;
+		top: 7px;
+		width: 6px;
+		height: 6px;
+		border-top: 1.5px solid var(--tone);
+		border-right: 1.5px solid var(--tone);
+		transform: rotate(45deg);
+		opacity: 0.55;
+	}
+	.kpi-item:hover {
+		border-color: var(--tone);
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: minmax(2ch, auto) 1fr;
+		align-items: baseline;
+		column-gap: 6px;
+		width: 100%;
+	}
+	.kpi-item .kpi-label {
+		color: var(--text);
+		opacity: 0.8;
+	}
+	.pair b {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.pair.small b {
+		font-size: 15px;
+	}
+	.wdl-stack {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		align-items: stretch;
+	}
+	.wdl-stack .pair {
+		grid-template-columns: 2.5ch 1fr;
+	}
+	.wdl-stack b {
+		margin-right: 0;
+	}
+	.help {
+		margin-left: auto;
+		width: 26px;
+		height: 26px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		font-weight: 800;
+		cursor: pointer;
+		color: var(--text);
+	}
+	.ladder-card h2 {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.ladder-intro {
+		margin: -4px 0 10px;
+		font-size: 13px;
+		line-height: 1.4;
+	}
+	.ladder-row {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+		margin-bottom: 12px;
+	}
+	.ladder-top {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.ladder-next {
+		margin-left: auto;
+		font-size: 12.5px;
+		font-weight: 700;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.play-next {
+		flex-shrink: 0;
+	}
+	.steps {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		position: relative;
+		padding: 2px 4px 0;
+	}
+	.steps::before {
+		content: '';
+		position: absolute;
+		left: 22px;
+		right: 22px;
+		top: 21px;
+		height: 3px;
+		background: var(--border-strong);
+		border-radius: 2px;
+	}
+	.step {
+		z-index: 1;
+		width: 40px;
+		height: 40px;
+		flex-shrink: 0;
+	}
+	.step-no {
+		position: absolute;
+		left: -4px;
+		top: -5px;
+		min-width: 15px;
+		height: 15px;
+		padding: 0 3px;
+		border-radius: 4px;
+		background: var(--text);
+		color: var(--bg);
+		font-size: 10px;
+		font-weight: 800;
+		display: grid;
+		place-items: center;
+	}
+	.chart-box {
+		flex: 1;
+	}
+	.chart .chart-box svg {
+		height: 100%;
+		max-height: 180px;
+	}
+	.game-chart {
+		flex: none;
+		height: 104px;
+	}
+	.axis.start {
+		text-anchor: start;
+	}
+	.axis {
+		font-size: 9px;
+		fill: var(--muted);
+		text-anchor: end;
+	}
+	.chart-caption,
+	.small-note {
+		margin: 6px 0 0;
+		font-size: 12.5px;
+	}
+	.story {
+		margin: 0 0 8px;
+		font-size: 13.5px;
+		font-weight: 600;
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+		margin-top: 8px;
+	}
+	.mistakes {
+		list-style: none;
+		margin: 8px 0 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.mistakes button {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		min-height: 28px;
+		padding: 0 8px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		font-size: 12.5px;
+		font-weight: 700;
+		cursor: pointer;
+		color: inherit;
+	}
+	.mistakes button.on {
+		border-color: var(--accent);
+	}
+	.mark-detail {
+		margin-top: 8px;
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		justify-content: space-between;
+	}
+	.mark-detail p {
+		margin: 0;
+		font-size: 13px;
+	}
+	.explain {
+		margin: auto;
+		inset: 0;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 0;
+		width: min(440px, calc(100vw - 32px));
+		background: var(--card-surface);
+		color: var(--text);
+	}
+	.explain::backdrop {
+		background: rgb(0 0 0 / 0.35);
+	}
+	.explain-body {
+		padding: 16px 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.explain-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.explain-head h2 {
+		margin: 0;
+		font-size: 17px;
+	}
+	.explain p {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.45;
+	}
+	.explain h3 {
+		margin: 4px 0 0;
+		font-size: 13px;
+	}
+	.detail-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.detail-list li {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		align-items: baseline;
+		font-size: 13.5px;
+	}
+	.detail-list .pair {
+		width: auto;
+		grid-template-columns: 3.5ch auto;
+	}
+	.tip {
+		padding: 8px 10px;
+		border-radius: 6px;
+		background: var(--surface-2);
+	}
+	@media (max-width: 899px) {
+		.chart {
+			display: flex;
+		}
+		.progress {
+			height: auto;
+			overflow: visible;
+			grid-template-rows: auto;
+		}
+		.game-chart {
+			height: 150px;
 		}
 	}
 </style>

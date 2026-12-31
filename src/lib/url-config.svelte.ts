@@ -73,6 +73,12 @@ export const config: Config = {
 	},
 	get talk() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).talk;
+	},
+	get coords() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
+	},
+	get boardbg() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).boardbg;
 	}
 };
 

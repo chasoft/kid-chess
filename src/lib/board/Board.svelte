@@ -42,8 +42,13 @@
 		onnoteremove?: (note: Note, afterFirstTap: boolean) => void;
 	} = $props();
 
-	// Mirror is a display setting shared by play, replay, library and preview boards.
-	const view = $derived({ ...board, mirrored: config.mirror });
+	// Display settings shared by play, replay, library and preview boards.
+	const view = $derived({
+		...board,
+		mirrored: config.mirror,
+		showCoords: config.coords,
+		boardBackground: config.boardbg
+	});
 	const reverseFiles = $derived(view.flipped !== view.mirrored);
 
 	const loadLayer = () => import('#lib/annotate/AnnotateLayer.svelte');

@@ -68,13 +68,12 @@
 	import { engineManager } from '#lib/engine/manager.svelte.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
-	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import StylePopover from '#lib/components/StylePopover.svelte';
+	import ResultDialog from '#lib/components/ResultDialog.svelte';
 	import { celebrate } from '#lib/celebration.js';
 	import { trapDialog } from '#lib/dialog.js';
 	import {
-		MOVE_QUALITIES,
 		QUALITY_INFO,
 		averageAccuracy,
 		bucketQuality,
@@ -1497,9 +1496,46 @@
 			savedId = record.id;
 		}
 		finished = record;
+		resultTalk = null;
+		if (record.mode === 'bot' && config.talk && !gomoku && record.result !== 'draw') {
+			if (bubble && (bubble.event === 'botWins' || bubble.event === 'botLoses')) {
+				resultTalk = bubble.text;
+			} else {
+				const said = speak(record.result === 'win' ? 'botLoses' : 'botWins', {
+					level,
+					locale: i18n.locale,
+					ply: game.history().length,
+					memory: talkMemory
+				});
+				if (said) {
+					talkMemory = said.memory;
+					resultTalk = said.text;
+				}
+			}
+		}
 	}
 
-	const summaryCounts = $derived(finished?.moveCounts ?? emptyCounts());
+	const resultOutcome = $derived<'win' | 'loss' | 'draw'>(
+		!finished || finished.result === 'draw'
+			? 'draw'
+			: finished.mode === 'local'
+				? 'win'
+				: finished.result === 'win'
+					? 'win'
+					: 'loss'
+	);
+	const resultTitle = $derived.by(() => {
+		if (!finished) return '';
+		if (finished.result === 'draw') return t('result.tie');
+		if (finished.mode === 'bot')
+			return finished.result === 'win' ? t('result.kidWin') : t('result.kidLoss');
+		const winner = status.winner;
+		return winner && winner !== 'draw' ? t('result.sideWins', { side: sideName(winner) }) : banner;
+	});
+	const resultReason = $derived(
+		status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : ''
+	);
+	let resultTalk = $state<string | null>(null);
 
 	// Celebrate a win once per finished game: the kid's win vs the computer, or either winner in 2 Players.
 	const won = $derived(
@@ -2338,81 +2374,24 @@
 			</div>
 		{/if}
 
-		<!-- Post-Game Summary Overlay Card -->
+		<!-- Game result dialog, shared by every game -->
 		{#if finished && !summaryHidden}
-			<div
-				class="summary-overlay card"
-				class:celebrate-win={won}
-				data-testid="post-game"
-				role="dialog"
-				aria-modal="true"
-				aria-label={t('play.gameSummary')}
-				use:trapDialog
-			>
-				<div class="summary-head">
-					<div class="summary-title">
-						<Icon name="trophy" size={18} />
-						<strong data-testid="post-game-result">{banner}</strong>
-					</div>
-					<button
-						type="button"
-						class="btn summary-close"
-						aria-label={t('play.hideSummary')}
-						data-testid="post-game-hide"
-						onclick={() => (summaryHidden = true)}
-					>
-						<Icon name="close" size={15} />
-					</button>
-				</div>
-				{#if !plain}<div class="summary-line">
-						<span class="acc" data-testid="post-game-accuracy">
-							<Icon name="target" size={14} />
-							{t('play.accuracy', {
-								value: finished.accuracy === null ? '–' : finished.accuracy + '%'
-							})}
-						</span>
-						<div class="q-pills">
-							{#each MOVE_QUALITIES as q (q)}
-								<span
-									class="q-pill"
-									style:--c={QUALITY_INFO[q].color}
-									title={t(('quality.' + q) as MessageKey)}
-								>
-									<span class="q-pill-dot"></span>
-									<span>{summaryCounts[q]}</span>
-									<span>{t(('quality.' + q) as MessageKey)}</span>
-								</span>
-							{/each}
-						</div>
-					</div>
-				{/if}{#if !plain}<div class="summary-graph">
-						<EvalGraph
-							evals={finished.evals}
-							plies={history.length}
-							you={finished.playerSide}
-							vsComputer={finished.mode === 'bot'}
-						/>
-					</div>
-				{/if}
-				<div class="summary-actions">
-					{#if !plain}<button
-							type="button"
-							class="btn btn-primary"
-							data-testid="review-game"
-							onclick={() => {
-								if (finished) finished = { ...finished, notes: storeNotes(noteState.book) };
-								reviewing = true;
-							}}
-						>
-							<Icon name="search" size={15} />
-							<span>{t('play.reviewGame')}</span>
-						</button>{/if}
-					<button type="button" class="btn" data-testid="summary-new" onclick={newGame}>
-						<Icon name="refresh" size={15} />
-						<span>{t('play.newGame')}</span>
-					</button>
-				</div>
-			</div>
+			<ResultDialog
+				anchor={boardWrap}
+				outcome={resultOutcome}
+				title={resultTitle}
+				reason={resultReason}
+				moves={history.length}
+				accuracy={plain ? undefined : finished.accuracy}
+				talk={resultTalk}
+				mascot={page.url.searchParams.get('mascot')}
+				onreview={() => {
+					if (finished) finished = { ...finished, notes: storeNotes(noteState.book) };
+					reviewing = true;
+				}}
+				onnew={newGame}
+				onclose={() => (summaryHidden = true)}
+			/>
 		{/if}
 	</div>
 {/if}

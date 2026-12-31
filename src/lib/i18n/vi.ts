@@ -203,6 +203,11 @@ export const vi: Record<MessageKey, string> = {
 
 	'turn.side': 'Lượt {side}',
 	'turn.check': 'Chiếu!',
+	'result.kidWin': 'Bé thắng rồi!',
+	'result.kidLoss': 'Tiếc quá!',
+	'result.tie': 'Hoà nhau!',
+	'result.sideWins': '{side} thắng!',
+	'result.moves': '{count} nước',
 	'result.wins': '{side} thắng',
 	'result.draw': 'Hòa cờ',
 	'reason.checkmate': 'Chiếu hết',

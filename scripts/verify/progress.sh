@@ -44,7 +44,7 @@ browser_start progress
 	done
 	expect "post-game summary appears after checkmate" "!!document.querySelector('[data-testid=post-game]')"
 	expect "post-game summary shows accuracy" "/\d+%|–/.test(document.querySelector('[data-testid=post-game-accuracy]')?.textContent || '')"
-	expect "post-game summary draws the eval graph" "+(document.querySelector('[data-testid=post-game] [data-testid=eval-graph]')?.dataset.points || 0) >= 5"
+	expect "result dialog offers Review game and New game" "!!document.querySelector('[data-testid=post-game] [data-testid=review-game]') && !!document.querySelector('[data-testid=post-game] [data-testid=summary-new]')"
 	expect "no outer page scrollbar with post-game summary" "$NOSCROLL"
 	ab click "[data-testid=review-game]" >/dev/null 2>&1
 	ab wait "[data-testid=replay]" >/dev/null 2>&1

@@ -135,7 +135,7 @@ for _ in $(seq 1 20); do
 	sleep 0.4
 done
 expect "the fifth stone in a row ends the game" "!!document.querySelector('[data-testid=post-game]')"
-expect "the result says Black wins with five in a row" "/Đen thắng/.test(document.querySelector('[data-testid=turn]')?.textContent ?? '') && /Năm quân liên tiếp/.test(document.querySelector('[data-testid=turn]')?.textContent ?? '')"
+expect "the result says Black wins with five in a row" "/Đen thắng/.test(document.querySelector('[data-testid=turn]')?.textContent ?? '') && /5 quân liên tiếp/.test(document.querySelector('[data-testid=turn]')?.textContent ?? '')"
 sleep 1.5
 ab screenshot "/tmp/kc59/shots/desktop-win.png" >/dev/null 2>&1 || true
 ab set viewport 820 1180 >/dev/null 2>&1

@@ -26,7 +26,7 @@
 	} from '#lib/analytics/analytics.js';
 	import { LEVELS } from '#lib/engine/levels.js';
 	import { replayFrames } from '#lib/analytics/analytics.js';
-	import type { EvalPoint } from '#lib/analytics/analytics.js';
+	import type { EvalPoint, MoveQuality } from '#lib/analytics/analytics.js';
 	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { i18n, t, tParts, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
@@ -177,14 +177,6 @@
 			.sort((a, b) => a.ply - b.ply);
 	});
 	const marked = $derived(picked ? (picked.evals.find((e) => e.ply === markPly) ?? null) : null);
-	function moveLabel(ply: number) {
-		const f = pickedFrames[ply];
-		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
-		const name = f?.label || (uci ? '(' + uci + ')' : '');
-		const black = f ? f.side === 'b' : ply % 2 === 0;
-		if (!name) return t('chart.moveN', { n: Math.ceil(ply / 2) });
-		return Math.ceil(ply / 2) + (black ? '… ' : '. ') + name;
-	}
 	function moveData(ply: number, alternative?: string): MoveData {
 		const f = pickedFrames[ply];
 		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
@@ -194,6 +186,19 @@
 			return { label: t('chart.moveN', { n: Math.ceil(ply / 2) }), quality, selectPly: ply };
 		return numberedMove(name, ply, f?.side, quality, alternative ? undefined : ply);
 	}
+	const movesByQuality = $derived.by(() => {
+		const grouped: Record<MoveQuality, MoveData[]> = {
+			best: [],
+			good: [],
+			inaccuracy: [],
+			mistake: [],
+			blunder: []
+		};
+		for (const e of [...(picked?.evals ?? [])].sort((a, b) => a.ply - b.ply)) {
+			if (e?.quality) grouped[e.quality].push(moveData(e.ply));
+		}
+		return grouped;
+	});
 	function storyMove(key: 'chart.turned' | 'chart.slips', ply: number): TextPart[] {
 		return tParts(key, { move: moveData(ply) });
 	}
@@ -481,7 +486,7 @@
 								{t('progress.backToTrend')}
 							</button>
 						</div>
-						<p class="story" data-testid="chart-story">
+						<p class="story-text" data-testid="chart-story">
 							<MoveText parts={story} onselect={(ply: number) => (markPly = ply)} />
 						</p>
 						<div class="chart-box game-chart">
@@ -504,37 +509,43 @@
 								onmarker={(ply: number) => (markPly = ply)}
 							/>
 						</div>
-						<div class="legend">
-							<span class="acc">
-								<Icon name="target" size={13} />
-								{t('progress.accuracy')}: {picked.accuracy === null ? '–' : picked.accuracy + '%'}
-							</span>
-							{#each MOVE_QUALITIES as q (q)}
-								<span class="q-pill" style:--c={QUALITY_INFO[q].color}>
-									<span class="q-pill-dot"></span>
-									{picked.moveCounts[q]}
-									{t(('quality.' + q) as 'quality.best')}
-								</span>
-							{/each}
-						</div>
-						{#if mistakes.length}
-							<ul class="mistakes" data-testid="chart-mistakes">
-								{#each mistakes as m (m.ply)}
-									<li>
-										<button
-											type="button"
-											class:on={markPly === m.ply}
-											onclick={() => (markPly = m.ply)}
-										>
-											<span class="q-pill-dot" style:--c={QUALITY_INFO[m.quality!].color}></span>
-											{moveLabel(m.ply)} · {t(('quality.' + m.quality) as 'quality.best')}
-										</button>
-									</li>
+						<div class="review-stats" data-testid="review-stats">
+							<div class="review-grid">
+								<div class="review-tile" data-testid="review-accuracy">
+									<div class="tile-head">
+										<Icon name="target" size={14} />
+										<span>{t('progress.accuracy')}</span>
+									</div>
+									<strong class="tile-accuracy">
+										{picked.accuracy === null ? '–' : picked.accuracy + '%'}
+									</strong>
+								</div>
+								{#each MOVE_QUALITIES as q (q)}
+									{@const count = picked.moveCounts[q] ?? 0}
+									<div
+										class={['review-tile', { quiet: count === 0 }]}
+										data-testid={'review-quality-' + q}
+									>
+										<div class="tile-head">
+											<span class="tile-dot" style:--c={QUALITY_INFO[q].color}></span>
+											<span>{t(('quality.' + q) as 'quality.best')}</span>
+											<span class="tile-count">{count}</span>
+										</div>
+										{#if movesByQuality[q].length}
+											<div class="tile-moves">
+												{#each movesByQuality[q] as m (m.ply)}
+													<MoveBadge
+														move={m}
+														selected={markPly === m.ply}
+														onselect={(ply: number) => (markPly = ply)}
+													/>
+												{/each}
+											</div>
+										{/if}
+									</div>
 								{/each}
-							</ul>
-						{:else if picked.evals.some((e) => e.quality)}
-							<p class="muted small-note">{t('chart.noMistakes')}</p>
-						{/if}
+							</div>
+						</div>
 						{#if marked}
 							<div class="mark-detail" data-testid="chart-detail">
 								<p>
@@ -1209,30 +1220,6 @@
 		flex-wrap: wrap;
 		margin-top: 8px;
 	}
-	.acc {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		font-weight: 800;
-		font-size: 13px;
-	}
-	.q-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 2px 7px;
-		border-radius: 4px;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		font-size: 12px;
-		font-weight: 800;
-	}
-	.q-pill-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--c);
-	}
 	.segmented.mini button {
 		min-height: 30px;
 		padding: 0 10px;
@@ -1685,47 +1672,79 @@
 		fill: var(--muted);
 		text-anchor: end;
 	}
-	.chart-caption,
-	.small-note {
+	.chart-caption {
 		margin: 6px 0 0;
 		font-size: 12.5px;
 	}
-	.story {
+	.story-text {
 		margin: 0 0 8px;
 		font-size: 13.5px;
 		font-weight: 600;
 	}
-	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-		margin-top: 8px;
+	.review-stats {
+		container-type: inline-size;
+		flex: none;
+		margin-top: 12px;
 	}
-	.mistakes {
-		list-style: none;
-		margin: 8px 0 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+	.review-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-auto-rows: 1fr;
+		gap: 8px;
 	}
-	.mistakes button {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		min-height: 28px;
-		padding: 0 8px;
-		border-radius: 6px;
+	.review-tile {
+		min-width: 0;
+		padding: 10px 12px;
 		border: 1px solid var(--border);
+		border-radius: 8px;
 		background: var(--surface-2);
-		font-size: 12.5px;
-		font-weight: 700;
-		cursor: pointer;
-		color: inherit;
+		font-size: 13px;
+		color: var(--text);
 	}
-	.mistakes button.on {
-		border-color: var(--accent);
+	.tile-head {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-weight: 700;
+	}
+	.tile-dot {
+		width: 8px;
+		height: 8px;
+		flex: none;
+		border-radius: 50%;
+		background: var(--c);
+	}
+	.tile-count {
+		margin-left: auto;
+		padding-left: 6px;
+		font-variant-numeric: tabular-nums;
+	}
+	.tile-accuracy {
+		display: block;
+		margin-top: 4px;
+		font-size: 28px;
+		line-height: 1.15;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.tile-moves {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 4px;
+		margin-top: 8px;
+		line-height: 1.4;
+	}
+	.review-tile.quiet {
+		background: transparent;
+		color: var(--muted);
+	}
+	.review-tile.quiet .tile-dot {
+		opacity: 0.5;
+	}
+	@container (max-width: 420px) {
+		.review-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	.mark-detail {
 		margin-top: 8px;
@@ -1804,13 +1823,44 @@
 		background: var(--surface-2);
 	}
 	@media (max-width: 899px) {
-		.chart {
-			display: flex;
-		}
 		.progress {
-			height: auto;
+			flex: 1;
+			min-height: 0;
+			height: 100%;
+			overflow-x: hidden;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			-webkit-overflow-scrolling: touch;
+			grid-template-rows: none;
+			grid-auto-rows: max-content;
+			align-content: start;
+		}
+		.progress.guest {
+			grid-template-rows: minmax(0, 1fr);
+			align-content: normal;
+		}
+		.progress.fresh {
+			grid-template-rows: minmax(min-content, 1fr) auto;
+			align-content: normal;
+		}
+		.chart,
+		.progress.story .chart {
+			display: flex;
+			grid-row: 3;
 			overflow: visible;
-			grid-template-rows: auto;
+		}
+		.progress.story .chart {
+			grid-row: 2;
+		}
+		.games {
+			grid-row: 4;
+		}
+		.progress.story .games {
+			grid-row: 3;
+		}
+		.game-list {
+			overflow: visible;
+			flex: none;
 		}
 		.game-chart {
 			height: 150px;

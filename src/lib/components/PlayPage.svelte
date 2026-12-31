@@ -52,7 +52,7 @@
 	import { db, type OngoingGame } from '#lib/db.js';
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
-	import type { GameAdapter, PlayedMove, Side } from '#lib/game/types.js';
+	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
 	import {
 		addVariationMove,
 		formatPvFromMoves,
@@ -80,6 +80,13 @@
 	} from '#lib/analytics/analytics.js';
 	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
 	import { getLevel } from '#lib/engine/levels.js';
+	import {
+		HUMAN_MULTI_PV,
+		START_MEMORY,
+		pickHumanMove,
+		type HumanMemory,
+		type Mood
+	} from '#lib/engine/human.js';
 	import { hangingPieces } from '#lib/engine/threats.js';
 	import {
 		coachHintOptions,
@@ -199,6 +206,15 @@
 	let beatenLevels = $state<number[]>([]);
 
 	let thinking = $state(false);
+	let botMemory = $state<HumanMemory>({ ...START_MEMORY });
+	const MOOD_ICON: Record<Mood, string> = { focused: '😎', careless: '😴', inspired: '🔥' };
+	const moodLabel = $derived(
+		botMemory.mood === 'careless'
+			? t('play.moodCareless')
+			: botMemory.mood === 'inspired'
+				? t('play.moodInspired')
+				: t('play.moodFocused')
+	);
 	let engineNote = $state(false);
 	let engineStatus = $state<Partial<Record<GameType, EngineStatus>>>({});
 	let evalScore = $state<Score | null>(null);
@@ -826,6 +842,7 @@
 		thinkingArrow = null;
 		hintTip = null;
 		judgements = [];
+		botMemory = { ...START_MEMORY };
 		evals = [{ ply: 0, cp: 0 }];
 		pending = [];
 		finished = null;
@@ -961,11 +978,45 @@
 		try {
 			const engine = await engineFor(game.gameType);
 			const preset = getLevel(level);
-			await engine.setDifficulty(level);
-			let uci = await engine.bestMove(fen, preset.movetimeMs, makeThinkingHandler(mine));
+			let uci: string | null;
+			let legal: MoveOption[];
+			if (config.human) {
+				// Full-strength MultiPV at the level's depth/time, then a human-like pick among the candidates.
+				const a = await engine.analyzeStrong(fen, {
+					depth: preset.depth,
+					movetimeMs: preset.movetimeMs,
+					multiPV: HUMAN_MULTI_PV,
+					onInfo: makeThinkingHandler(mine)
+				});
+				if (mine !== epoch || game.fen() !== fen) return;
+				legal = game.legalMoves();
+				const candidates = a.lines
+					.filter((l) => legal.some((m) => m.uci === l.move))
+					.map((l) => ({ move: l.move, score: l.score }));
+				if (candidates.length === 0 && a.bestMove) {
+					candidates.push({ move: a.bestMove, score: a.score });
+				}
+				const prev = game.history().at(-1);
+				const pick = pickHumanMove(candidates, {
+					level,
+					memory: botMemory,
+					lastMove: prev ? { to: prev.to, captured: !!prev.captured } : null,
+					legal
+				});
+				uci = pick?.move ?? a.bestMove;
+				if (pick) botMemory = pick.memory;
+			} else {
+				await engine.setDifficulty(level);
+				uci = await engine.bestMove(fen, preset.movetimeMs, makeThinkingHandler(mine));
+			}
 			if (mine !== epoch || game.fen() !== fen) return;
-			const legal = game.legalMoves();
-			if (preset.slipChance > 0 && legal.length > 1 && Math.random() < preset.slipChance) {
+			legal ??= game.legalMoves();
+			if (
+				!config.human &&
+				preset.slipChance > 0 &&
+				legal.length > 1 &&
+				Math.random() < preset.slipChance
+			) {
 				const others = legal.filter((m) => m.uci !== uci);
 				if (others.length) {
 					uci = others[Math.floor(Math.random() * others.length)].uci;
@@ -1433,6 +1484,18 @@
 										? botName(currentBot.level)
 										: t('play.player2', { side: sideName(topSide) })}
 								</strong>
+								{#if mode === 'bot' && config.human}
+									<span
+										class="bot-mood"
+										data-testid="bot-mood"
+										data-mood={botMemory.mood}
+										role="img"
+										aria-label={moodLabel}
+										title={moodLabel}
+									>
+										{MOOD_ICON[botMemory.mood]}
+									</span>
+								{/if}
 							</div>
 							<div class="strip-sub-row">
 								{#if mode === 'bot'}
@@ -2398,6 +2461,12 @@
 		flex-wrap: nowrap;
 	}
 
+	.bot-mood {
+		flex: none;
+		font-size: 16px;
+		line-height: 1;
+		cursor: help;
+	}
 	.strip-name-row {
 		display: flex;
 		align-items: center;

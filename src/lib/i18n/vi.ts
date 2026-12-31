@@ -239,6 +239,11 @@ export const vi: Record<MessageKey, string> = {
 	'opp.hotseatText':
 		'Luân phiên chơi với Ba, anh chị em hoặc bạn bè trên cùng một máy. Đi lại, gợi ý và tô sáng đe dọa luôn sẵn sàng khi bạn cần!',
 	'opp.cancel': 'Hủy',
+	'opp.human': 'Chơi như người',
+	'opp.humanTitle': 'Máy chơi lúc hay lúc dở giống người: khi tập trung, khi lơ đễnh',
+	'play.moodFocused': 'Tập trung',
+	'play.moodCareless': 'Hơi lơ đễnh',
+	'play.moodInspired': 'Lóe sáng!',
 	'opp.start': 'Bắt đầu',
 
 	'vi.title': 'Ý tưởng của máy · {move}',

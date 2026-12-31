@@ -32,6 +32,7 @@ export interface Config {
 	scheme: ColorMode;
 	updates: UpdateMode;
 	annotate: boolean;
+	human: boolean;
 }
 
 export type ConfigKey = keyof Config;
@@ -53,7 +54,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'lang',
 	'scheme',
 	'updates',
-	'annotate'
+	'annotate',
+	'human'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -85,7 +87,8 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	lang: pick(isLocale),
 	scheme: pick(isColorMode),
 	updates: pick(isUpdateMode),
-	annotate: bool
+	annotate: bool,
+	human: bool
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

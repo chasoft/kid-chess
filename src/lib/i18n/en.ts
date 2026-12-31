@@ -238,6 +238,12 @@ export const en = {
 		'Take turns playing with Dad, a sibling, or a friend on the same device. Undo, hints, and threat highlights are available whenever you want!',
 	'opp.cancel': 'Cancel',
 	'opp.start': 'Start Game',
+	'opp.human': 'Play like a human',
+	'opp.humanTitle':
+		'The computer plays a bit unevenly, like a person: sometimes sharp, sometimes careless',
+	'play.moodFocused': 'Focused',
+	'play.moodCareless': 'A bit careless',
+	'play.moodInspired': 'Inspired!',
 
 	'vi.title': "Computer's idea · {move}",
 	'vi.dialog': "Computer's idea and variations",

@@ -1960,10 +1960,16 @@
 		.progress[data-section='recent'] > [data-testid='saved-games'] {
 			display: flex;
 			flex-direction: column;
-			flex: 1;
+			flex: 1 1 0;
 			min-height: 0;
-			overflow-y: auto;
+			overflow-x: hidden;
+			overflow-y: scroll;
+			scrollbar-gutter: stable;
 			overscroll-behavior: contain;
+			-webkit-overflow-scrolling: touch;
+		}
+		.progress[data-section] > .card > * {
+			flex-shrink: 0;
 		}
 		.progress.story[data-section='road'] > [data-testid='beat-dad'] {
 			display: none;

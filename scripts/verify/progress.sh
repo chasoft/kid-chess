@@ -124,6 +124,24 @@ browser_start progress
 	ab wait "[data-testid=progress-tabs]" >/dev/null 2>&1
 	sleep 0.6
 	expect "section=road persists across reload" "location.search.includes('section=road') && document.querySelector('[data-testid=progress-page]').dataset.section === 'road' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none'"
+
+	# Long tab content must scroll inside the selected panel, with the tab bar staying put.
+	for vp in "390 844" "360 740"; do
+		ab set viewport $vp >/dev/null 2>&1; sleep 0.5
+		ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
+		expect "road tab overflows and is the scroll container (${vp% *})" "(() => { const road=document.querySelector('[data-testid=beat-dad]'); const tabs=document.querySelector('[data-testid=progress-tabs]'); const oy=getComputedStyle(road).overflowY; return road.scrollHeight > road.clientHeight && (oy === 'auto' || oy === 'scroll') && tabs.getBoundingClientRect().bottom <= road.getBoundingClientRect().top + 1; })()"
+		ab eval "document.querySelector('[data-testid=beat-dad]').scrollTop = 0" >/dev/null 2>&1
+		ab eval "document.querySelector('[data-testid=beat-dad]').scrollTop = 9999" >/dev/null 2>&1
+		sleep 0.2
+		expect "road tab scrolls and reveals the Go row (${vp% *})" "(() => { const road=document.querySelector('[data-testid=beat-dad]'); const go=document.querySelector('[data-testid=ladder-go]'); const rr=road.getBoundingClientRect(); const gr=go.getBoundingClientRect(); return road.scrollTop > 0 && gr.top >= rr.top - 1 && gr.bottom <= rr.bottom + 1; })()"
+		for tab in training chart recent; do
+			ab click "[data-testid=progress-tab-$tab]" >/dev/null 2>&1; sleep 0.3
+			expect "$tab tab panel can scroll when content is long (${vp% *})" "(() => { const map={training:'progress-stats',chart:'progress-chart',recent:'saved-games'}; const el=document.querySelector('[data-testid='+map['$tab']+']'); const oy=getComputedStyle(el).overflowY; const before=el.scrollTop; el.scrollTop=9999; const moved=el.scrollHeight <= el.clientHeight || el.scrollTop > before || el.scrollTop > 0; el.scrollTop=0; return (oy === 'auto' || oy === 'scroll') && getComputedStyle(el).minHeight === '0px' && moved; })()"
+		done
+	done
+	ab set viewport 390 844 >/dev/null 2>&1; sleep 0.4
+	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.3
+
 	expect "no outer page scrollbar on narrow progress tabs" "$NOSCROLL"
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.5
 	expect "desktop progress hides section tabs" "getComputedStyle(document.querySelector('[data-testid=progress-tabs]')).display === 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display !== 'none'"

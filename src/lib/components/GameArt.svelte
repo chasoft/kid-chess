@@ -4,7 +4,7 @@
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import type { GameType } from '#lib/types.js';
 
-	let { game }: { game: GameType } = $props();
+	let { game, fill = false }: { game: GameType; fill?: boolean } = $props();
 
 	const chessUrl = (key: string) =>
 		'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(config.pieces, key) ?? '');
@@ -46,7 +46,7 @@
 	];
 </script>
 
-<span class={['art', game]} aria-hidden="true">
+<span class={['art', game, { fill }]} aria-hidden="true">
 	{#if game === 'chess'}
 		<span class="board chess-board">
 			{#each chessPieces as p, i (i)}
@@ -101,6 +101,10 @@
 		position: absolute;
 		inset: 4%;
 		border-radius: 4px;
+	}
+	.art.fill .board {
+		inset: 0;
+		border-radius: 0;
 	}
 	.chess-board {
 		background:

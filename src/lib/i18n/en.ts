@@ -32,6 +32,8 @@ export const en = {
 	'chooser.jieqiTag': 'Face-down pieces that flip on their first move',
 	'chooser.gomokuTag': 'Five stones in a row on a 15×15 board',
 	'chooser.view': 'View',
+	'chooser.gridShort': 'Grid',
+	'chooser.listShort': 'List',
 	'chooser.gridView': 'Grid view',
 	'chooser.listView': 'List view',
 	'chooser.prevPage': 'Previous games',

@@ -6,6 +6,7 @@
 	import BotAvatar from './BotAvatar.svelte';
 	import Icon from './Icon.svelte';
 	import { trapDialog } from '#lib/dialog.js';
+	import { config, setConfig } from '#lib/url-config.svelte.js';
 
 	type Mode = 'bot' | 'hotseat';
 	type SideChoice = Side | 'random';
@@ -180,6 +181,16 @@
 							</button>
 						</div>
 					</div>
+
+					<label class="human-toggle" title={t('opp.humanTitle')}>
+						<input
+							type="checkbox"
+							data-testid="human-toggle"
+							checked={config.human}
+							onchange={(e) => void setConfig({ human: e.currentTarget.checked })}
+						/>
+						<span>{t('opp.human')}</span>
+					</label>
 				{:else}
 					<div class="hotseat-card">
 						<BotAvatar variant="hotseat" size={56} />
@@ -365,6 +376,20 @@
 		align-items: center;
 		gap: 12px;
 		flex-wrap: wrap;
+	}
+	.human-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 12px;
+		font-size: 14px;
+		font-weight: 650;
+		cursor: pointer;
+	}
+	.human-toggle input {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--accent);
 	}
 	.side-label {
 		font-weight: 700;

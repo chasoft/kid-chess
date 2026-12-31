@@ -67,6 +67,9 @@ export const config: Config = {
 	},
 	get annotate() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).annotate;
+	},
+	get human() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).human;
 	}
 };
 

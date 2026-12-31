@@ -63,7 +63,7 @@ ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 sleep 1
 unlock
-expect "Gomoku coordinates follow the cell size threshold" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'gomoku' && (d.stoneLabels === 'true') === (+d.cell >= 28); })()"
+expect "Gomoku coordinates follow the cell size threshold" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'gomoku' && (d.stoneLabels === 'true') === (+d.cell >= 34); })()"
 
 tap_point h7
 wait_plies 2

@@ -216,6 +216,8 @@
 								type="button"
 								class="tile"
 								data-testid={'choose-' + g.type}
+								style="--game-light: {gameInfo(g.type).color}; --game-dark: {gameInfo(g.type)
+									.colorDark}"
 								onclick={() => pick(g.type)}
 							>
 								<span class="tile-art"><GameArt game={g.type} fill /></span>
@@ -277,6 +279,8 @@
 							type="button"
 							class="row"
 							data-testid={'choose-' + g.type}
+							style="--game-light: {gameInfo(g.type).color}; --game-dark: {gameInfo(g.type)
+								.colorDark}"
 							onclick={() => pick(g.type)}
 						>
 							<span class="row-art"><GameArt game={g.type} /></span>
@@ -408,16 +412,30 @@
 	.tile:hover {
 		box-shadow: var(--shadow-lg);
 	}
+	.tile,
+	.row {
+		--game-color: var(--game-light);
+	}
+	:global(html[data-resolved-mode='dark']) .tile,
+	:global(html[data-resolved-mode='dark']) .row {
+		--game-color: var(--game-dark);
+	}
 	@media (hover: hover) {
 		.tile,
 		.row {
 			transition:
 				opacity 150ms ease,
-				box-shadow 0.16s ease;
+				box-shadow 150ms ease;
 		}
 		.grid:has(.tile:is(:hover, :focus-visible)) .tile:not(:hover):not(:focus-visible),
 		.list:has(.row:is(:hover, :focus-visible)) .row:not(:hover):not(:focus-visible) {
 			opacity: 0.7;
+		}
+		.tile:hover,
+		.tile:focus-visible,
+		.row:hover,
+		.row:focus-visible {
+			box-shadow: 0 0 0 3px var(--game-color);
 		}
 	}
 	.tile:active {

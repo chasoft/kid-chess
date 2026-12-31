@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { version } from '$app/env';
 	import { pwa } from '#lib/pwa.svelte.js';
-	import { config } from '#lib/url-config.svelte.js';
+	import { config, setConfig } from '#lib/url-config.svelte.js';
+	import { app } from '#lib/app.svelte.js';
+	import FlagIcon from '#lib/components/FlagIcon.svelte';
 	import { t, i18n } from '#lib/i18n/index.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import { versionDiff } from '#lib/version-diff.js';
@@ -17,6 +19,13 @@
 
 	function later() {
 		open = false;
+	}
+
+	function switchLanguage() {
+		const next = i18n.locale === 'vi' ? 'en' : 'vi';
+		void setConfig({ lang: next });
+		const id = app.active?.id;
+		if (id) void app.update(id, { locale: next });
 	}
 
 	function onWindow(event: PointerEvent) {
@@ -100,6 +109,16 @@
 						<path d="m20.2 1 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="#ffffff" />
 					</svg>
 					<p class="title">{t('update.availableTitle')}</p>
+					<button
+						type="button"
+						class="lang-toggle"
+						data-testid="update-language"
+						aria-label={i18n.locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+						title={i18n.locale === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+						onclick={switchLanguage}
+					>
+						<FlagIcon locale={i18n.locale} size={17} />
+					</button>
 				</div>
 				<div class="popover-body">
 					<div class="versions">
@@ -289,6 +308,22 @@
 		padding: 14px 16px;
 		background: color-mix(in srgb, #c2410c 16%, var(--surface));
 		border-bottom: 1px solid color-mix(in srgb, #c2410c 22%, var(--border));
+	}
+	.lang-toggle {
+		margin-left: auto;
+		width: 36px;
+		height: 36px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		border-radius: 6px;
+	}
+	.lang-toggle :global(.flag) {
+		border-radius: 4px;
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
 	}
 	.gift {
 		display: block;

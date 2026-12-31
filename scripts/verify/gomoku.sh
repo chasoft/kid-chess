@@ -38,10 +38,29 @@ expect "Gomoku hides the eval bar, threats and think" "!document.querySelector('
 expect "Gomoku hides the xiangqi piece guide" "!document.querySelector('[data-testid=xiangqi-legend]')"
 expect "the kid plays Black first" "document.querySelector('[data-testid=turn]')?.textContent.includes('Đen')"
 
+hover_point() { # hover an unflipped Gomoku intersection
+	local kind=mouse
+	if [ "$#" -ge 2 ]; then kind="$2"; fi
+	ab eval "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const r=c.getBoundingClientRect(),d=c.dataset; const sq='$1'; const f='abcdefghijklmno'.indexOf(sq[0]),rank=+sq.slice(1); const size=+d.pad*2+14*+d.cell; c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'$kind',clientX:r.left+(+d.pad+f*+d.cell)*r.width/size,clientY:r.top+(+d.pad+(14-rank)*+d.cell)*r.height/size})); })()" >/dev/null 2>&1
+}
+hover_point h7
+expect "mouse hover previews the current black stone" "document.querySelector('[data-testid=board-canvas]').dataset.stoneGhost === 'h7:w'"
+hover_point i7
+expect "hover preview follows the mouse" "document.querySelector('[data-testid=board-canvas]').dataset.stoneGhost === 'i7:w'"
+hover_point i7 touch
+expect "touch does not show a hover preview" "!document.querySelector('[data-testid=board-canvas]').dataset.stoneGhost"
+hover_point h7
+ab eval "document.querySelector('[data-testid=board-canvas]').dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse'}))" >/dev/null 2>&1
+expect "leaving the board hides the hover preview" "!document.querySelector('[data-testid=board-canvas]').dataset.stoneGhost"
+expect "Gomoku coordinates follow the cell size threshold" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return (d.stoneLabels === 'true') === (+d.cell >= 28); })()"
+
 tap_point h7
 wait_plies 2
 expect "a tap places a stone and Rapfi replies" "$PLIES === 2"
 echo "info: moves $(ab eval "$HIST" 2>&1 | tail -n 1)"
+hover_point h7
+expect "occupied intersection has no hover preview" "!document.querySelector('[data-testid=board-canvas]').dataset.stoneGhost"
+
 tap_point h7
 sleep 0.4
 expect "tapping an occupied intersection does nothing" "$PLIES === 2"
@@ -114,6 +133,8 @@ ab screenshot "/tmp/kc59/shots/ipad-portrait-win.png" >/dev/null 2>&1 || true
 ab set viewport 1280 800 >/dev/null 2>&1
 sleep 0.8
 
+ab click "[data-testid=post-game-hide]" >/dev/null 2>&1
+sleep 0.3
 ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
 ab wait "[data-testid=saved-games]" >/dev/null 2>&1
 sleep 0.6

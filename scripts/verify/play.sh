@@ -565,6 +565,19 @@ PY
 	expect "tap moves in xiangqi" "document.querySelector('[data-testid=move-history]').textContent.includes('兵九进一')"
 
 
+	ab open "$BASE/?game=chess&play=local&lang=vi" >/dev/null 2>&1
+	sleep 0.6
+	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
+	ab wait "[data-testid=board-host]" >/dev/null 2>&1
+	ab eval "(() => { const b=document.querySelector('[data-testid=board-host]'); const r=b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+r.height/2})); })()" >/dev/null
+	sleep 0.3
+	ab click "[data-testid=quick-piece-style-merida]" >/dev/null 2>&1
+	sleep 0.4
+	expect "right-click opens the board style popover and a piece choice updates the URL" "!!document.querySelector('[data-testid=style-popover]') && !!document.querySelector('[data-testid=quick-chess-pieces]') && !!document.querySelector('[data-testid=quick-theme]') && location.search.includes('pieces=merida')"
+	ab press Escape >/dev/null
+	sleep 0.3
+	expect "Escape closes the board style popover" "!document.querySelector('[data-testid=style-popover]')"
+
 	axe_pages "chess|/?game=chess&play=local&lang=vi" "xiangqi|/?game=xiangqi&play=local&lang=vi" "chooser|/?choose=1&lang=vi"
 	browser_end
 

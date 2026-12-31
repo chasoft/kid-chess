@@ -2,6 +2,7 @@
 	import EngineDetails from '#lib/components/EngineDetails.svelte';
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
+	import { chooseAppearance } from '#lib/appearance.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -27,14 +28,6 @@
 	let chooserReset = $state(false);
 
 	/** Write config to the URL, and remember it on the active profile as the fallback. */
-	function choose(
-		patch: Parameters<typeof setConfig>[0],
-		persist: (id: string) => Promise<unknown>
-	) {
-		void setConfig(patch);
-		const id = app.active?.id;
-		if (id) void persist(id);
-	}
 	const MODE_ICONS: Record<(typeof COLOR_MODES)[number], IconName> = {
 		light: 'sun',
 		dark: 'moon',
@@ -140,7 +133,7 @@
 									data-testid="locale-{loc.id}"
 									lang={loc.id}
 									onclick={() =>
-										choose({ lang: loc.id }, (id) => app.update(id, { locale: loc.id }))}
+										chooseAppearance({ lang: loc.id }, (id) => app.update(id, { locale: loc.id }))}
 								>
 									<FlagIcon locale={loc.id} />
 									<span>{loc.label}</span>
@@ -163,7 +156,7 @@
 								class="btn"
 								aria-pressed={sound}
 								data-testid="sound-toggle"
-								onclick={() => choose({ sound: !sound }, () => app.setSound(!sound))}
+								onclick={() => chooseAppearance({ sound: !sound }, () => app.setSound(!sound))}
 							>
 								<Icon name={sound ? 'volume' : 'volume-x'} size={16} />
 								<span>{sound ? t('settings.soundOn') : t('settings.soundOff')}</span>
@@ -298,7 +291,7 @@
 									aria-pressed={config.scheme === mode}
 									data-testid="color-mode-{mode}"
 									onclick={() =>
-										choose({ scheme: mode }, (id) => app.update(id, { colorMode: mode }))}
+										chooseAppearance({ scheme: mode }, (id) => app.update(id, { colorMode: mode }))}
 								>
 									<Icon name={MODE_ICONS[mode]} size={16} />
 									<span>{t(`settings.${mode}`)}</span>
@@ -324,7 +317,9 @@
 									aria-pressed={config.theme === theme.id}
 									data-testid="theme-{theme.id}"
 									onclick={() =>
-										choose({ theme: theme.id }, (id) => app.update(id, { theme: theme.id }))}
+										chooseAppearance({ theme: theme.id }, (id) =>
+											app.update(id, { theme: theme.id })
+										)}
 								>
 									<span class="swatches" aria-hidden="true">
 										{#each theme.swatches as color (color)}
@@ -355,7 +350,9 @@
 									aria-pressed={config.pieces === style.id}
 									data-testid="piece-style-{style.id}"
 									onclick={() =>
-										choose({ pieces: style.id }, (id) => app.update(id, { pieceStyle: style.id }))}
+										chooseAppearance({ pieces: style.id }, (id) =>
+											app.update(id, { pieceStyle: style.id })
+										)}
 								>
 									<span class="piece-preview" aria-hidden="true">
 										{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
@@ -392,7 +389,7 @@
 									aria-pressed={config.xqpieces === style.id}
 									data-testid="xiangqi-piece-style-{style.id}"
 									onclick={() =>
-										choose({ xqpieces: style.id }, (id) =>
+										chooseAppearance({ xqpieces: style.id }, (id) =>
 											app.update(id, { xiangqiPieceStyle: style.id })
 										)}
 								>
@@ -427,7 +424,7 @@
 									aria-pressed={config.xqboard === style.id}
 									data-testid="xiangqi-board-style-{style.id}"
 									onclick={() =>
-										choose({ xqboard: style.id }, (id) =>
+										chooseAppearance({ xqboard: style.id }, (id) =>
 											app.update(id, { xiangqiBoardStyle: style.id })
 										)}
 								>

@@ -1,0 +1,262 @@
+<script lang="ts">
+	import { app } from '#lib/app.svelte.js';
+	import { chooseAppearance } from '#lib/appearance.js';
+	import { config } from '#lib/url-config.svelte.js';
+	import { PIECE_STYLES } from '#lib/board/pieces.js';
+	import { pieceSvg } from '#lib/board/piece-art.js';
+	import {
+		XIANGQI_BOARD_STYLES,
+		XIANGQI_PIECE_STYLES,
+		xiangqiPieceDataUrl
+	} from '#lib/board/xiangqi-styles.js';
+	import Icon from '#lib/components/Icon.svelte';
+	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
+	import { THEMES } from '#lib/themes.js';
+	import { t, tDynamic } from '#lib/i18n/index.svelte.js';
+	import type { GameType } from '#lib/types.js';
+
+	let { game }: { game: GameType } = $props();
+
+	const xiangqiLike = $derived(game === 'xiangqi' || game === 'jieqi');
+	const previewPieces = [
+		['w', 'k'],
+		['w', 'c'],
+		['b', 'n'],
+		['b', 'r']
+	] as const;
+</script>
+
+{#if game === 'chess'}
+	<section class="style-group" data-testid="quick-chess-pieces">
+		<h3>{t('settings.chessPieces')}</h3>
+		<div class="tile-grid">
+			{#each PIECE_STYLES as style (style.id)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.pieces === style.id}
+					data-testid="quick-piece-style-{style.id}"
+					onclick={() =>
+						chooseAppearance({ pieces: style.id }, (id) =>
+							app.update(id, { pieceStyle: style.id })
+						)}
+				>
+					<span class="piece-preview" aria-hidden="true">
+						{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
+							<span class={['piece-cell', { dark: i % 2 === 1 }]}>
+								<img
+									src={'data:image/svg+xml;charset=utf-8,' +
+										encodeURIComponent(pieceSvg(style.id, key) ?? '')}
+									alt=""
+								/>
+							</span>
+						{/each}
+					</span>
+					<span class="tile-name">
+						{tDynamic('pieces.' + style.id + '.name')}
+						{#if config.pieces === style.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if xiangqiLike}
+	<section class="style-group" data-testid="quick-xiangqi-pieces">
+		<h3>{t('settings.xiangqiPieces')}</h3>
+		<div class="tile-grid">
+			{#each XIANGQI_PIECE_STYLES as style (style.id)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.xqpieces === style.id}
+					data-testid="quick-xiangqi-piece-style-{style.id}"
+					onclick={() =>
+						chooseAppearance({ xqpieces: style.id }, (id) =>
+							app.update(id, { xiangqiPieceStyle: style.id })
+						)}
+				>
+					<span class="xq-strip" aria-hidden="true">
+						{#each previewPieces as [side, role] (side + role)}
+							<span class="xq-spot">
+								<img src={xiangqiPieceDataUrl(style.id, side, role)} alt="" />
+							</span>
+						{/each}
+					</span>
+					<span class="tile-name">
+						{tDynamic('xqPieces.' + style.id + '.name')}
+						{#if config.xqpieces === style.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+	<section class="style-group" data-testid="quick-xiangqi-board">
+		<h3>{t('settings.xiangqiBoard')}</h3>
+		<div class="tile-grid">
+			{#each XIANGQI_BOARD_STYLES as style (style.id)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.xqboard === style.id}
+					data-testid="quick-xiangqi-board-style-{style.id}"
+					onclick={() =>
+						chooseAppearance({ xqboard: style.id }, (id) =>
+							app.update(id, { xiangqiBoardStyle: style.id })
+						)}
+				>
+					<span class="board-preview" aria-hidden="true">
+						<XiangqiBoardPreview boardStyle={style.id} pieceStyle={config.xqpieces} />
+					</span>
+					<span class="tile-name">
+						{tDynamic('xqBoard.' + style.id + '.name')}
+						{#if config.xqboard === style.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+<section class="style-group" data-testid="quick-theme">
+	<h3>{t('settings.theme')}</h3>
+	<div class="tile-grid">
+		{#each THEMES as theme (theme.id)}
+			<button
+				type="button"
+				class="tile"
+				aria-pressed={config.theme === theme.id}
+				data-testid="quick-theme-{theme.id}"
+				onclick={() =>
+					chooseAppearance({ theme: theme.id }, (id) => app.update(id, { theme: theme.id }))}
+			>
+				<span class="swatches" aria-hidden="true">
+					{#each theme.swatches as color (color)}
+						<span style="background: {color}"></span>
+					{/each}
+				</span>
+				<span class="tile-name">
+					{tDynamic('theme.' + theme.id + '.name')}
+					{#if config.theme === theme.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+				</span>
+			</button>
+		{/each}
+	</div>
+</section>
+
+<style>
+	.style-group {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	h3 {
+		margin: 0;
+		font-size: 12px;
+		font-weight: 800;
+		color: var(--muted);
+	}
+	.tile-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+		gap: 6px;
+	}
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		padding: 6px;
+		border-radius: 6px;
+		border: 1.5px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		text-align: left;
+		font: inherit;
+	}
+	.tile[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--surface);
+		box-shadow: 0 0 0 2px var(--accent-soft);
+	}
+	.tile-name {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+		font-size: 12px;
+		font-weight: 800;
+	}
+	.piece-preview {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		border-radius: 4px;
+		overflow: hidden;
+		border: 1px solid var(--border);
+	}
+	.piece-cell {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1;
+		background: var(--board-light, #eeeed2);
+	}
+	.piece-cell.dark {
+		background: var(--board-dark, #769656);
+	}
+	.piece-cell img {
+		display: block;
+		width: 88%;
+		height: 88%;
+	}
+	.xq-strip {
+		--xq-line-color: var(--xq-line, #3e2513);
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		align-items: center;
+		padding: 4px 0;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--xq-board, #f2dcb2);
+		overflow: hidden;
+	}
+	.xq-strip::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		border-top: 1px solid var(--xq-line-color);
+		opacity: 0.7;
+	}
+	.xq-spot {
+		position: relative;
+		display: flex;
+		justify-content: center;
+	}
+	.xq-spot::before {
+		content: '';
+		position: absolute;
+		top: -4px;
+		bottom: -4px;
+		left: 50%;
+		border-left: 1px solid var(--xq-line-color);
+		opacity: 0.7;
+	}
+	.xq-spot img {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+	}
+	.board-preview {
+		display: block;
+		border-radius: 4px;
+		border: 1px solid var(--border);
+		background: var(--xq-board, #f2dcb2);
+		color: var(--xq-line, #3e2513);
+		overflow: hidden;
+	}
+</style>

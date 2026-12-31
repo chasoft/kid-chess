@@ -6,7 +6,7 @@ import { rapfiPack, rapfiSimd, type Pack } from './packs.js';
 import { RAPFI_HOST_SOURCE } from './rapfi-host.js';
 import { engineRoot, ensureStored } from './store.js';
 import { memoryUrl } from './blob-url.js';
-import type { Analysis, EngineController, EngineInfo, StrongAnalyzeOptions } from './types.js';
+import type { Analysis, EngineController, EngineInfo } from './types.js';
 
 const BASE = '/engines/gomoku/';
 
@@ -269,7 +269,7 @@ export class RapfiEngine implements EngineController {
 		return { bestMove, score: null, pv: bestMove ? [bestMove] : [], lines: [] };
 	}
 
-	analyzeStrong(fen: string, _opts?: StrongAnalyzeOptions): Promise<Analysis> {
+	analyzeStrong(fen: string): Promise<Analysis> {
 		const saved = this.level;
 		this.level = RAPFI_LEVELS[6];
 		return this.analyze(fen).finally(() => (this.level = saved));

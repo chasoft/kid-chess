@@ -14,6 +14,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import { AVATARS, type GameType, type Profile } from '#lib/types.js';
+	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 
 	let editingId = $state<string | null>(null);
 	let creating = $state(false);
@@ -251,38 +252,16 @@
 						role="group"
 						aria-labelledby="profile-game-label"
 					>
-						<button
-							type="button"
-							aria-pressed={preferredGame === 'chess'}
-							onclick={() => (preferredGame = 'chess')}
-						>
-							<Icon name="chess" size={15} />
-							<span>{t('game.chess')}</span>
-						</button>
-						<button
-							type="button"
-							aria-pressed={preferredGame === 'xiangqi'}
-							onclick={() => (preferredGame = 'xiangqi')}
-						>
-							<Icon name="xiangqi" size={15} />
-							<span>{t('game.xiangqi')}</span>
-						</button>
-						<button
-							type="button"
-							aria-pressed={preferredGame === 'jieqi'}
-							onclick={() => (preferredGame = 'jieqi')}
-						>
-							<Icon name="jieqi" size={15} />
-							<span>{t('game.jieqi')}</span>
-						</button>
-						<button
-							type="button"
-							aria-pressed={preferredGame === 'gomoku'}
-							onclick={() => (preferredGame = 'gomoku')}
-						>
-							<Icon name="gomoku" size={15} />
-							<span>{t('game.gomoku')}</span>
-						</button>
+						{#each GAMES as g (g.type)}
+							<button
+								type="button"
+								aria-pressed={preferredGame === g.type}
+								onclick={() => (preferredGame = g.type)}
+							>
+								<Icon name={g.icon} size={15} />
+								<span>{t(g.name)}</span>
+							</button>
+						{/each}
 					</div>
 				</div>
 				{#if formError}<p class="pin-error" style="text-align: left">{t(formError)}</p>{/if}
@@ -335,15 +314,7 @@
 									</div>
 									<div class="muted" style="font-size: 12px; font-weight: 600">
 										{t('profiles.prefers', {
-											game: t(
-												p.preferredGame === 'xiangqi'
-													? 'game.xiangqi'
-													: p.preferredGame === 'jieqi'
-														? 'game.jieqi'
-														: p.preferredGame === 'gomoku'
-															? 'game.gomoku'
-															: 'game.chess'
-											)
+											game: t(gameInfo(p.preferredGame).name)
 										})}
 									</div>
 								</div>

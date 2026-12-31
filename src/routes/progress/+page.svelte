@@ -22,7 +22,8 @@
 	import { LEVELS } from '#lib/engine/levels.js';
 	import { replayFrames } from '#lib/analytics/analytics.js';
 	import type { EvalPoint } from '#lib/analytics/analytics.js';
-	import type { Game, GameType } from '#lib/types.js';
+	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
+	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
@@ -72,13 +73,8 @@
 	const trendX = (i: number) => (trend.length < 2 ? 50 : 2 + (i / (trend.length - 1)) * 96);
 	const countLabel = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many);
 
-	const VARIANTS: { type: GameType; icon: 'chess' | 'xiangqi' | 'jieqi' | 'gomoku' }[] = [
-		{ type: 'chess', icon: 'chess' },
-		{ type: 'xiangqi', icon: 'xiangqi' },
-		{ type: 'jieqi', icon: 'jieqi' },
-		{ type: 'gomoku', icon: 'gomoku' }
-	];
-	const variantName = (type: GameType) => t(('game.' + type) as MessageKey);
+	const VARIANTS = GAMES;
+	const variantName = (type: GameType) => t(gameInfo(type).name);
 
 	function levelName(level: number) {
 		return tDynamic('level.' + level + '.name');
@@ -573,7 +569,7 @@
 							{t('progress.recent', { count: listed.length })}
 						</h2>
 						<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
-							{#each ['all', 'chess', 'xiangqi', 'jieqi', 'gomoku'] as const as f (f)}
+							{#each ['all', ...GAME_TYPES] as const as f (f)}
 								<button
 									type="button"
 									aria-pressed={filter === f}

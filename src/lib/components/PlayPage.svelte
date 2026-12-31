@@ -53,6 +53,7 @@
 	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, jieqiSetupOf } from '#lib/game/index.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
+	import { GAMES } from '#lib/game/catalog.js';
 	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
 	import {
 		addVariationMove,
@@ -1731,42 +1732,17 @@
 		<aside class={['play-panel', { annotating: annotate }]} aria-label={t('play.controls')}>
 			<!-- 1. Game Switcher -->
 			<div class="segmented game-switch four" role="group" aria-label={t('game.choose')}>
-				<button
-					type="button"
-					aria-pressed={gameType === 'chess'}
-					data-testid="game-chess"
-					onclick={() => choose('chess')}
-				>
-					<Icon name="chess" size={15} />
-					<span>{t('game.chess')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={gameType === 'xiangqi'}
-					data-testid="game-xiangqi"
-					onclick={() => choose('xiangqi')}
-				>
-					<Icon name="xiangqi" size={15} />
-					<span>{t('game.xiangqi')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={gameType === 'jieqi'}
-					data-testid="game-jieqi"
-					onclick={() => choose('jieqi')}
-				>
-					<Icon name="jieqi" size={15} />
-					<span>{t('game.jieqi')}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={gameType === 'gomoku'}
-					data-testid="game-gomoku"
-					onclick={() => choose('gomoku')}
-				>
-					<Icon name="gomoku" size={15} />
-					<span>{t('game.gomoku')}</span>
-				</button>
+				{#each GAMES as g (g.type)}
+					<button
+						type="button"
+						aria-pressed={gameType === g.type}
+						data-testid={'game-' + g.type}
+						onclick={() => choose(g.type)}
+					>
+						<Icon name={g.icon} size={15} />
+						<span>{t(g.name)}</span>
+					</button>
+				{/each}
 			</div>
 
 			<!-- 2. Opponent Card -->

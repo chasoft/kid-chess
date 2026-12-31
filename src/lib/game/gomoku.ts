@@ -36,7 +36,7 @@ export class GomokuGame implements GameAdapter {
 	readonly files = GOMOKU_SIZE;
 	readonly ranks = GOMOKU_SIZE;
 	readonly intersections = true;
-	private cells: Cell[] = Array(GOMOKU_SIZE * GOMOKU_SIZE).fill(null);
+	private cells: Cell[] = new Array<Cell>(GOMOKU_SIZE * GOMOKU_SIZE).fill(null);
 	private moves: PlayedMove[] = [];
 	private line: string[] = [];
 	private result: GameStatus = { over: false, winner: null, reason: null, check: false };

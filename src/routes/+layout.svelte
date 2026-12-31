@@ -17,14 +17,8 @@
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref, focusMode } from '#lib/url-config.svelte.js';
 	import { GAME_TYPES, isGameType, type GameType } from '#lib/types.js';
-	import type { MessageKey } from '#lib/i18n/index.svelte.js';
+	import { gameInfo } from '#lib/game/catalog.js';
 
-	const GAME_NAME: Record<GameType, MessageKey> = {
-		chess: 'game.chess',
-		xiangqi: 'game.xiangqi',
-		jieqi: 'game.jieqi',
-		gomoku: 'game.gomoku'
-	};
 	const nextGame = (g: GameType): GameType =>
 		GAME_TYPES[(GAME_TYPES.indexOf(g) + 1) % GAME_TYPES.length];
 	import { applyTheme } from '#lib/themes.js';
@@ -307,18 +301,18 @@
 						data-testid="mobile-game-toggle"
 						data-game={playHeader.gameType}
 						aria-label={t('game.switchTo', {
-							from: t(GAME_NAME[playHeader.gameType]),
-							to: t(GAME_NAME[nextGame(playHeader.gameType)])
+							from: t(gameInfo(playHeader.gameType).name),
+							to: t(gameInfo(nextGame(playHeader.gameType)).name)
 						})}
 						title={t('game.tapFor', {
-							from: t(GAME_NAME[playHeader.gameType]),
-							to: t(GAME_NAME[nextGame(playHeader.gameType)])
+							from: t(gameInfo(playHeader.gameType).name),
+							to: t(gameInfo(nextGame(playHeader.gameType)).name)
 						})}
 						onclick={() => playHeader.toggleGame()}
 					>
 						<Icon name={playHeader.gameType} size={16} />
 						<span class="game-toggle-label">
-							{t(GAME_NAME[playHeader.gameType])}
+							{t(gameInfo(playHeader.gameType).name)}
 						</span>
 					</button>
 				</div>

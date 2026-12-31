@@ -5,6 +5,7 @@
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';
+	import { gameInfo } from '#lib/game/catalog.js';
 	import { app } from '#lib/app.svelte.js';
 	import { readRememberChoice, saveDefaultGame } from '#lib/default-game.js';
 
@@ -102,8 +103,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.chess')}</strong>
-					<span>{t('chooser.chessTag')}</span>
+					<strong>{t(gameInfo('chess').name)}</strong>
+					<span>{t(gameInfo('chess').tagline)}</span>
 				</span>
 			</button>
 
@@ -123,8 +124,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.xiangqi')}</strong>
-					<span>{t('chooser.xiangqiTag')}</span>
+					<strong>{t(gameInfo('xiangqi').name)}</strong>
+					<span>{t(gameInfo('xiangqi').tagline)}</span>
 				</span>
 			</button>
 
@@ -147,8 +148,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.jieqi')}</strong>
-					<span>{t('chooser.jieqiTag')}</span>
+					<strong>{t(gameInfo('jieqi').name)}</strong>
+					<span>{t(gameInfo('jieqi').tagline)}</span>
 				</span>
 			</button>
 
@@ -167,8 +168,8 @@
 				</span>
 				<span class="shade"></span>
 				<span class="copy">
-					<strong>{t('game.gomoku')}</strong>
-					<span>{t('chooser.gomokuTag')}</span>
+					<strong>{t(gameInfo('gomoku').name)}</strong>
+					<span>{t(gameInfo('gomoku').tagline)}</span>
 				</span>
 			</button>
 		</div>

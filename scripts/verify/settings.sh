@@ -27,7 +27,7 @@ browser_start settings
 	ab click "[data-testid=color-mode-dark]" >/dev/null 2>&1
 	sleep 0.4
 	DARK_BG="$(ab eval "getComputedStyle(document.body).backgroundColor" 2>&1 | tail -n 1)"
-	expect "dark mode sets data-resolved-mode=dark and a dark theme-color" "document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.dataset.colorMode === 'dark' && document.querySelector('meta[name=theme-color]').getAttribute('content') === '#1b202b'"
+	expect "dark mode sets data-resolved-scheme=dark and a dark theme-color" "document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.dataset.colorMode === 'dark' && document.querySelector('meta[name=theme-color]').getAttribute('content') === '#1b202b'"
 	ab click "[data-testid=color-mode-light]" >/dev/null 2>&1
 	sleep 0.4
 	expect "light mode sets data-resolved-mode=light, a light theme-color, and a lighter body than dark" "(() => { const lum = c => { const m = c.match(/\d+/g).map(Number); return m[0] + m[1] + m[2]; }; const light = getComputedStyle(document.body).backgroundColor; const card = getComputedStyle(document.querySelector('.card')).backgroundColor; return document.documentElement.dataset.resolvedMode === 'light' && document.querySelector('meta[name=theme-color]').getAttribute('content') === '#ffffff' && lum(light) > lum('$DARK_BG') && lum(card) > 600; })()"
@@ -124,7 +124,7 @@ browser_start settings
 	expect "system appearance follows prefers-color-scheme" "(() => { const dark = matchMedia('(prefers-color-scheme: dark)').matches; return document.documentElement.dataset.colorMode === 'system' && document.documentElement.dataset.resolvedMode === (dark ? 'dark' : 'light'); })()"
 
 
-	ab open "$BASE/?game=xiangqi&mode=dark&lang=en" >/dev/null 2>&1
+	ab open "$BASE/?game=xiangqi&scheme=dark&lang=en" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
@@ -133,13 +133,13 @@ browser_start settings
 	sleep 1
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
-	expect "reload keeps the param URL config" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.lang === 'en' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
+	expect "reload keeps the param URL config" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && document.documentElement.dataset.resolvedMode === 'dark' && document.documentElement.lang === 'en' && location.search.includes('game=xiangqi') && location.search.includes('scheme=dark') && location.search.includes('lang=en')"
 
 	ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
 	ab click "[data-testid=settings-tab-general]" >/dev/null 2>&1
 	ab wait "[data-testid=locale-en]" >/dev/null 2>&1
 	sleep 0.4
-	expect "nav to Settings keeps config params" "location.pathname === '/settings' && location.search.includes('game=xiangqi') && location.search.includes('mode=dark') && location.search.includes('lang=en')"
+	expect "nav to Settings keeps config params" "location.pathname === '/settings' && location.search.includes('game=xiangqi') && location.search.includes('scheme=dark') && location.search.includes('lang=en')"
 	ab click "[data-testid=settings-tab-appearance]" >/dev/null 2>&1
 	sleep 0.3
 	ab click "[data-testid=theme-sunny-meadow]" >/dev/null 2>&1
@@ -154,7 +154,7 @@ browser_start settings
 	expect "nav to Progress keeps config params" "location.pathname === '/progress' && location.search.includes('theme=sunny-meadow') && location.search.includes('lang=en')"
 	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
 	sleep 0.5
-	expect "nav to Profiles keeps config params" "location.pathname === '/profiles' && location.search.includes('mode=dark') && location.search.includes('pieces=merida')"
+	expect "nav to Profiles keeps config params" "location.pathname === '/profiles' && location.search.includes('scheme=dark') && location.search.includes('pieces=merida')"
 
 	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
@@ -166,7 +166,7 @@ browser_start settings
 	ab click "[data-testid=threats]" >/dev/null 2>&1
 	sleep 0.3
 	expect "threats toggle writes threats into the URL" "location.search.includes('threats=1')"
-	ab open "$BASE/?game=nope&level=99&lang=zz&mode=purple" >/dev/null 2>&1
+	ab open "$BASE/?game=nope&level=99&lang=zz&scheme=purple" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.6
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi

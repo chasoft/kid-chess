@@ -26,7 +26,7 @@ const fallback: Config = {
 	xqpieces: 'classic-wood',
 	xqboard: 'double-frame',
 	lang: 'vi',
-	mode: 'system',
+	scheme: 'system',
 	updates: 'open'
 };
 
@@ -40,7 +40,7 @@ describe('url config', () => {
 
 	it('reads valid params and ignores missing or invalid ones', () => {
 		const p = new URLSearchParams(
-			'game=xiangqi&play=local&level=6&side=b&flip=1&threats=0&think=no&sound=1&theme=nope&pieces=totoy&xqpieces=lacquer&xqboard=minimal&lang=en&mode=dark'
+			'game=xiangqi&play=local&level=6&side=b&flip=1&threats=0&think=no&sound=1&theme=nope&pieces=totoy&xqpieces=lacquer&xqboard=minimal&lang=en&scheme=dark'
 		);
 		expect(readParam(p, 'game')).toBe('xiangqi');
 		expect(readParam(p, 'play')).toBe('local');
@@ -52,17 +52,17 @@ describe('url config', () => {
 		expect(readParam(p, 'theme')).toBeUndefined();
 		expect(readParam(p, 'lang')).toBe('en');
 		expect(readParam(new URLSearchParams('level=9'), 'level')).toBeUndefined();
-		expect(readParam(new URLSearchParams(''), 'mode')).toBeUndefined();
+		expect(readParam(new URLSearchParams(''), 'scheme')).toBeUndefined();
 	});
 
 	it('lets a valid URL param win and falls back otherwise', () => {
 		const resolved = resolveConfig(
-			new URLSearchParams('game=xiangqi&lang=en&mode=dark&level=0&theme=bad'),
+			new URLSearchParams('game=xiangqi&lang=en&scheme=dark&level=0&theme=bad'),
 			fallback
 		);
 		expect(resolved.game).toBe('xiangqi');
 		expect(resolved.lang).toBe('en');
-		expect(resolved.mode).toBe('dark');
+		expect(resolved.scheme).toBe('dark');
 		expect(resolved.level).toBe(2);
 		expect(resolved.theme).toBe('classic-wood');
 		expect(resolveConfig(new URLSearchParams(''), fallback)).toEqual(fallback);
@@ -89,7 +89,7 @@ describe('url config', () => {
 	});
 
 	it('always writes the game param and can drop only that param', () => {
-		const kept = setGameParam(new URLSearchParams('lang=en&mode=dark'), 'chess');
+		const kept = setGameParam(new URLSearchParams('lang=en&scheme=dark'), 'chess');
 		expect(kept.get('game')).toBe('chess');
 		expect(kept.get('lang')).toBe('en');
 		const dropped = dropGameParam(new URLSearchParams('game=xiangqi&lang=en'));

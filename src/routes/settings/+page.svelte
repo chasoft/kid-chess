@@ -288,7 +288,7 @@
 				<div class="page-grid appearance-grid">
 					<section class="card" data-testid="color-mode-section">
 						<h2>
-							<Icon name={config.mode === 'dark' ? 'moon' : 'sun'} size={17} />
+							<Icon name={config.scheme === 'dark' ? 'moon' : 'sun'} size={17} />
 							<span>{t('settings.appearance')}</span>
 						</h2>
 						<div class="choice-row" role="group" aria-label={t('settings.appearance')}>
@@ -296,9 +296,10 @@
 								<button
 									type="button"
 									class="choice-btn"
-									aria-pressed={config.mode === mode}
+									aria-pressed={config.scheme === mode}
 									data-testid="color-mode-{mode}"
-									onclick={() => choose({ mode }, (id) => app.update(id, { colorMode: mode }))}
+									onclick={() =>
+										choose({ scheme: mode }, (id) => app.update(id, { colorMode: mode }))}
 								>
 									<Icon name={MODE_ICONS[mode]} size={16} />
 									<span>{t(`settings.${mode}`)}</span>

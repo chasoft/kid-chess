@@ -28,7 +28,7 @@ export interface Config {
 	xqpieces: XiangqiPieceStyleId;
 	xqboard: XiangqiBoardStyleId;
 	lang: Locale;
-	mode: ColorMode;
+	scheme: ColorMode;
 	updates: UpdateMode;
 	annotate: boolean;
 }
@@ -49,7 +49,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'xqpieces',
 	'xqboard',
 	'lang',
-	'mode',
+	'scheme',
 	'updates',
 	'annotate'
 ];
@@ -80,7 +80,7 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	xqpieces: pick(isXiangqiPieceStyleId),
 	xqboard: pick(isXiangqiBoardStyleId),
 	lang: pick(isLocale),
-	mode: pick(isColorMode),
+	scheme: pick(isColorMode),
 	updates: pick(isUpdateMode),
 	annotate: bool
 };
@@ -127,8 +127,7 @@ export function writeConfig(
 }
 
 /**
- * Focus mode: mode=focus. mode is also the colour mode (light/dark/system), so focus is
- * read on its own and colour mode falls back to the stored choice while it is set.
+ * Focus mode: mode=focus. Colour mode lives in scheme=light|dark|system.
  */
 export function isFocusMode(params: Params): boolean {
 	return params.get('mode') === 'focus';

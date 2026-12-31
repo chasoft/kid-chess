@@ -170,7 +170,7 @@ try {
 		}
 	}
 
-	await open('/settings?lang=vi&tab=engines&mode=dark');
+	await open('/settings?lang=vi&tab=engines&scheme=dark');
 	check(
 		'dark mode renders the engines tab',
 		(await ev('document.documentElement.dataset.resolvedMode')) === 'dark' &&

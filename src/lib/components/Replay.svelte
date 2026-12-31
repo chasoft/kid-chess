@@ -21,6 +21,7 @@
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import MoveList from '#lib/components/MoveList.svelte';
+	import { moveKey } from '#lib/move-navigation.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import {
 		MOVE_QUALITIES,
@@ -95,13 +96,13 @@
 		ply = Math.max(0, Math.min(lastPly, next));
 	}
 
+	let replayEl = $state<HTMLDivElement | null>(null);
 	function onKey(e: KeyboardEvent) {
-		if (e.key === 'ArrowLeft') go(at - 1);
-		else if (e.key === 'ArrowRight') go(at + 1);
-		else if (e.key === 'Home') go(0);
-		else if (e.key === 'End') go(lastPly);
-		else return;
+		if (lastPly <= 0) return;
+		const key = moveKey(e, replayEl);
+		if (!key) return;
 		e.preventDefault();
+		go(key === 'first' ? 0 : key === 'last' ? lastPly : at + (key === 'next' ? 1 : -1));
 	}
 
 	const noop = () => {};
@@ -136,6 +137,7 @@
 
 <div
 	class="replay"
+	bind:this={replayEl}
 	data-testid="replay"
 	data-ply={at}
 	data-plies={lastPly}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { moveKey, scrollMoveIntoView } from '#lib/move-navigation.js';
+	import { t } from '#lib/i18n/index.svelte.js';
+
 	export interface MoveItem {
 		ply: number;
 		label: string;
@@ -41,14 +44,26 @@
 	$effect(() => {
 		const ply = current;
 		const list = listEl;
+		void items;
 		if (!list || ply === null) return;
-		const btn = list.querySelector<HTMLElement>('[data-ply="' + ply + '"]');
-		if (!btn) return;
-		const top = btn.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-		if (top < list.scrollTop) list.scrollTop = top;
-		else if (top + btn.offsetHeight > list.scrollTop + list.clientHeight)
-			list.scrollTop = top + btn.offsetHeight - list.clientHeight;
+		scrollMoveIntoView(list, '[data-ply="' + ply + '"]', ply === 0);
 	});
+
+	function onKey(e: KeyboardEvent) {
+		if (!items.length) return;
+		const key = moveKey(e, listEl);
+		if (!key) return;
+		e.preventDefault();
+		const at = current ?? 0;
+		const last = items[items.length - 1].ply;
+		onselect(
+			key === 'first'
+				? 0
+				: key === 'last'
+					? last
+					: Math.max(0, Math.min(last, at + (key === 'next' ? 1 : -1)))
+		);
+	}
 </script>
 
 {#snippet move(m: MoveItem | undefined)}
@@ -71,7 +86,15 @@
 {/snippet}
 
 <div class="ml-wrap">
-	<ol class="ml" bind:this={listEl} data-testid={testid}>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<ol
+		class="ml"
+		bind:this={listEl}
+		data-testid={testid}
+		tabindex={items.length ? 0 : undefined}
+		aria-label={t('play.moves')}
+		onkeydown={onKey}
+	>
 		{#each rows as row (row.n)}
 			<li class="ml-row">
 				<span class="ml-num">{row.n}.</span>
@@ -105,6 +128,11 @@
 		border-radius: 8px;
 		background: var(--bg);
 		border: 1px solid var(--border);
+	}
+	.ml:focus-visible,
+	.ml:has(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
 	}
 	.ml-row {
 		display: grid;

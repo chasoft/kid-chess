@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { moveKey, scrollMoveIntoView } from '#lib/move-navigation.js';
 	import { page } from '$app/state';
 	import {
 		config,
@@ -1533,8 +1534,31 @@
 	let historyEl = $state<HTMLOListElement | null>(null);
 	$effect(() => {
 		void history.length;
-		if (historyEl && !viewingHistory) historyEl.scrollTop = historyEl.scrollHeight;
+		void viewPly;
+		void activeBranchId;
+		void activeBranchStep;
+		if (!historyEl) return;
+		if (!viewingHistory) historyEl.scrollTop = historyEl.scrollHeight;
+		else
+			scrollMoveIntoView(
+				historyEl,
+				'.move-btn.active, .var-chip.active',
+				viewPly === 0 && !activeBranch
+			);
 	});
+
+	function onHistoryKey(e: KeyboardEvent) {
+		if (!history.length) return;
+		const key = moveKey(e, historyEl);
+		if (!key) return;
+		e.preventDefault();
+		if (key === 'first') jumpToPly(0);
+		else if (key === 'last') {
+			if (activeBranch) selectVariationStep(activeBranch.id, activeBranch.moves.length);
+			else backToLive();
+		} else if (key === 'prev') stepPrev();
+		else stepNext();
+	}
 </script>
 
 <svelte:head><title>{t('play.title')}</title></svelte:head>
@@ -2040,7 +2064,15 @@
 					</div>
 				{/if}
 
-				<ol class="history-table" bind:this={historyEl} data-testid="move-history">
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+				<ol
+					class="history-table"
+					bind:this={historyEl}
+					data-testid="move-history"
+					tabindex={history.length ? 0 : undefined}
+					aria-label={t('play.moves')}
+					onkeydown={onHistoryKey}
+				>
 					{#if history.length === 0}
 						<li class="empty-moves" data-testid="empty-moves">{t('play.emptyMoves')}</li>
 					{/if}
@@ -3244,6 +3276,13 @@
 		overflow-y: auto;
 		flex: 1;
 		min-height: 0;
+	}
+
+	.history-table:focus-visible,
+	.history-table:has(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+		border-radius: 5px;
 	}
 
 	.empty-moves {

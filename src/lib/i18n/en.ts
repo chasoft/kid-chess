@@ -66,6 +66,8 @@ export const en = {
 	'update.failed': 'Update failed',
 	'update.dismiss': 'Dismiss',
 	'update.available': 'New version',
+	'update.availableTitle': 'New version!',
+	'update.whatsNew': "What's new",
 	'update.rail': 'New version',
 	'update.newVersion': 'New version {version}',
 	'update.currentVersion': 'Current version {version}',

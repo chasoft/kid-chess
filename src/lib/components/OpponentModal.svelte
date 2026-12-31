@@ -194,7 +194,7 @@
 			</div>
 
 			<div class="modal-foot opp-foot">
-				<button type="button" class="btn" onclick={onclose}>{t('opp.cancel')}</button>
+				<button type="button" class="btn" onclick={onclose}>{t('opp.close')}</button>
 				<button
 					type="button"
 					class="btn btn-primary opp-start"

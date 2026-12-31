@@ -2207,7 +2207,7 @@
 					data-testid="confirm-new-cancel"
 					onclick={() => (confirmNew = false)}
 				>
-					{t('pin.cancel')}
+					{t('update.keepPlaying')}
 				</button>
 				<button
 					type="button"

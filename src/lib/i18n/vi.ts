@@ -119,7 +119,7 @@ export const vi: Record<MessageKey, string> = {
 	'engine.keep': 'Chơi tiếp',
 	'play.engineFailed': 'Không khởi động được máy',
 	'play.change': 'Đổi',
-	'play.chooseProfile': 'Chọn hồ sơ',
+	'play.chooseProfile': 'Chọn Hồ Sơ',
 	'play.confirmNew': 'Bắt đầu ván mới? Ván đang chơi sẽ bị xóa.',
 	'play.evaluation': 'Đánh giá của máy',
 	'play.level': 'Cấp {level}',

@@ -117,7 +117,7 @@ export const en = {
 	'engine.keep': 'Keep playing',
 	'play.engineFailed': 'Engine could not start',
 	'play.change': 'Change',
-	'play.chooseProfile': 'Choose profile',
+	'play.chooseProfile': 'Choose Profile',
 	'play.confirmNew': 'Start a new game? The game in progress will be cleared.',
 	'play.evaluation': 'Engine evaluation',
 	'play.level': 'Level {level}',

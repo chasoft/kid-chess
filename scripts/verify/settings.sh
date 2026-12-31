@@ -198,6 +198,48 @@ browser_start settings
 	expect "invalid params fall back instead of breaking the app" "!!document.querySelector('[data-testid=board-canvas]') && ['chess','xiangqi'].includes(document.querySelector('[data-testid=board-canvas]').dataset.game) && ['en','vi'].includes(document.documentElement.lang)"
 
 
+
+	# Each game chip uses its own catalog colour and meets WCAG AA (4.5) on its tint.
+	ab open "$BASE/settings?lang=en&tab=general" >/dev/null 2>&1
+	ab wait "[data-testid=applies-coords]" >/dev/null 2>&1
+	sleep 0.4
+	CHIP_CONTRAST="(() => {
+		const parse = (c) => {
+			const srgb = c.match(/color\\(srgb\\s+([0-9.]+)\\s+([0-9.]+)\\s+([0-9.]+)/);
+			if (srgb) return [+srgb[1]*255, +srgb[2]*255, +srgb[3]*255];
+			const m = c.match(/[0-9.]+/g);
+			return m ? m.slice(0,3).map(Number) : null;
+		};
+		const lin = (v) => { v/=255; return v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4; };
+		const lum = (rgb) => 0.2126*lin(rgb[0])+0.7152*lin(rgb[1])+0.0722*lin(rgb[2]);
+		const ratio = (a,b) => { const L1=lum(a), L2=lum(b); return (Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05); };
+		const chips = [...document.querySelectorAll('.game-chip')];
+		const by = {};
+		for (const chip of chips) {
+			const game = chip.dataset.game;
+			const cs = getComputedStyle(chip);
+			const fg = parse(cs.color);
+			const bg = parse(cs.backgroundColor);
+			if (!game || !fg || !bg) return 'parse ' + game + ' ' + cs.color + ' ' + cs.backgroundColor;
+			const key = fg.map(n=>Math.round(n)).join(',');
+			if (by[game] && by[game] !== key) return 'mismatch ' + game;
+			by[game] = key;
+			if (ratio(fg, bg) < 4.5) return game + ' ' + ratio(fg, bg).toFixed(2);
+			if (cs.borderRadius !== '4px') return 'radius ' + cs.borderRadius;
+		}
+		const games = Object.keys(by);
+		const colors = new Set(Object.values(by));
+		if (games.length !== 6 || colors.size !== 6) return 'games ' + games.join(',') + ' colors ' + colors.size;
+		return true;
+	})()"
+	for combo in "light classic-wood" "light sunny-meadow" "light ocean-splash" "dark classic-wood" "dark space-explorer" "dark dark-neon"; do
+		scheme=${combo% *}; theme=${combo#* }
+		ab open "$BASE/settings?lang=en&tab=general&scheme=$scheme&theme=$theme" >/dev/null 2>&1
+		ab wait "[data-testid=applies-coords]" >/dev/null 2>&1
+		sleep 0.4
+		expect "game chips have distinct colours and AA contrast ($scheme $theme)" "$CHIP_CONTRAST"
+	done
+
 	axe_pages "settings|/settings?lang=vi"
 	browser_end
 

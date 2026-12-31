@@ -821,6 +821,15 @@
 			thinkingArrow: showThinkingArrow ? thinkingArrow : null,
 			threats: showThreats && !plain ? hangingPieces(g.gameType, g.fen(), threatSide) : [],
 			winLine: g.winningLine?.() ?? [],
+			liveStones:
+				gomoku && !viewingHistory
+					? {
+							preview:
+								active && !annotate && !st.over && !pendingPromotion && !botTurn && !thinking
+									? g.turn()
+									: null
+						}
+					: undefined,
 			ply: g.history().length,
 			over: !viewingHistory && st.over && st.reason === 'checkmate'
 		};

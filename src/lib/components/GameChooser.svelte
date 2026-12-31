@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import GameArt from '#lib/components/GameArt.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -245,10 +246,13 @@
 							</button>
 						</div>
 					{/if}
-					<label class="remember">
-						<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
-						<span>{t('chooser.remember')}</span>
-					</label>
+					<div class="remember">
+						<CheckboxOption
+							testid="remember-choice"
+							label={t('chooser.remember')}
+							bind:checked={remember}
+						/>
+					</div>
 				</div>
 			</div>
 		{:else}
@@ -271,10 +275,13 @@
 						</button>
 					{/each}
 				</div>
-				<label class="remember">
-					<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
-					<span>{t('chooser.remember')}</span>
-				</label>
+				<div class="remember">
+					<CheckboxOption
+						testid="remember-choice"
+						label={t('chooser.remember')}
+						bind:checked={remember}
+					/>
+				</div>
 			</div>
 		{/if}
 		<div class="chooser-foot">
@@ -604,15 +611,6 @@
 		justify-content: center;
 		align-self: center;
 		flex-shrink: 0;
-		align-items: center;
-		gap: 8px;
-		font-size: 14px;
-		font-weight: 650;
-	}
-	.remember input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--accent);
 	}
 	@media (min-width: 900px) {
 		.view-label {

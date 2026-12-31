@@ -90,6 +90,10 @@
 		type Mood
 	} from '#lib/engine/human.js';
 	import { hangingPieces } from '#lib/engine/threats.js';
+	import { i18n } from '#lib/i18n/index.svelte.js';
+	import { moveEvents } from '#lib/talk/events.js';
+	import { START_TALK, speak, type TalkMemory } from '#lib/talk/picker.js';
+	import type { TalkEvent } from '#lib/talk/lines.js';
 	import {
 		coachHintOptions,
 		evalShare,
@@ -210,6 +214,71 @@
 	let thinking = $state(false);
 	let botMemory = $state<HumanMemory>({ ...START_MEMORY });
 	const MOOD_ICON: Record<Mood, string> = { focused: '😎', careless: '😴', inspired: '🔥' };
+	let bubble = $state<{ text: string; mood: Mood; event: TalkEvent } | null>(null);
+	let talkMemory: TalkMemory = { ...START_TALK };
+	let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** Greet once the engine status no longer covers the opponent bar. */
+	async function greetWhenReady(mine: number) {
+		const busy = () => {
+			const p = engineStatus[game.gameType]?.phase;
+			return p === 'download' || p === 'starting';
+		};
+		await new Promise((r) => setTimeout(r, 150));
+		for (let i = 0; i < 600 && busy(); i++) await new Promise((r) => setTimeout(r, 100));
+		if (mine !== epoch || game.history().length > 0) return;
+		botTalk(['start']);
+	}
+
+	function hideBubble() {
+		clearTimeout(bubbleTimer);
+		bubble = null;
+	}
+
+	function kidAdvantage(): number {
+		const c = game.captured();
+		const botSide: Side = kidSide === 'w' ? 'b' : 'w';
+		return (
+			capturedMaterialSum(game.gameType, c[kidSide]) -
+			capturedMaterialSum(game.gameType, c[botSide])
+		);
+	}
+
+	/** Show the first allowed line among the events, most important first. */
+	function botTalk(events: TalkEvent[]) {
+		if (!config.talk || mode !== 'bot' || gomoku || events.length === 0) return;
+		const ply = game.history().length;
+		for (const event of events) {
+			const said = speak(event, { level, locale: i18n.locale, ply, memory: talkMemory });
+			if (!said) continue;
+			talkMemory = said.memory;
+			bubble = { text: said.text, mood: config.human ? botMemory.mood : 'focused', event };
+			clearTimeout(bubbleTimer);
+			bubbleTimer = setTimeout(() => (bubble = null), 3500);
+			return;
+		}
+	}
+
+	function botTalkAfterMove(played: PlayedMove, kidStrong = false) {
+		const s = game.status();
+		if (kidStrong && s.over) return;
+		botTalk(
+			kidStrong
+				? ['kidStrong']
+				: moveEvents({
+						mover: played.side,
+						kidSide,
+						captured: !!played.captured,
+						check: played.check,
+						over: s.over,
+						winner: s.winner,
+						kidAdvantage: kidAdvantage(),
+						kidStrong,
+						botMood: config.human && played.side !== kidSide ? botMemory.mood : null
+					})
+		);
+	}
+
 	const moodLabel = $derived(
 		botMemory.mood === 'careless'
 			? t('play.moodCareless')
@@ -831,6 +900,7 @@
 		syncPanelsSoon();
 		announce(played);
 		const kidMove = mode === 'bot' && mover === kidSide;
+		if (mode === 'bot') botTalkAfterMove(played);
 		if (mode === 'hotseat' || kidMove) void reviewMove(beforeFen, played, mover);
 		else void refreshEval();
 		void saveIfOver();
@@ -855,6 +925,9 @@
 		hintTip = null;
 		judgements = [];
 		botMemory = { ...START_MEMORY };
+		talkMemory = { ...START_TALK };
+		hideBubble();
+		queueMicrotask(() => void greetWhenReady(epoch));
 		evals = [{ ply: 0, cp: 0 }];
 		pending = [];
 		finished = null;
@@ -963,6 +1036,14 @@
 			const next = [...judgements];
 			next[ply] = j;
 			judgements = next;
+			if (
+				mover === kidSide &&
+				(j.quality === 'brilliant' || j.quality === 'great') &&
+				ply === game.history().length - 1 &&
+				!played.captured
+			) {
+				botTalkAfterMove(played, true);
+			}
 			const point = evals[ply + 1];
 			const updated = [...evals];
 			updated[ply + 1] = {
@@ -1059,6 +1140,7 @@
 			version++;
 			syncPanelsSoon();
 			announce(played);
+			botTalkAfterMove(played);
 			void refreshEval();
 			void saveIfOver();
 		} catch {
@@ -1513,18 +1595,6 @@
 										? botName(currentBot.level)
 										: t('play.player2', { side: sideName(topSide) })}
 								</strong>
-								{#if mode === 'bot' && config.human && !gomoku}
-									<span
-										class="bot-mood"
-										data-testid="bot-mood"
-										data-mood={botMemory.mood}
-										role="img"
-										aria-label={moodLabel}
-										title={moodLabel}
-									>
-										{MOOD_ICON[botMemory.mood]}
-									</span>
-								{/if}
 							</div>
 							<div class="strip-sub-row">
 								{#if mode === 'bot'}
@@ -1576,6 +1646,25 @@
 							</div>
 						</div>
 					</div>
+					{#if mode === 'bot' && config.talk && !gomoku && bubble}
+						<span
+							class="bot-bubble"
+							data-testid="bot-bubble"
+							data-event={bubble.event}
+							role="status"
+						>
+							{#if config.human}<span
+									class="bubble-mood"
+									data-testid="bot-mood"
+									data-mood={bubble.mood}
+									role="img"
+									aria-label={moodLabel}
+									title={moodLabel}
+								>
+									{MOOD_ICON[bubble.mood]}
+								</span>{/if}<span class="bubble-text">{bubble.text}</span>
+						</span>
+					{/if}
 					<span class="strip-change" data-testid="change-opponent" aria-hidden="true">
 						<span>{t('play.change')}</span>
 						<Icon name="chevron-right" size={14} />
@@ -2474,6 +2563,81 @@
 		flex-wrap: nowrap;
 	}
 
+	.bot-bubble {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 55%;
+		margin-left: auto;
+		margin-right: 8px;
+		padding: 4px 9px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface);
+		color: var(--text);
+		font-size: 12.5px;
+		font-weight: 650;
+		line-height: 1.3;
+		animation: bubble-life 3.5s ease forwards;
+	}
+	.bot-bubble::before,
+	.bot-bubble::after {
+		content: '';
+		position: absolute;
+		right: 100%;
+		top: 50%;
+		border: 6px solid transparent;
+		border-right-color: var(--border);
+		transform: translateY(-50%);
+	}
+	.bot-bubble::after {
+		margin-right: -1px;
+		border-width: 5px;
+		border-right-color: var(--surface);
+	}
+	.bubble-mood {
+		flex: none;
+		font-size: 15px;
+		line-height: 1;
+	}
+	.bubble-text {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	@keyframes bubble-life {
+		0% {
+			opacity: 0;
+			transform: translateX(-4px);
+		}
+		8%,
+		85% {
+			opacity: 1;
+			transform: none;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bot-bubble {
+			animation: bubble-fade 3.5s linear forwards;
+		}
+		@keyframes bubble-fade {
+			0%,
+			85% {
+				opacity: 1;
+			}
+			100% {
+				opacity: 0;
+			}
+		}
+	}
 	.bot-mood {
 		flex: none;
 		font-size: 16px;

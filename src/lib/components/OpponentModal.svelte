@@ -190,6 +190,15 @@
 						/>
 						<span>{t('opp.human')}</span>
 					</label>
+					<label class="human-toggle" title={t('opp.talkTitle')}>
+						<input
+							type="checkbox"
+							data-testid="talk-toggle"
+							checked={config.talk}
+							onchange={(e) => void setConfig({ talk: e.currentTarget.checked })}
+						/>
+						<span>{t('opp.talk')}</span>
+					</label>
 				{:else}
 					<div class="hotseat-card">
 						<BotAvatar variant="hotseat" size={56} />
@@ -377,13 +386,17 @@
 		flex-wrap: wrap;
 	}
 	.human-toggle {
-		display: inline-flex;
+		display: flex;
+		width: fit-content;
 		align-items: center;
 		gap: 8px;
 		margin-top: 12px;
 		font-size: 14px;
 		font-weight: 650;
 		cursor: pointer;
+	}
+	.human-toggle + .human-toggle {
+		margin-top: 8px;
 	}
 	.human-toggle input {
 		width: 18px;

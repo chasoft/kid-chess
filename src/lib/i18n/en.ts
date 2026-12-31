@@ -164,6 +164,8 @@ export const en = {
 	'play.hint': 'Hint',
 	'play.showOnBoard': 'Show on board',
 	'play.showCoords': 'Show coordinates on the board',
+	'settings.coordsTitle': 'Board coordinates',
+	'settings.appliesTo': 'Applies to:',
 	'settings.boardBackground': 'Board background',
 	'settings.boardBackgroundOn': 'With background',
 	'settings.boardBackgroundOff': 'No background, just lines',

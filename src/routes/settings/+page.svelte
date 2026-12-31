@@ -1,5 +1,7 @@
 <script lang="ts">
 	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
+	import GameChips from '#lib/components/GameChips.svelte';
+	import { settingApplies } from '#lib/game/catalog.js';
 	import EngineDetails from '#lib/components/EngineDetails.svelte';
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
@@ -168,12 +170,13 @@
 							</p>
 						{/if}
 					</section>
-					{#if config.game === 'checkers'}
+					{#if settingApplies('checkersRules')}
 						<section class="card" data-testid="checkers-rules-setting">
 							<h2>
 								<Icon name="checkers" size={17} />
 								<span>{t('checkers.rules')}</span>
 							</h2>
+							<GameChips setting="checkersRules" />
 							<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
 								{t('checkers.rulesHint')}
 							</p>
@@ -197,12 +200,13 @@
 							</div>
 						</section>
 					{/if}
-					{#if config.game === 'go'}
+					{#if settingApplies('goSize')}
 						<section class="card" data-testid="go-size-setting">
 							<h2>
 								<Icon name="go" size={17} />
 								<span>{t('go.size')}</span>
 							</h2>
+							<GameChips setting="goSize" />
 							<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">{t('go.sizeHint')}</p>
 							<div class="choice-row" role="group" aria-label={t('go.size')}>
 								{#each [9, 13] as const as size (size)}
@@ -220,65 +224,84 @@
 							</div>
 						</section>
 					{/if}
-					<section class="card" data-testid="board-display-setting">
-						<h2>
-							<Icon name="eye" size={17} />
-							<span>{t('play.showOnBoard')}</span>
-						</h2>
-						<div class="board-display-options">
-							{#if config.game === 'gomoku' || config.game === 'go'}
-								<CheckboxOption
-									testid="toggle-coords"
-									label={t('play.showCoords')}
-									checked={config.coords}
-									onchange={(checked: boolean) => void setConfig({ coords: checked })}
-								/>
-							{:else}
-								{#if config.game !== 'jieqi' && config.game !== 'checkers'}
-									<CheckboxOption
-										testid="threats"
-										label={t('play.showThreats')}
-										hint={t('play.showThreatsHint')}
-										checked={config.threats}
-										onchange={(checked: boolean) => void setConfig({ threats: checked })}
-									/>
+					{#if settingApplies('coords') || settingApplies('threats') || settingApplies('idea')}
+						<section class="card" data-testid="board-display-setting">
+							<h2>
+								<Icon name="eye" size={17} />
+								<span>{t('play.showOnBoard')}</span>
+							</h2>
+							<div class="board-display-options">
+								{#if settingApplies('coords')}
+									<div class="display-option">
+										<CheckboxOption
+											testid="toggle-coords"
+											label={t('settings.coordsTitle')}
+											checked={config.coords}
+											onchange={(checked: boolean) => void setConfig({ coords: checked })}
+										/>
+										<GameChips setting="coords" />
+									</div>
 								{/if}
-								<CheckboxOption
-									testid="toggle-thinking-arrow"
-									label={t('play.showIdea')}
-									hint={t('play.showIdeaHint')}
-									checked={config.think}
-									onchange={(checked: boolean) => void setConfig({ think: checked })}
-								/>
-							{/if}
-						</div>
-					</section>
-					{#if config.game === 'gomoku' || config.game === 'go'}
+								{#if settingApplies('threats')}
+									<div class="display-option">
+										<CheckboxOption
+											testid="threats"
+											label={t('play.showThreats')}
+											hint={t('play.showThreatsHint')}
+											checked={config.threats}
+											onchange={(checked: boolean) => void setConfig({ threats: checked })}
+										/>
+										<GameChips setting="threats" />
+									</div>
+								{/if}
+								{#if settingApplies('idea')}
+									<div class="display-option">
+										<CheckboxOption
+											testid="toggle-thinking-arrow"
+											label={t('play.showIdea')}
+											hint={t('play.showIdeaHint')}
+											checked={config.think}
+											onchange={(checked: boolean) => void setConfig({ think: checked })}
+										/>
+										<GameChips setting="idea" />
+									</div>
+								{/if}
+							</div>
+						</section>
+					{/if}
+					{#if settingApplies('boardBackground')}
 						<section class="card" data-testid="board-background-setting">
 							<h2 id="board-background-heading">{t('settings.boardBackground')}</h2>
+							<GameChips setting="boardBackground" />
 							<div
 								class="board-display-options"
 								role="radiogroup"
 								aria-labelledby="board-background-heading"
 							>
-								<CheckboxOption
-									type="radio"
-									name="board-background"
-									value="1"
-									testid="board-background-on"
-									label={t('settings.boardBackgroundOn')}
-									checked={config.boardbg}
-									onchange={() => void setConfig({ boardbg: true })}
-								/>
-								<CheckboxOption
-									type="radio"
-									name="board-background"
-									value="0"
-									testid="board-background-off"
-									label={t('settings.boardBackgroundOff')}
-									checked={!config.boardbg}
-									onchange={() => void setConfig({ boardbg: false })}
-								/>
+								<div class="bg-choice">
+									<span class="bg-swatch wood" aria-hidden="true"></span>
+									<CheckboxOption
+										type="radio"
+										name="board-background"
+										value="1"
+										testid="board-background-on"
+										label={t('settings.boardBackgroundOn')}
+										checked={config.boardbg}
+										onchange={() => void setConfig({ boardbg: true })}
+									/>
+								</div>
+								<div class="bg-choice">
+									<span class="bg-swatch lines" aria-hidden="true"></span>
+									<CheckboxOption
+										type="radio"
+										name="board-background"
+										value="0"
+										testid="board-background-off"
+										label={t('settings.boardBackgroundOff')}
+										checked={!config.boardbg}
+										onchange={() => void setConfig({ boardbg: false })}
+									/>
+								</div>
 							</div>
 						</section>
 					{/if}
@@ -452,113 +475,122 @@
 							{/each}
 						</div>
 					</section>
-					<section class="card span-2" data-testid="piece-style-section">
-						<h2>
-							<Icon name="chess" size={17} />
-							<span>{t('settings.chessPieces')}</span>
-						</h2>
-						<div class="piece-style-grid">
-							{#each PIECE_STYLES as style (style.id)}
-								<button
-									type="button"
-									class="theme-card piece-style-card"
-									aria-pressed={config.pieces === style.id}
-									data-testid="piece-style-{style.id}"
-									onclick={() =>
-										chooseAppearance({ pieces: style.id }, (id) =>
-											app.update(id, { pieceStyle: style.id })
-										)}
-								>
-									<span class="piece-preview" aria-hidden="true">
-										{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
-											<span class={['piece-cell', { dark: i % 2 === 1 }]}>
-												<img
-													src={'data:image/svg+xml;charset=utf-8,' +
-														encodeURIComponent(pieceSvg(style.id, key) ?? '')}
-													alt=""
-												/>
-											</span>
-										{/each}
-									</span>
-									<div class="theme-meta">
-										<span>{tDynamic('pieces.' + style.id + '.name')}</span>
-										{#if config.pieces === style.id}
-											<Icon name="check" size={15} strokeWidth={2.8} />
-										{/if}
-									</div>
-									<span class="theme-tag">{tDynamic('pieces.' + style.id + '.tag')}</span>
-								</button>
-							{/each}
-						</div>
-					</section>
-					<section class="card span-2" data-testid="xiangqi-piece-style-section">
-						<h2>
-							<Icon name="chess" size={17} />
-							<span>{t('settings.xiangqiPieces')}</span>
-						</h2>
-						<div class="piece-style-grid">
-							{#each XIANGQI_PIECE_STYLES as style (style.id)}
-								<button
-									type="button"
-									class="theme-card piece-style-card"
-									aria-pressed={config.xqpieces === style.id}
-									data-testid="xiangqi-piece-style-{style.id}"
-									onclick={() =>
-										chooseAppearance({ xqpieces: style.id }, (id) =>
-											app.update(id, { xiangqiPieceStyle: style.id })
-										)}
-								>
-									<span class="xq-strip" aria-hidden="true">
-										{#each previewPieces as [side, role] (side + role)}
-											<span class="xq-spot">
-												<img src={xiangqiPieceDataUrl(style.id, side, role)} alt="" />
-											</span>
-										{/each}
-									</span>
-									<div class="theme-meta">
-										<span>{tDynamic('xqPieces.' + style.id + '.name')}</span>
-										{#if config.xqpieces === style.id}
-											<Icon name="check" size={15} strokeWidth={2.8} />
-										{/if}
-									</div>
-									<span class="theme-tag">{tDynamic('xqPieces.' + style.id + '.tag')}</span>
-								</button>
-							{/each}
-						</div>
-					</section>
-					<section class="card span-2" data-testid="xiangqi-board-style-section">
-						<h2>
-							<Icon name="chess" size={17} />
-							<span>{t('settings.xiangqiBoard')}</span>
-						</h2>
-						<div class="piece-style-grid board-style-grid">
-							{#each XIANGQI_BOARD_STYLES as style (style.id)}
-								<button
-									type="button"
-									class="theme-card piece-style-card board-style-card"
-									aria-pressed={config.xqboard === style.id}
-									data-testid="xiangqi-board-style-{style.id}"
-									onclick={() =>
-										chooseAppearance({ xqboard: style.id }, (id) =>
-											app.update(id, { xiangqiBoardStyle: style.id })
-										)}
-								>
-									<span class="board-preview" aria-hidden="true">
-										<XiangqiBoardPreview boardStyle={style.id} pieceStyle={config.xqpieces} />
-									</span>
-									<span class="board-style-text">
+					{#if settingApplies('chessPieces')}
+						<section class="card span-2" data-testid="piece-style-section">
+							<h2>
+								<Icon name="chess" size={17} />
+								<span>{t('settings.chessPieces')}</span>
+							</h2>
+							<GameChips setting="chessPieces" />
+							<div class="piece-style-grid">
+								{#each PIECE_STYLES as style (style.id)}
+									<button
+										type="button"
+										class="theme-card piece-style-card"
+										aria-pressed={config.pieces === style.id}
+										data-testid="piece-style-{style.id}"
+										onclick={() =>
+											chooseAppearance({ pieces: style.id }, (id) =>
+												app.update(id, { pieceStyle: style.id })
+											)}
+									>
+										<span class="piece-preview" aria-hidden="true">
+											{#each ['wK', 'wQ', 'bN', 'bR'] as key, i (key)}
+												<span class={['piece-cell', { dark: i % 2 === 1 }]}>
+													<img
+														src={'data:image/svg+xml;charset=utf-8,' +
+															encodeURIComponent(pieceSvg(style.id, key) ?? '')}
+														alt=""
+													/>
+												</span>
+											{/each}
+										</span>
 										<div class="theme-meta">
-											<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
-											{#if config.xqboard === style.id}
+											<span>{tDynamic('pieces.' + style.id + '.name')}</span>
+											{#if config.pieces === style.id}
 												<Icon name="check" size={15} strokeWidth={2.8} />
 											{/if}
 										</div>
-										<span class="theme-tag">{tDynamic('xqBoard.' + style.id + '.tag')}</span>
-									</span>
-								</button>
-							{/each}
-						</div>
-					</section>
+										<span class="theme-tag">{tDynamic('pieces.' + style.id + '.tag')}</span>
+									</button>
+								{/each}
+							</div>
+						</section>
+					{/if}
+					{#if settingApplies('xiangqiPieces')}
+						<section class="card span-2" data-testid="xiangqi-piece-style-section">
+							<h2>
+								<Icon name="chess" size={17} />
+								<span>{t('settings.xiangqiPieces')}</span>
+							</h2>
+							<GameChips setting="xiangqiPieces" />
+							<div class="piece-style-grid">
+								{#each XIANGQI_PIECE_STYLES as style (style.id)}
+									<button
+										type="button"
+										class="theme-card piece-style-card"
+										aria-pressed={config.xqpieces === style.id}
+										data-testid="xiangqi-piece-style-{style.id}"
+										onclick={() =>
+											chooseAppearance({ xqpieces: style.id }, (id) =>
+												app.update(id, { xiangqiPieceStyle: style.id })
+											)}
+									>
+										<span class="xq-strip" aria-hidden="true">
+											{#each previewPieces as [side, role] (side + role)}
+												<span class="xq-spot">
+													<img src={xiangqiPieceDataUrl(style.id, side, role)} alt="" />
+												</span>
+											{/each}
+										</span>
+										<div class="theme-meta">
+											<span>{tDynamic('xqPieces.' + style.id + '.name')}</span>
+											{#if config.xqpieces === style.id}
+												<Icon name="check" size={15} strokeWidth={2.8} />
+											{/if}
+										</div>
+										<span class="theme-tag">{tDynamic('xqPieces.' + style.id + '.tag')}</span>
+									</button>
+								{/each}
+							</div>
+						</section>
+					{/if}
+					{#if settingApplies('xiangqiBoard')}
+						<section class="card span-2" data-testid="xiangqi-board-style-section">
+							<h2>
+								<Icon name="chess" size={17} />
+								<span>{t('settings.xiangqiBoard')}</span>
+							</h2>
+							<GameChips setting="xiangqiBoard" />
+							<div class="piece-style-grid board-style-grid">
+								{#each XIANGQI_BOARD_STYLES as style (style.id)}
+									<button
+										type="button"
+										class="theme-card piece-style-card board-style-card"
+										aria-pressed={config.xqboard === style.id}
+										data-testid="xiangqi-board-style-{style.id}"
+										onclick={() =>
+											chooseAppearance({ xqboard: style.id }, (id) =>
+												app.update(id, { xiangqiBoardStyle: style.id })
+											)}
+									>
+										<span class="board-preview" aria-hidden="true">
+											<XiangqiBoardPreview boardStyle={style.id} pieceStyle={config.xqpieces} />
+										</span>
+										<span class="board-style-text">
+											<div class="theme-meta">
+												<span>{tDynamic('xqBoard.' + style.id + '.name')}</span>
+												{#if config.xqboard === style.id}
+													<Icon name="check" size={15} strokeWidth={2.8} />
+												{/if}
+											</div>
+											<span class="theme-tag">{tDynamic('xqBoard.' + style.id + '.tag')}</span>
+										</span>
+									</button>
+								{/each}
+							</div>
+						</section>
+					{/if}
 				</div>
 			{:else}
 				<section class="card span-2" data-testid="engines-section">
@@ -578,6 +610,32 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+	}
+	.display-option :global(.applies) {
+		margin: 0 0 8px 28px;
+	}
+	.bg-choice {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.bg-swatch {
+		width: 28px;
+		height: 22px;
+		flex: none;
+		border: 1px solid var(--border-strong);
+		border-radius: 4px;
+	}
+	.bg-swatch.wood {
+		background:
+			linear-gradient(90deg, transparent 46%, rgba(70, 48, 24, 0.55) 46% 54%, transparent 54%),
+			linear-gradient(transparent 46%, rgba(70, 48, 24, 0.55) 46% 54%, transparent 54%), #d7b07a;
+	}
+	.bg-swatch.lines {
+		background:
+			linear-gradient(90deg, transparent 46%, var(--border-strong) 46% 54%, transparent 54%),
+			linear-gradient(transparent 46%, var(--border-strong) 46% 54%, transparent 54%),
+			var(--surface);
 	}
 	.settings-page {
 		flex: 1;

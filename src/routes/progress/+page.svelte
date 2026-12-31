@@ -529,7 +529,7 @@
 										<div class="tile-head">
 											<span class="tile-dot" style:--c={QUALITY_INFO[q].color}></span>
 											<span>{t(('quality.' + q) as 'quality.best')}</span>
-											<span class="tile-count">{count}</span>
+											<strong class="tile-count" style:--c={QUALITY_INFO[q].color}>{count}</strong>
 										</div>
 										{#if movesByQuality[q].length}
 											<div class="tile-moves">
@@ -1702,6 +1702,7 @@
 	.tile-head {
 		display: flex;
 		align-items: center;
+		min-height: 33px;
 		gap: 6px;
 		font-weight: 700;
 	}
@@ -1713,9 +1714,17 @@
 		background: var(--c);
 	}
 	.tile-count {
+		flex: none;
 		margin-left: auto;
 		padding-left: 6px;
+		color: var(--c);
+		font-size: 28px;
+		line-height: 1.15;
+		font-weight: 800;
 		font-variant-numeric: tabular-nums;
+	}
+	.review-tile.quiet .tile-count {
+		color: var(--muted);
 	}
 	.tile-accuracy {
 		display: block;

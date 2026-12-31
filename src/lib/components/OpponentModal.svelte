@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxOption from './CheckboxOption.svelte';
 	import { LEVELS } from '#lib/engine/levels.js';
 	import { t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 	import type { Side } from '#lib/game/types.js';
@@ -181,24 +182,22 @@
 						</div>
 					</div>
 
-					<label class="human-toggle" title={t('opp.humanTitle')}>
-						<input
-							type="checkbox"
-							data-testid="human-toggle"
+					<div class="bot-options">
+						<CheckboxOption
+							testid="human-toggle"
+							label={t('opp.human')}
+							hint={t('opp.humanHint')}
 							checked={config.human}
-							onchange={(e) => void setConfig({ human: e.currentTarget.checked })}
+							onchange={(checked: boolean) => void setConfig({ human: checked })}
 						/>
-						<span>{t('opp.human')}</span>
-					</label>
-					<label class="human-toggle" title={t('opp.talkTitle')}>
-						<input
-							type="checkbox"
-							data-testid="talk-toggle"
+						<CheckboxOption
+							testid="talk-toggle"
+							label={t('opp.talk')}
+							hint={t('opp.talkHint')}
 							checked={config.talk}
-							onchange={(e) => void setConfig({ talk: e.currentTarget.checked })}
+							onchange={(checked: boolean) => void setConfig({ talk: checked })}
 						/>
-						<span>{t('opp.talk')}</span>
-					</label>
+					</div>
 				{:else}
 					<div class="hotseat-card">
 						<BotAvatar variant="hotseat" size={56} />
@@ -385,23 +384,13 @@
 		gap: 12px;
 		flex-wrap: wrap;
 	}
-	.human-toggle {
+	.opp-body > * {
+		flex-shrink: 0;
+	}
+	.bot-options {
 		display: flex;
-		width: fit-content;
-		align-items: center;
-		gap: 8px;
-		margin-top: 12px;
-		font-size: 14px;
-		font-weight: 650;
-		cursor: pointer;
-	}
-	.human-toggle + .human-toggle {
-		margin-top: 8px;
-	}
-	.human-toggle input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--accent);
+		flex-direction: column;
+		gap: 4px;
 	}
 	.side-label {
 		font-weight: 700;

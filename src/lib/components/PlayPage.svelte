@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
 	import { moveKey, scrollMoveIntoView } from '#lib/move-navigation.js';
 	import { page } from '$app/state';
 	import {
@@ -1937,28 +1938,23 @@
 				</button>
 				{#if !gomoku}<div class="show-board">
 						<div class="show-board-title">{t('play.showOnBoard')}</div>
-						{#if !jieqi}<label class="check-row">
-								<input
-									type="checkbox"
-									data-testid="threats"
-									checked={showThreats}
-									onchange={() => void setConfig({ threats: !showThreats })}
-								/>
-								<span>{t('play.showThreats')}</span>
-							</label>{/if}
-						<label class="check-row">
-							<input
-								type="checkbox"
-								data-testid="toggle-thinking-arrow"
-								checked={showThinkingArrow}
-								title={t('play.thinkTitle')}
-								onchange={() => {
-									void setConfig({ think: !showThinkingArrow });
-									if (showThinkingArrow) thinkingArrow = null;
-								}}
-							/>
-							<span>{t('play.showIdea')}</span>
-						</label>
+						{#if !jieqi}<CheckboxOption
+								testid="threats"
+								label={t('play.showThreats')}
+								hint={t('play.showThreatsHint')}
+								checked={showThreats}
+								onchange={(checked: boolean) => void setConfig({ threats: checked })}
+							/>{/if}
+						<CheckboxOption
+							testid="toggle-thinking-arrow"
+							label={t('play.showIdea')}
+							hint={t('play.showIdeaHint')}
+							checked={showThinkingArrow}
+							onchange={(checked: boolean) => {
+								void setConfig({ think: checked });
+								if (checked) thinkingArrow = null;
+							}}
+						/>
 					</div>{/if}
 				{#if !plain || hintTip}<div class="coach-tip" data-testid="move-badge">
 						{#if hintTip}
@@ -3077,43 +3073,6 @@
 		font-size: 12px;
 		font-weight: 800;
 		color: var(--muted);
-	}
-
-	.check-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 32px;
-		font-size: 13px;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.check-row input {
-		appearance: none;
-		width: 18px;
-		height: 18px;
-		margin: 0;
-		border: 1.5px solid var(--border-strong);
-		border-radius: 4px;
-		background: var(--surface);
-		display: grid;
-		place-items: center;
-		flex: none;
-	}
-
-	.check-row input:checked {
-		background: var(--accent);
-		border-color: var(--accent);
-	}
-
-	.check-row input:checked::after {
-		content: '';
-		width: 5px;
-		height: 9px;
-		border: solid var(--accent-text);
-		border-width: 0 2px 2px 0;
-		transform: rotate(45deg) translate(-1px, -1px);
 	}
 
 	.coach-tip {

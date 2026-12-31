@@ -4,7 +4,7 @@ import type { GameType } from '#lib/types.js';
 class PlayHeader {
 	active = $state(false);
 	gameType = $state<GameType>('chess');
-	toggleGame: () => void = () => {};
+	chooseGame: (game: GameType) => void = () => {};
 }
 
 export const playHeader = new PlayHeader();

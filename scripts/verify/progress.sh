@@ -29,7 +29,7 @@ browser_start progress
 	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.8
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess
 	sleep 0.4
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	confirm_new

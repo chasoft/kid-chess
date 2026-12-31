@@ -1,67 +1,17 @@
 <script lang="ts">
 	import AppVersion from '#lib/components/AppVersion.svelte';
-	import { config, chooseGame } from '#lib/url-config.svelte.js';
-	import { pieceSvg } from '#lib/board/piece-art.js';
-	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
+	import GameArt from '#lib/components/GameArt.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import { chooseGame } from '#lib/url-config.svelte.js';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';
-	import { gameInfo } from '#lib/game/catalog.js';
+	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { app } from '#lib/app.svelte.js';
 	import { readRememberChoice, saveDefaultGame } from '#lib/default-game.js';
-
-	function chessUrl(key: string) {
-		return (
-			'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(config.pieces, key) ?? '')
-		);
-	}
-
-	const chessPieces = $derived([
-		{ src: chessUrl('wN'), x: 30, y: 14, s: 30, r: -10 },
-		{ src: chessUrl('wP'), x: 14, y: 42, s: 18, r: -6 },
-		{ src: chessUrl('bP'), x: 46, y: 36, s: 18, r: 4 },
-		{ src: chessUrl('wK'), x: 38, y: 48, s: 30, r: -4 },
-		{ src: chessUrl('bK'), x: 68, y: 22, s: 22, r: 6 }
-	]);
-
-	const xqPieces = $derived([
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'r'), x: 6, y: 2, s: 20 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'n'), x: 34, y: 0, s: 22 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'c'), x: 66, y: 2, s: 20 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k'), x: 52, y: 46, s: 22 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'c'), x: 72, y: 48, s: 20 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'r'), x: 8, y: 42, s: 20 }
-	]);
-
-	const upPieces = $derived([
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'b', 'k'), x: 40, y: 2, s: 20 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k'), x: 44, y: 50, s: 22 },
-		{ src: xiangqiPieceDataUrl(config.xqpieces, 'w', 'n'), x: 72, y: 46, s: 18 }
-	]);
-	const downPieces: { side: 'red' | 'black'; x: number; y: number; s: number }[] = [
-		{ side: 'black', x: 8, y: 4, s: 18 },
-		{ side: 'black', x: 68, y: 0, s: 18 },
-		{ side: 'black', x: 22, y: 16, s: 17 },
-		{ side: 'black', x: 56, y: 14, s: 17 },
-		{ side: 'red', x: 8, y: 50, s: 18 },
-		{ side: 'red', x: 30, y: 48, s: 17 },
-		{ side: 'red', x: 56, y: 54, s: 18 }
-	];
-
-	// A short Gomoku game: Black makes five in a row on the diagonal.
-	const gmStones = [
-		{ side: 'b', x: 20, y: 20, win: true },
-		{ side: 'w', x: 35, y: 20 },
-		{ side: 'w', x: 50, y: 20 },
-		{ side: 'b', x: 35, y: 35, win: true },
-		{ side: 'w', x: 50, y: 35 },
-		{ side: 'b', x: 65, y: 35 },
-		{ side: 'b', x: 50, y: 50, win: true },
-		{ side: 'w', x: 65, y: 50 },
-		{ side: 'b', x: 80, y: 50 },
-		{ side: 'b', x: 65, y: 65, win: true },
-		{ side: 'w', x: 35, y: 65 },
-		{ side: 'b', x: 80, y: 80, win: true }
-	];
 
 	let remember = $state(readRememberChoice());
 
@@ -70,115 +20,238 @@
 		if (remember) void app.setPreferredGame(game);
 		void chooseGame(game);
 	}
+
+	type View = 'grid' | 'list';
+	const view = $derived<View>(page.url.searchParams.get('view') === 'list' ? 'list' : 'grid');
+
+	function setView(next: View) {
+		const params = new SvelteURLSearchParams(page.url.searchParams.toString());
+		if (next === 'grid') params.delete('view');
+		else params.set('view', next);
+		const q = params.toString();
+		void goto(resolve((page.url.pathname + (q ? '?' + q : '')) as '/'), {
+			replaceState: true,
+			reset: false
+		});
+	}
+
+	// Grid: fit whole tiles only, paginate the rest.
+	const GAP = 12;
+	const MAX_W = 300;
+	const MIN_W = 140; // below this the name and tagline stop being readable, so paginate instead
+	const ASPECT = 0.82; // height / width
+	let area: HTMLDivElement | undefined = $state();
+	let cols = $state(2);
+	let rows = $state(2);
+	let tileW = $state(160);
+	let pageIndex = $state(0);
+
+	function fit() {
+		if (!area) return;
+		const w = area.clientWidth;
+		const h = area.clientHeight;
+		if (!w || !h) return;
+		const n = GAMES.length;
+		let best: { cols: number; rows: number; tileW: number; score: number[] } | null = null;
+		for (let c = 1; c <= Math.min(n, 6); c++) {
+			let tw = Math.min(MAX_W, (w - GAP * (c - 1)) / c);
+			let th = tw * ASPECT;
+			if (th > h) {
+				th = h;
+				tw = h / ASPECT;
+			}
+			const r = Math.max(1, Math.floor((h + GAP) / (th + GAP)));
+			const used = Math.min(c, n);
+			const cap = c * r;
+			// Prefer readable tiles, then every game on one page, then bigger tiles, then more tiles per page.
+			const score = [
+				tw >= MIN_W ? 1 : 0,
+				cap >= n ? 1 : 0,
+				Math.round(tw),
+				Math.min(cap, n),
+				-used
+			];
+			const better =
+				!best ||
+				score.some(
+					(v, i) =>
+						v !== best!.score[i] &&
+						v > best!.score[i] &&
+						score.slice(0, i).every((u, j) => u === best!.score[j])
+				);
+			if (better) best = { cols: used, rows: r, tileW: tw, score };
+		}
+		if (!best) return;
+		cols = best.cols;
+		rows = best.rows;
+		tileW = Math.floor(best.tileW);
+	}
+
+	$effect(() => {
+		if (!area) return;
+		const ro = new ResizeObserver(() => fit());
+		ro.observe(area);
+		fit();
+		return () => ro.disconnect();
+	});
+
+	const perPage = $derived(cols * rows);
+	const pages = $derived(Math.max(1, Math.ceil(GAMES.length / perPage)));
+	const current = $derived(Math.min(pageIndex, pages - 1));
+	const shown = $derived(GAMES.slice(current * perPage, current * perPage + perPage));
+
+	function go(n: number) {
+		pageIndex = Math.max(0, Math.min(pages - 1, n));
+	}
+
+	let swipeX = 0;
+	let swipeY = 0;
+	function swipeStart(e: PointerEvent) {
+		swipeX = e.clientX;
+		swipeY = e.clientY;
+	}
+	function swipeEnd(e: PointerEvent) {
+		const dx = e.clientX - swipeX;
+		const dy = e.clientY - swipeY;
+		if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(current + (dx < 0 ? 1 : -1));
+	}
 </script>
 
-<section class="chooser" data-testid="game-chooser">
+<section class="chooser" data-testid="game-chooser" data-view={view}>
 	<div class="chooser-inner">
-		<header class="hero">
-			<img class="hero-logo" src="/icons/icon.svg" alt="" width="96" height="96" />
-			<div class="hero-text">
-				<p class="eyebrow">{t('chooser.eyebrow')}</p>
-				<h1><span class="brand-a">a</span>Chess</h1>
+		<header class="chooser-head">
+			<div class="brand">
+				<img class="brand-logo" src="/icons/icon.svg" alt="" width="40" height="40" />
+				<div>
+					<h1><span class="brand-a">a</span>Chess</h1>
+					<p class="lead">{t('game.choose')}</p>
+				</div>
+			</div>
+			<div class="view-toggle" role="group" aria-label={t('chooser.view')}>
+				<button
+					type="button"
+					aria-pressed={view === 'grid'}
+					aria-label={t('chooser.gridView')}
+					title={t('chooser.gridView')}
+					data-testid="view-grid"
+					onclick={() => setView('grid')}
+				>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+						<rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+						<rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
+						<rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+						<rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" />
+					</svg>
+				</button>
+				<button
+					type="button"
+					aria-pressed={view === 'list'}
+					aria-label={t('chooser.listView')}
+					title={t('chooser.listView')}
+					data-testid="view-list"
+					onclick={() => setView('list')}
+				>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+						<rect x="3" y="4" width="5" height="5" rx="1.2" fill="currentColor" />
+						<rect x="10" y="5.5" width="11" height="2" rx="1" fill="currentColor" />
+						<rect x="3" y="14" width="5" height="5" rx="1.2" fill="currentColor" />
+						<rect x="10" y="15.5" width="11" height="2" rx="1" fill="currentColor" />
+					</svg>
+				</button>
 			</div>
 		</header>
-		<p class="lead">{t('game.choose')}</p>
 
-		<div class="choices">
-			<button
-				type="button"
-				class="choice chess"
-				data-testid="choose-chess"
-				onclick={() => pick('chess')}
+		{#if view === 'grid'}
+			<div
+				class="grid-area"
+				bind:this={area}
+				data-testid="chooser-grid"
+				onpointerdown={swipeStart}
+				onpointerup={swipeEnd}
 			>
-				<span class="scene" aria-hidden="true">
-					<span class="tilt chess-board">
-						{#each chessPieces as p, i (i)}
-							<img
-								src={p.src}
-								alt=""
-								style="left:{p.x}%;top:{p.y}%;--s:{p.s};transform:rotate({p.r}deg)"
-							/>
+				<div
+					class="grid"
+					style:grid-template-columns="repeat({cols}, {tileW}px)"
+					style:--tile-w="{tileW}px"
+				>
+					{#each shown as g (g.type)}
+						<button
+							type="button"
+							class="tile"
+							data-testid={'choose-' + g.type}
+							onclick={() => pick(g.type)}
+						>
+							<span class="tile-art"><GameArt game={g.type} /></span>
+							<span class="tile-copy">
+								<strong>{t(gameInfo(g.type).name)}</strong>
+								<span>{t(gameInfo(g.type).tagline)}</span>
+							</span>
+							{#if g.isNew}<span class="badge">{t('picker.new')}</span>{/if}
+						</button>
+					{/each}
+				</div>
+			</div>
+			{#if pages > 1}
+				<div class="pager" data-testid="chooser-pager">
+					<button
+						type="button"
+						class="pager-btn"
+						aria-label={t('chooser.prevPage')}
+						disabled={current === 0}
+						onclick={() => go(current - 1)}
+					>
+						<Icon name="arrow-left" size={18} />
+					</button>
+					<div class="dots">
+						{#each { length: pages }, i (i)}
+							<button
+								type="button"
+								class="dot"
+								aria-label={t('chooser.page', { page: i + 1 })}
+								aria-current={i === current ? 'true' : undefined}
+								onclick={() => go(i)}
+							></button>
 						{/each}
-					</span>
-				</span>
-				<span class="shade"></span>
-				<span class="copy">
-					<strong>{t(gameInfo('chess').name)}</strong>
-					<span>{t(gameInfo('chess').tagline)}</span>
-				</span>
-			</button>
+					</div>
+					<button
+						type="button"
+						class="pager-btn"
+						aria-label={t('chooser.nextPage')}
+						disabled={current === pages - 1}
+						onclick={() => go(current + 1)}
+					>
+						<Icon name="arrow-right" size={18} />
+					</button>
+				</div>
+			{/if}
+		{:else}
+			<div class="list" data-testid="chooser-list">
+				{#each GAMES as g (g.type)}
+					<button
+						type="button"
+						class="row"
+						data-testid={'choose-' + g.type}
+						onclick={() => pick(g.type)}
+					>
+						<span class="row-art"><GameArt game={g.type} /></span>
+						<span class="row-copy">
+							<strong>{t(gameInfo(g.type).name)}</strong>
+							<span>{t(gameInfo(g.type).tagline)}</span>
+						</span>
+						{#if g.isNew}<span class="badge row-badge">{t('picker.new')}</span>{/if}
+						<Icon name="chevron-right" size={18} />
+					</button>
+				{/each}
+			</div>
+		{/if}
 
-			<button
-				type="button"
-				class="choice xiangqi"
-				data-testid="choose-xiangqi"
-				onclick={() => pick('xiangqi')}
-			>
-				<span class="scene" aria-hidden="true">
-					<span class="tilt xq-board">
-						{#each xqPieces as p, i (i)}
-							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
-						{/each}
-					</span>
-					<span class="river"><span>楚河</span><span>漢界</span></span>
-				</span>
-				<span class="shade"></span>
-				<span class="copy">
-					<strong>{t(gameInfo('xiangqi').name)}</strong>
-					<span>{t(gameInfo('xiangqi').tagline)}</span>
-				</span>
-			</button>
-
-			<button
-				type="button"
-				class="choice jieqi"
-				data-testid="choose-jieqi"
-				onclick={() => pick('jieqi')}
-			>
-				<span class="scene" aria-hidden="true">
-					<span class="tilt xq-board">
-						{#each upPieces as p, i (i)}
-							<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
-						{/each}
-						{#each downPieces as p, i (i)}
-							<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;--s:{p.s}"></span>
-						{/each}
-					</span>
-					<span class="river"><span>楚河</span><span>漢界</span></span>
-				</span>
-				<span class="shade"></span>
-				<span class="copy">
-					<strong>{t(gameInfo('jieqi').name)}</strong>
-					<span>{t(gameInfo('jieqi').tagline)}</span>
-				</span>
-			</button>
-
-			<button
-				type="button"
-				class="choice gomoku"
-				data-testid="choose-gomoku"
-				onclick={() => pick('gomoku')}
-			>
-				<span class="scene" aria-hidden="true">
-					<span class="tilt gm-board">
-						{#each gmStones as s, i (i)}
-							<span class={['stone', s.side, { win: s.win }]} style="left:{s.x}%;top:{s.y}%"></span>
-						{/each}
-					</span>
-				</span>
-				<span class="shade"></span>
-				<span class="copy">
-					<strong>{t(gameInfo('gomoku').name)}</strong>
-					<span>{t(gameInfo('gomoku').tagline)}</span>
-				</span>
-			</button>
+		<div class="chooser-foot">
+			<label class="remember">
+				<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
+				<span>{t('chooser.remember')}</span>
+			</label>
+			<AppVersion />
 		</div>
-
-		<label class="remember">
-			<input type="checkbox" data-testid="remember-choice" bind:checked={remember} />
-			<span>{t('chooser.remember')}</span>
-		</label>
-		<AppVersion />
 	</div>
 </section>
 
@@ -188,53 +261,42 @@
 		width: 100%;
 		overflow: hidden;
 		display: flex;
-		align-items: center;
 		justify-content: center;
-		padding: 18px;
+		padding: 16px 18px 10px;
 	}
 	.chooser-inner {
-		width: min(1560px, 100%);
+		width: min(1200px, 100%);
 		height: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: clamp(4px, 1dvh, 12px);
 		min-height: 0;
-	}
-	.hero {
-		display: flex;
-		align-items: center;
-		gap: clamp(10px, 1.6vw, 24px);
-	}
-	.hero-logo {
-		display: block;
-		width: clamp(52px, min(9vw, 12dvh), 124px);
-		height: auto;
-		border-radius: 22%;
-		transform: rotate(-6deg);
-		box-shadow: 0 6px 14px rgba(20, 60, 30, 0.22);
-	}
-	.hero-text {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
+		gap: 12px;
 	}
-	.eyebrow {
-		margin: 0;
-		font-size: clamp(14px, min(1.7vw, 2.6dvh), 24px);
-		font-weight: 800;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--accent);
+	.chooser-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-shrink: 0;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.brand-logo {
+		width: 40px;
+		height: 40px;
+		border-radius: 8px;
+		transform: rotate(-6deg);
 	}
 	h1 {
 		margin: 0;
-		font-size: clamp(52px, min(8.5vw, 12dvh), 128px);
+		font-size: 26px;
 		font-weight: 900;
-		line-height: 0.95;
-		letter-spacing: -0.045em;
-		color: var(--text);
+		line-height: 1;
+		letter-spacing: -0.03em;
 	}
 	.brand-a {
 		color: #2f7d4a;
@@ -243,240 +305,258 @@
 		color: #6cc585;
 	}
 	.lead {
-		margin: clamp(2px, 0.8dvh, 10px) 0 clamp(6px, 1.6dvh, 20px);
-		color: var(--text);
-		font-weight: 800;
-		font-size: clamp(20px, min(2.6vw, 3.8dvh), 38px);
-		line-height: 1.15;
+		margin: 2px 0 0;
+		font-size: 14px;
+		font-weight: 700;
+		opacity: 0.8;
 	}
-	.chooser-inner :global([data-testid='app-version']) {
-		margin-top: clamp(4px, 1dvh, 12px);
-		font-size: 12px;
-		opacity: 0.7;
+	.view-toggle {
+		display: inline-flex;
+		gap: 4px;
+		padding: 3px;
+		height: var(--btn-height);
+		box-sizing: border-box;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		flex-shrink: 0;
 	}
-	.choices {
-		width: 100%;
-		flex: 0 1 auto;
+	.view-toggle button {
+		width: var(--btn-height);
+		height: 100%;
+		min-height: 0;
 		display: grid;
-		grid-template-columns: repeat(2, 1fr);
-		gap: clamp(12px, 1.6vw, 24px);
+		place-items: center;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--text);
+		cursor: pointer;
 	}
-	.choice {
-		appearance: none;
-		position: relative;
+	.view-toggle button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--accent-text);
+	}
+
+	.grid-area {
+		flex: 1 1 auto;
+		min-height: 0;
 		overflow: hidden;
-		border: 1px solid var(--border-strong);
-		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		touch-action: pan-y;
+	}
+	.grid {
+		display: grid;
+		gap: 12px;
+		justify-content: center;
+	}
+	.tile {
+		position: relative;
+		width: var(--tile-w);
+		aspect-ratio: 100 / 82;
+		display: flex;
+		flex-direction: column;
 		padding: 0;
-		height: clamp(220px, 46dvh, 620px);
-		color: #fff;
+		overflow: hidden;
+		border-radius: 10px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
 		text-align: left;
+		font: inherit;
+		cursor: pointer;
 		box-shadow: var(--shadow);
 		transition: box-shadow 0.16s ease;
 	}
-	.choice:hover {
+	.tile:hover {
 		box-shadow: var(--shadow-lg);
 	}
-	.choice:active {
+	.tile:active {
 		box-shadow: var(--shadow);
 	}
-	.choice:focus-visible {
+	.tile:focus-visible,
+	.row:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	.scene {
-		position: absolute;
-		inset: 0;
-		overflow: hidden;
-		container-type: size;
+	.tile-art {
+		position: relative;
+		display: block;
+		flex: 1 1 auto;
+		min-height: 0;
 	}
-	.tilt {
-		position: absolute;
-		inset: -8% -8% -4% -8%;
-		transform: perspective(900px) rotateX(28deg) rotateZ(-8deg) scale(1.08);
-		transform-origin: 50% 40%;
-	}
-	.chess-board {
-		background:
-			linear-gradient(45deg, var(--board-dark) 25%, transparent 25%) 0 0 / 48px 48px,
-			linear-gradient(-45deg, var(--board-dark) 25%, transparent 25%) 0 0 / 48px 48px,
-			linear-gradient(45deg, transparent 75%, var(--board-dark) 75%) 0 0 / 48px 48px,
-			linear-gradient(-45deg, transparent 75%, var(--board-dark) 75%) 0 0 / 48px 48px,
-			var(--board-light);
-	}
-	.xq-board {
-		background-color: var(--xq-board);
-		background-image:
-			repeating-linear-gradient(
-				to right,
-				transparent 0,
-				transparent calc(12.5% - 1px),
-				color-mix(in srgb, var(--xq-line) 78%, transparent) calc(12.5% - 1px),
-				color-mix(in srgb, var(--xq-line) 78%, transparent) 12.5%
-			),
-			repeating-linear-gradient(
-				to bottom,
-				transparent 0,
-				transparent calc(11.1% - 1px),
-				color-mix(in srgb, var(--xq-line) 78%, transparent) calc(11.1% - 1px),
-				color-mix(in srgb, var(--xq-line) 78%, transparent) 11.1%
-			);
-	}
-	.river {
-		position: absolute;
-		left: 6%;
-		right: 6%;
-		top: 34%;
-		z-index: 1;
-		display: flex;
-		justify-content: space-around;
-		font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif;
-		font-weight: 700;
-		font-size: 26px;
-		color: var(--xq-line);
-		opacity: 0.78;
-		letter-spacing: 0.2em;
-	}
-	.tilt .down {
-		position: absolute;
-		aspect-ratio: 1;
-		border-radius: 50%;
-		box-sizing: border-box;
-		border: 2px solid rgba(255, 248, 230, 0.75);
-		box-shadow:
-			inset 0 0 0 3px rgba(255, 248, 230, 0.35),
-			0 8px 6px rgba(30, 16, 4, 0.35);
-	}
-	.tilt .down.red {
-		background: radial-gradient(circle at 38% 32%, #d9564a, #9e2b24 70%);
-	}
-	.tilt .down.black {
-		background: radial-gradient(circle at 38% 32%, #4a5560, #1d262e 70%);
-	}
-	/* Piece size follows the card width, capped by its height so wide, short cards keep sensible pieces. */
-	.tilt img,
-	.tilt .down {
-		width: min(calc(var(--s) * 1%), calc(var(--s) * 1.35cqh));
-	}
-	.tilt img {
-		position: absolute;
-		height: auto;
-		filter: drop-shadow(0 8px 6px rgba(30, 16, 4, 0.35));
-	}
-	.shade {
-		position: absolute;
-		inset: 0;
-		background:
-			linear-gradient(to top, rgba(18, 12, 8, 0.86) 0%, rgba(18, 12, 8, 0.45) 34%, transparent 64%),
-			radial-gradient(circle at 50% 30%, transparent 40%, rgba(12, 8, 4, 0.22) 100%);
-		pointer-events: none;
-	}
-	.copy {
-		position: absolute;
-		left: 16px;
-		right: 16px;
-		bottom: 14px;
+	.tile-copy {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		z-index: 1;
+		padding: 6px 10px 8px;
+		flex-shrink: 0;
+	}
+	.tile-copy strong,
+	.row-copy strong {
+		font-size: 16px;
+		font-weight: 800;
+		line-height: 1.2;
+	}
+	.tile-copy span,
+	.row-copy span {
+		font-size: 12.5px;
+		line-height: 1.25;
+		opacity: 0.75;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.badge {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		padding: 1px 6px;
+		border-radius: 4px;
+		background: #9a3412;
 		color: #fff;
+		font-size: 11px;
+		font-weight: 800;
 	}
-	.copy strong {
-		font-size: clamp(26px, min(3.4vw, 5dvh), 52px);
-		line-height: 1.1;
-		text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+
+	.pager {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		flex-shrink: 0;
 	}
-	.copy span {
-		color: rgba(255, 255, 255, 0.9);
-		font-size: clamp(14px, 1.2vw, 20px);
-		text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+	.pager-btn {
+		width: var(--btn-height);
+		height: var(--btn-height);
+		min-height: 0;
+		display: grid;
+		place-items: center;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.pager-btn:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.dots {
+		display: flex;
+		gap: 6px;
+	}
+	.dot {
+		width: 10px;
+		height: 10px;
+		min-height: 0;
+		padding: 0;
+		border-radius: 3px;
+		border: 0;
+		background: var(--border-strong);
+		cursor: pointer;
+	}
+	.dot[aria-current='true'] {
+		background: var(--accent);
+	}
+
+	.list {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 2px 6px 2px 2px;
+		scrollbar-width: auto;
+	}
+	.list::-webkit-scrollbar {
+		width: 14px;
+	}
+	.row {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 12px 8px 8px;
+		border-radius: 10px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+		text-align: left;
+		font: inherit;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+	.row:hover {
+		background: var(--surface-hover);
+	}
+	.row-art {
+		position: relative;
+		display: block;
+		width: 84px;
+		height: 64px;
+		border-radius: 6px;
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+	.row-copy {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.row-badge {
+		position: static;
+		flex-shrink: 0;
+	}
+
+	.chooser-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-shrink: 0;
 	}
 	.remember {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 14px;
-		font-size: 15px;
+		font-size: 14px;
 		font-weight: 650;
-		color: var(--text);
-		cursor: pointer;
 	}
 	.remember input {
 		width: 18px;
 		height: 18px;
 		accent-color: var(--accent);
 	}
-
-	@media (max-width: 700px) and (orientation: portrait) {
-		.chooser {
-			padding: 12px;
+	@media (max-width: 899px) {
+		/* The top bar already shows aChess. */
+		.brand-logo,
+		h1 {
+			display: none;
 		}
-		.chooser-inner {
-			justify-content: center;
-			height: 100%;
-		}
-		.choices {
-			grid-template-columns: 1fr;
-			gap: 10px;
-		}
-		.choice {
-			height: auto;
-			min-height: 0;
-			flex: 1 1 0;
-		}
-		.choices {
-			flex: 1 1 auto;
-			min-height: 0;
-			max-height: 760px;
-			grid-template-rows: repeat(2, 1fr);
-		}
-		.tilt {
-			transform: perspective(900px) rotateX(24deg) rotateZ(-6deg) scale(1.12);
-		}
-	}
-
-	/* Phone held sideways */
-	@media (max-height: 480px) {
-		.chooser {
-			padding: 8px 12px;
-		}
-		.hero,
 		.lead {
-			display: none; /* the top bar already says aChess */
-		}
-		.choices {
-			grid-template-columns: repeat(2, 1fr);
-		}
-		.choice {
-			min-height: 0;
-			height: 46dvh;
+			margin: 0;
+			font-size: 20px;
 		}
 	}
-	.gm-board {
-		background-color: #e9c285;
-		background-image:
-			linear-gradient(to right, rgba(90, 58, 30, 0.75) 1px, transparent 1px),
-			linear-gradient(to bottom, rgba(90, 58, 30, 0.75) 1px, transparent 1px);
-		background-size: 15% 15%;
-		background-position: 5% 5%;
-		border: 1px solid rgba(90, 58, 30, 0.8);
+	@media (max-width: 480px) {
+		.chooser {
+			padding: 10px 12px 8px;
+		}
+		h1 {
+			font-size: 22px;
+		}
 	}
-	.gm-board .stone {
-		position: absolute;
-		width: 12%;
-		aspect-ratio: 1;
-		border-radius: 50%;
-		transform: translate(-50%, -50%);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-	}
-	.gm-board .stone.b {
-		background: radial-gradient(circle at 35% 30%, #555b63, #15181c 70%);
-	}
-	.gm-board .stone.w {
-		background: radial-gradient(circle at 35% 30%, #ffffff, #e4e0d8 75%);
-	}
-	.gm-board .stone.win {
-		outline: 2px solid #16a34a;
+	@media (prefers-reduced-motion: reduce) {
+		.tile,
+		.row {
+			transition: none;
+		}
+		.tile:active,
+		.row:active {
+			transform: none;
+		}
 	}
 </style>

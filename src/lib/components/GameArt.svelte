@@ -1,0 +1,176 @@
+<script lang="ts">
+	import { config } from '#lib/url-config.svelte.js';
+	import { pieceSvg } from '#lib/board/piece-art.js';
+	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
+	import type { GameType } from '#lib/types.js';
+
+	let { game }: { game: GameType } = $props();
+
+	const chessUrl = (key: string) =>
+		'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(config.pieces, key) ?? '');
+	const xqUrl = (side: 'w' | 'b', role: 'k' | 'r' | 'n' | 'c') =>
+		xiangqiPieceDataUrl(config.xqpieces, side, role);
+
+	const chessPieces = $derived([
+		{ src: chessUrl('wN'), x: 30, y: 16, s: 34, r: -10 },
+		{ src: chessUrl('bP'), x: 52, y: 40, s: 20, r: 4 },
+		{ src: chessUrl('wK'), x: 40, y: 52, s: 34, r: -4 },
+		{ src: chessUrl('bK'), x: 72, y: 22, s: 26, r: 6 }
+	]);
+	const xqPieces = $derived([
+		{ src: xqUrl('b', 'n'), x: 22, y: 4, s: 26 },
+		{ src: xqUrl('b', 'c'), x: 66, y: 6, s: 24 },
+		{ src: xqUrl('w', 'k'), x: 46, y: 50, s: 28 },
+		{ src: xqUrl('w', 'c'), x: 76, y: 52, s: 24 }
+	]);
+	const upPieces = $derived([
+		{ src: xqUrl('b', 'k'), x: 38, y: 4, s: 26 },
+		{ src: xqUrl('w', 'k'), x: 50, y: 52, s: 28 }
+	]);
+	const downPieces: { side: 'red' | 'black'; x: number; y: number; s: number }[] = [
+		{ side: 'black', x: 10, y: 8, s: 22 },
+		{ side: 'black', x: 70, y: 4, s: 22 },
+		{ side: 'red', x: 12, y: 54, s: 22 },
+		{ side: 'red', x: 78, y: 50, s: 22 }
+	];
+	const gmStones = [
+		{ side: 'b', x: 20, y: 20, win: true },
+		{ side: 'w', x: 35, y: 20 },
+		{ side: 'w', x: 50, y: 20 },
+		{ side: 'b', x: 35, y: 35, win: true },
+		{ side: 'b', x: 65, y: 35 },
+		{ side: 'b', x: 50, y: 50, win: true },
+		{ side: 'w', x: 65, y: 50 },
+		{ side: 'b', x: 65, y: 65, win: true },
+		{ side: 'b', x: 80, y: 80, win: true }
+	];
+</script>
+
+<span class={['art', game]} aria-hidden="true">
+	{#if game === 'chess'}
+		<span class="board chess-board">
+			{#each chessPieces as p, i (i)}
+				<img
+					src={p.src}
+					alt=""
+					style="left:{p.x}%;top:{p.y}%;--s:{p.s};transform:rotate({p.r}deg)"
+				/>
+			{/each}
+		</span>
+	{:else if game === 'xiangqi' || game === 'jieqi'}
+		<span class="board xq-board">
+			{#if game === 'xiangqi'}
+				{#each xqPieces as p, i (i)}
+					<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
+				{/each}
+			{:else}
+				{#each upPieces as p, i (i)}
+					<img src={p.src} alt="" style="left:{p.x}%;top:{p.y}%;--s:{p.s}" />
+				{/each}
+				{#each downPieces as p, i (i)}
+					<span class={['down', p.side]} style="left:{p.x}%;top:{p.y}%;--s:{p.s}"></span>
+				{/each}
+			{/if}
+		</span>
+	{:else}
+		<span class="board gm-board">
+			{#each gmStones as s, i (i)}
+				<span class={['stone', s.side, { win: s.win }]} style="left:{s.x}%;top:{s.y}%"></span>
+			{/each}
+		</span>
+	{/if}
+</span>
+
+<style>
+	.art {
+		position: absolute;
+		inset: 0;
+		display: block;
+		overflow: hidden;
+		container-type: size;
+		background: var(--board-light);
+	}
+	.art.xiangqi,
+	.art.jieqi {
+		background: var(--xq-board);
+	}
+	.art.gomoku {
+		background: #e9c285;
+	}
+	.board {
+		position: absolute;
+		inset: 4%;
+		border-radius: 4px;
+	}
+	.chess-board {
+		background:
+			linear-gradient(45deg, var(--board-dark) 25%, transparent 25%) 0 0 / 25% 25%,
+			linear-gradient(-45deg, var(--board-dark) 25%, transparent 25%) 0 0 / 25% 25%,
+			linear-gradient(45deg, transparent 75%, var(--board-dark) 75%) 0 0 / 25% 25%,
+			linear-gradient(-45deg, transparent 75%, var(--board-dark) 75%) 0 0 / 25% 25%,
+			var(--board-light);
+	}
+	.xq-board {
+		background-color: var(--xq-board);
+		background-image:
+			repeating-linear-gradient(
+				to right,
+				transparent 0,
+				transparent calc(12.5% - 1px),
+				color-mix(in srgb, var(--xq-line) 78%, transparent) calc(12.5% - 1px),
+				color-mix(in srgb, var(--xq-line) 78%, transparent) 12.5%
+			),
+			repeating-linear-gradient(
+				to bottom,
+				transparent 0,
+				transparent calc(11.1% - 1px),
+				color-mix(in srgb, var(--xq-line) 78%, transparent) calc(11.1% - 1px),
+				color-mix(in srgb, var(--xq-line) 78%, transparent) 11.1%
+			);
+	}
+	img,
+	.down {
+		position: absolute;
+		width: min(calc(var(--s) * 1%), calc(var(--s) * 1.3cqh));
+		height: auto;
+		filter: drop-shadow(0 3px 3px rgba(30, 16, 4, 0.35));
+	}
+	.down {
+		aspect-ratio: 1;
+		border-radius: 50%;
+		box-sizing: border-box;
+		border: 1.5px solid rgba(255, 248, 230, 0.75);
+	}
+	.down.red {
+		background: radial-gradient(circle at 38% 32%, #d9564a, #9e2b24 70%);
+	}
+	.down.black {
+		background: radial-gradient(circle at 38% 32%, #4a5560, #1d262e 70%);
+	}
+	.gm-board {
+		background-color: #e9c285;
+		background-image:
+			linear-gradient(to right, rgba(90, 58, 30, 0.75) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(90, 58, 30, 0.75) 1px, transparent 1px);
+		background-size: 15% 15%;
+		background-position: 5% 5%;
+		border: 1px solid rgba(90, 58, 30, 0.8);
+	}
+	.stone {
+		position: absolute;
+		width: 12%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		transform: translate(-50%, -50%);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+	}
+	.stone.b {
+		background: radial-gradient(circle at 35% 30%, #555b63, #15181c 70%);
+	}
+	.stone.w {
+		background: radial-gradient(circle at 35% 30%, #ffffff, #e4e0d8 75%);
+	}
+	.stone.win {
+		outline: 2px solid #16a34a;
+	}
+</style>

@@ -4,7 +4,7 @@
 
 browser_start play
 NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess >/dev/null 2>&1
 	sleep 0.6
 	expect "pixi canvas mounts with size" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); return !!c && c.clientWidth > 200 && c.clientHeight > 200; })()"
 	expect "no outer page scrollbar (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
@@ -58,7 +58,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	sleep 0.4
 		expect "new game clears history" "document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').includes('') && !!document.querySelector('[data-testid=empty-moves]')"
 
-	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	pick_game xiangqi >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
 	sleep 0.8
 	expect "xiangqi 9x10 board shown" "(() => { const d=document.querySelector('[data-testid=board-canvas]').dataset; return d.game === 'xiangqi' && d.files === '9' && d.ranks === '10'; })()"
@@ -88,12 +88,12 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	expect "phone strips have no horizontal overflow" "(() => { return ['opponent-bar','player-bar'].every(id => { const bar=document.querySelector('[data-testid='+id+']'); const sub=bar.querySelector('.strip-sub-row'); return bar.scrollWidth <= bar.clientWidth + 1 && sub.scrollWidth <= sub.clientWidth + 1; }); })()"
 	expect "phone Choose profile fits beside the turn pill without overlap" "(() => { const a=document.querySelector('[data-testid=choose-profile]'); const t=document.querySelector('[data-testid=turn]'); if (!a || !t) return false; const r=a.getBoundingClientRect(); const q=t.getBoundingClientRect(); const overlap = !(r.right <= q.left + 1 || r.left >= q.right - 1 || r.bottom <= q.top + 1 || r.top >= q.bottom - 1); return !overlap && r.width > 30 && r.right <= window.innerWidth && a.scrollWidth <= a.clientWidth + 1 && ['Chọn Hồ Sơ','Choose Profile'].includes(a.getAttribute('aria-label') || '') && a.querySelectorAll('br').length === 1 && Math.abs(r.height - document.querySelector('[data-testid=player-bar]').getBoundingClientRect().height) < 1; })()"
 	ab set viewport 1024 1366 >/dev/null 2>&1
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess >/dev/null 2>&1
 	sleep 0.5
 
 
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess >/dev/null 2>&1
 	sleep 0.5
 	ab click "[data-testid=mode-bot]" >/dev/null 2>&1
 	confirm_new
@@ -176,7 +176,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	ab click "[data-testid=new-game]" >/dev/null 2>&1
 	confirm_new
 	sleep 0.4
-	expect "desktop keeps game switch, mode switch and opponent card" "$(visible '[data-testid=game-chess]') && $(visible '[data-testid=mode-bot]') && $(visible '[data-testid=choose-opponent]')"
+	expect "desktop keeps game picker, mode switch and opponent card" "$(visible '[data-testid=game-picker-trigger]') && $(visible '[data-testid=mode-bot]') && $(visible '[data-testid=choose-opponent]')"
 	expect "desktop hides mobile top bar controls" "!document.querySelector('[data-testid=mobile-game-toggle]') || getComputedStyle(document.querySelector('.topbar')).display === 'none'"
 	ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
@@ -204,13 +204,20 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	expect "phone hides stacked game/mode/opponent rows" "!$(visible '[data-testid=game-chess]') && !$(visible '[data-testid=mode-bot]') && !$(visible '[data-testid=choose-opponent]')"
 	G0="$(ab eval "document.querySelector('[data-testid=board-canvas]').dataset.game" 2>&1 | tail -n 1 | tr -d '\"')"
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+	ab wait "[data-testid=game-picker]" >/dev/null 2>&1
+	sleep 0.5
+	expect "phone game picker opens as a bottom sheet with every game tile" "document.querySelector('[data-testid=game-picker]')?.classList.contains('sheet') && document.querySelectorAll('[data-testid=game-picker] .tile').length === 4"
+	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	sleep 0.9
-	expect "phone game toggle switches Chess and Xiangqi" "document.querySelector('[data-testid=board-canvas]').dataset.game !== '$G0'"
+	expect "picking a tile in the phone sheet switches the game" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && !document.querySelector('[data-testid=game-picker]')"
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
+	ab wait "[data-testid=game-picker]" >/dev/null 2>&1
+	ab click "[data-testid=game-picker] .menu-close" >/dev/null 2>&1
+	sleep 0.3
+	expect "closing the picker keeps the game" "!document.querySelector('[data-testid=game-picker]') && document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi'"
+	pick_game "$G0"
 	sleep 0.9
-	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
-	sleep 0.9
-	expect "phone game toggle cycles through all three games and back" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
+	expect "the picker switches back to the first game" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
 	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
@@ -268,7 +275,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 
 	# Capturable-piece highlight (chess + xiangqi)
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess >/dev/null 2>&1
 	sleep 0.5
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	confirm_new
@@ -287,7 +294,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	tap_square e4
 	expect "chess: deselecting clears the capture highlight" "document.querySelector('[data-testid=board-canvas]').dataset.captureCount === '0'"
 
-	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	pick_game xiangqi >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
 	sleep 0.6
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
@@ -309,7 +316,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 
 	# Chess captured pieces render mini SVG piece icons (not text names) + accurate +1 lead
 	ab set viewport 1280 800 >/dev/null 2>&1
-	ab click "[data-testid=game-chess]" >/dev/null 2>&1
+	pick_game chess >/dev/null 2>&1
 	sleep 0.5
 	ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
 	confirm_new
@@ -417,7 +424,7 @@ PY
 	expect "chess bot search shows live thinking arrow on canvas" "typeof window.__seenThinkingArrow === 'string' && window.__seenThinkingArrow.length >= 4"
 
 	# Xiangqi vs Bot plays a move and engine replies cleanly
-	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+	pick_game xiangqi >/dev/null 2>&1
 	ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1
 	sleep 0.6
 	ab click "[data-testid=mode-bot]" >/dev/null 2>&1

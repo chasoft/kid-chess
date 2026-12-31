@@ -12,7 +12,7 @@ NOTES_JS="(() => { const l=document.querySelector('[data-testid=note-layer]'); i
 HIST="document.querySelector('[data-testid=move-history]').textContent.replace(/\\s+/g,' ').trim()"
 NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 
-ab click "[data-testid=game-chess]" >/dev/null 2>&1
+pick_game chess
 ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 sleep 0.8
 ab click "[data-testid=mode-hotseat]" >/dev/null 2>&1
@@ -287,7 +287,7 @@ expect "chess: normal move works with the mode off" "$HIST.includes('e4')"
 expect "chess: next position starts without the start drawings" "$NOTES_JS === 'none' || $NOTES_JS === '0:0'"
 
 # xiangqi
-ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
+pick_game xiangqi
 confirm_new
 ab wait "[data-testid=xiangqi-legend]" >/dev/null 2>&1 || true
 sleep 0.8

@@ -17,7 +17,7 @@
 	});
 </script>
 
-{@html `<style>${linkCss}</style>`}
+<svelte:element this={'style'}>{linkCss}</svelte:element>
 
 {#if games.length}
 	<p class="applies" data-testid="applies-{setting}">

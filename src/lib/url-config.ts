@@ -126,6 +126,14 @@ export function writeConfig(
 	return next;
 }
 
+/**
+ * Focus mode: mode=focus. mode is also the colour mode (light/dark/system), so focus is
+ * read on its own and colour mode falls back to the stored choice while it is set.
+ */
+export function isFocusMode(params: Params): boolean {
+	return params.get('mode') === 'focus';
+}
+
 /** Drop every config param (used when switching profiles so the profile's settings apply). */
 export function clearConfig(params: Params): URLSearchParams {
 	const next = new URLSearchParams(params.toString());

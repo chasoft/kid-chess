@@ -15,7 +15,7 @@
 	import { preloadCode } from '$app/navigation';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
-	import { config, keepParams, chooserHref } from '#lib/url-config.svelte.js';
+	import { config, keepParams, chooserHref, focusMode } from '#lib/url-config.svelte.js';
 	import { GAME_TYPES, isGameType, type GameType } from '#lib/types.js';
 	import type { MessageKey } from '#lib/i18n/index.svelte.js';
 
@@ -245,7 +245,7 @@
 	</div>
 {:else}
 	<BgArt game={artGame} />
-	<div class="shell">
+	<div class={['shell', { focus: focusMode.on && page.url.pathname === '/' }]}>
 		<UpdateBanner />
 
 		<!-- Desktop / iPad Landscape Left Navigation Rail -->

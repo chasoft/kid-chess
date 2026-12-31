@@ -148,6 +148,8 @@ export const vi: Record<MessageKey, string> = {
 	'play.inspect': 'Xem các biến của nước {move}',
 	'play.inspectTitle': 'Xem ý tưởng của máy và các biến',
 	'play.undo': 'Đi lại',
+	'play.focus': 'Tập trung',
+	'play.exitFocus': 'Thoát tập trung',
 	'play.flip': 'Xoay bàn',
 	'note.title': 'Ghi chú',
 	'note.color': 'Màu',

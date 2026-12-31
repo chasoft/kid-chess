@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { config, keepParams, setConfig, setGame } from '#lib/url-config.svelte.js';
+	import {
+		config,
+		keepParams,
+		setConfig,
+		setGame,
+		focusMode,
+		setFocusMode
+	} from '#lib/url-config.svelte.js';
 	import { readParam, type Config } from '#lib/url-config.js';
 	$effect(() => {
 		if (!page.url.searchParams.has('game') && !GameChooser)
@@ -282,7 +289,27 @@
 			void loadInspector().then((m) => (VariantInspector = m.default));
 	});
 
+	const desktopPointer = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+	function enterFocus() {
+		void setFocusMode(true);
+		if (desktopPointer() && document.fullscreenEnabled && !document.fullscreenElement) {
+			document.documentElement.requestFullscreen().catch(() => {});
+		}
+	}
+
+	function leaveFocus() {
+		void setFocusMode(false);
+		if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+	}
+
 	onMount(() => {
+		// Esc leaves focus mode on desktop.
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape' && focusMode.on && !document.querySelector('dialog[open]'))
+				leaveFocus();
+		};
+		window.addEventListener('keydown', onKey);
 		const preload = () => {
 			void loadReplay().then((m) => (Replay = m.default));
 			void loadOpponentModal().then((m) => (OpponentModal = m.default));
@@ -307,6 +334,7 @@
 			document.removeEventListener('visibilitychange', onHide);
 			window.removeEventListener('pagehide', flush);
 			window.removeEventListener('pointerdown', unlock);
+			window.removeEventListener('keydown', onKey);
 			if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
 			else clearTimeout(idle);
 		};
@@ -1370,7 +1398,7 @@
 			closeLabel={t('play.back')}
 		/>{/if}
 {:else}
-	<div class="play-layout">
+	<div class={['play-layout', { focus: focusMode.on }]}>
 		<h1 class="sr-only">{t('play.board')}</h1>
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label={t('play.board')}>
@@ -2004,12 +2032,49 @@
 					<Icon name="flip" size={15} />
 					<span>{t('play.flip')}</span>
 				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="focus-toggle"
+					aria-pressed={focusMode.on}
+					onclick={() => enterFocus()}
+				>
+					<Icon name="maximize" size={15} />
+					<span>{t('play.focus')}</span>
+				</button>
 				<button type="button" class="btn btn-primary" data-testid="new-game" onclick={newGame}>
 					<Icon name="refresh" size={15} />
 					<span>{t('play.new')}</span>
 				</button>
 			</div>
 		</aside>
+
+		{#if focusMode.on}
+			<div class="focus-bar" data-testid="focus-bar">
+				<span class="focus-turn" data-testid="focus-turn" aria-live="polite">{banner}</span>
+				<button
+					type="button"
+					class="focus-btn"
+					data-testid="focus-undo"
+					aria-label={t('play.undo')}
+					title={t('play.undo')}
+					onclick={undo}
+					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+				>
+					<Icon name="undo" size={16} />
+				</button>
+				<button
+					type="button"
+					class="focus-btn"
+					data-testid="focus-exit"
+					aria-label={t('play.exitFocus')}
+					title={t('play.exitFocus') + ' (Esc)'}
+					onclick={() => leaveFocus()}
+				>
+					<Icon name="close" size={16} />
+				</button>
+			</div>
+		{/if}
 
 		<!-- Post-Game Summary Overlay Card -->
 		{#if finished && !summaryHidden}
@@ -3284,5 +3349,64 @@
 			min-height: 34px;
 			font-size: 12px;
 		}
+	}
+
+	/* Focus mode: the board area fills the screen. */
+	.play-layout.focus {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		padding: 6px;
+		gap: 0;
+	}
+	.play-layout.focus .play-panel,
+	.play-layout.focus .opponent-wrap,
+	.play-layout.focus .player-strip-shell,
+	.play-layout.focus .evalbar {
+		display: none;
+	}
+	.play-layout.focus .stage-row {
+		--eval-gutter: 0px;
+		gap: 0;
+	}
+	.focus-bar {
+		position: absolute;
+		top: calc(8px + env(safe-area-inset-top, 0px));
+		right: calc(8px + env(safe-area-inset-right, 0px));
+		z-index: 30;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 3px 4px 3px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: color-mix(in srgb, var(--surface) 72%, transparent);
+		backdrop-filter: blur(6px);
+		color: var(--text);
+		font-size: 12.5px;
+		font-weight: 700;
+	}
+	.focus-turn {
+		white-space: nowrap;
+		max-width: 40vw;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.focus-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 5px;
+		border: none;
+		background: transparent;
+		color: var(--text);
+		cursor: pointer;
+	}
+	.focus-btn:hover:not(:disabled) {
+		background: var(--surface-hover);
+	}
+	.focus-btn:disabled {
+		opacity: 0.4;
 	}
 </style>

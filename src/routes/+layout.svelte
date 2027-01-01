@@ -434,4 +434,25 @@
 	.topbar :global(.update-notice.phone .notice-icon) {
 		width: var(--topbar-button-height);
 	}
+	/* In a game the bar is full, so the gift stays icon-only. */
+	.topbar:has(.topbar-play) :global(.update-notice.phone .notice-label) {
+		display: none;
+	}
+	/* Alone in the bar, it sits at the right edge with its label. */
+	.topbar:not(:has(.topbar-play)) :global(.update-notice.phone) {
+		order: 4;
+	}
+	.topbar:not(:has(.topbar-play)) :global(.update-notice.phone .notice-icon) {
+		width: auto;
+		gap: 6px;
+		padding: 0 10px 0 8px;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.topbar:not(:has(.topbar-play)) :global(.update-notice.phone .notice-art) {
+		width: 22px;
+		height: 22px;
+	}
 </style>

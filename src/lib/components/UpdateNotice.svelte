@@ -87,7 +87,7 @@
 				/>
 				<path d="m20.2 1 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="#ffffff" />
 			</svg>
-			{#if where === 'desktop'}<span class="notice-label">{t('update.rail')}</span>{/if}
+			<span class="notice-label">{t('update.rail')}</span>
 			<span class="notice-dot" aria-hidden="true"></span>
 		</button>
 		{#if open}

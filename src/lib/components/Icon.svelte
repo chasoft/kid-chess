@@ -11,6 +11,7 @@
 		| 'users'
 		| 'switch-user'
 		| 'settings'
+		| 'actions'
 		| 'bot'
 		| 'computer'
 		| 'two-players'
@@ -136,6 +137,11 @@
 		<path d="M2 21v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2" />
 		<path d="M16 8h6m-3-3 3 3-3 3" />
 		<path d="M22 16h-6m3-3-3 3 3 3" />
+	{:else if name === 'actions'}
+		<rect x="3" y="3" width="7" height="7" rx="1.5" />
+		<rect x="14" y="3" width="7" height="7" rx="1.5" />
+		<rect x="3" y="14" width="7" height="7" rx="1.5" />
+		<rect x="14" y="14" width="7" height="7" rx="1.5" />
 	{:else if name === 'settings'}
 		<circle cx="12" cy="12" r="3" />
 		<path

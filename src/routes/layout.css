@@ -298,26 +298,32 @@ button {
 
 /* ---------- App Shell ---------- */
 .shell {
+	--topbar-height: calc(48px + env(safe-area-inset-top, 0px));
 	display: flex;
 	flex-direction: column;
 	height: 100dvh;
 	width: 100vw;
+	padding-top: var(--topbar-height);
 	overflow: hidden;
 	background: var(--bg);
 }
 
+/* Fixed, full width and opaque: iOS 26+ then fills the status bar with this colour
+   instead of blurring the top of an installed app. */
 .topbar {
-	position: relative;
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
 	z-index: 45;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 10px;
-	min-height: 48px;
+	height: var(--topbar-height);
 	padding: env(safe-area-inset-top, 0px) 14px 0;
 	background: var(--surface);
 	border-bottom: 1px solid var(--border);
-	flex-shrink: 0;
 }
 
 .brand {
@@ -399,6 +405,7 @@ button {
 @media (min-width: 900px) {
 	.shell {
 		flex-direction: row;
+		padding-top: 0;
 	}
 	.topbar,
 	.tabbar {
@@ -1369,6 +1376,9 @@ html[data-resolved-mode='dark'] .shell:has(.nav-settings[aria-current='page']) {
 .shell.focus .topbar,
 .shell.focus .tabbar {
 	display: none;
+}
+.shell.focus {
+	padding-top: 0;
 }
 
 .topbar-end {

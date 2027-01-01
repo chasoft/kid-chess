@@ -10,7 +10,7 @@ browser_start profiles
 	ab fill "[data-testid=profile-name]" "Alex" >/dev/null 2>&1
 	ab click "[data-testid=save-profile]" >/dev/null 2>&1
 	ab wait "[data-testid=profile-Alex]" >/dev/null 2>&1
-	expect "profile created and active" "document.querySelector('[data-testid=active-profile]').textContent.includes('Alex')"
+	expect "profile created and active" "document.querySelector('[data-testid=profile-Alex]').classList.contains('active')"
 	ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
 	ab wait "[data-testid=set-pin]" >/dev/null 2>&1
 

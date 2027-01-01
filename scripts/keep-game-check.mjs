@@ -336,10 +336,10 @@ try {
 	await nav('/');
 	await waitFor(canvasReady);
 	await sleep(800);
-	const activeName = async () =>
-		ev(
-			"(document.querySelector('[data-testid=active-profile-rail] .rail-profile-name')?.textContent || '').trim()"
-		);
+	const activeName = async () => {
+		const id = await ev("localStorage.getItem('kid-chess-active-profile')");
+		return JSON.parse(await idb('profiles')).find((p) => p.id === id)?.name ?? '';
+	};
 	const who = await activeName();
 	if (!(await ev("!!document.querySelector('[data-testid=empty-moves]')"))) {
 		await clickSel('[data-testid=new-game]');

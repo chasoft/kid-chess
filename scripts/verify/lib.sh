@@ -2,6 +2,8 @@
 # Shared helpers for scripts/verify.sh and scripts/verify/<area>.sh.
 # Sourced, never run directly. Expects the repo root as the working directory.
 
+export AGENT_BROWSER_ARGS="${AGENT_BROWSER_ARGS---no-sandbox}"
+
 LOG_DIR="$(mktemp -d)"
 SERVER_PID=""
 SESSIONS=()

@@ -51,22 +51,23 @@ fi
 
 source scripts/verify/lib.sh
 trap cleanup EXIT
+ANY_FAILED=0
 
 for a in "${SELECTED[@]}"; do
 	echo "=== $a ==="
 	start=$SECONDS
-	before=$FAILED
+	FAILED=0
 	build_once
 	if [ "$BUILD_OK" -eq 1 ]; then
 		source "scripts/verify/$a.sh"
 	else
 		echo "SKIP $a (build failed)"
 	fi
-	if [ "$FAILED" -eq "$before" ] && [ "$BUILD_OK" -eq 1 ]; then status=PASS; else status=FAIL; fi
+	if [ "$FAILED" -eq 0 ] && [ "$BUILD_OK" -eq 1 ]; then status=PASS; else status=FAIL; ANY_FAILED=1; fi
 	echo "=== $a $status in $((SECONDS - start))s ==="
 done
 
 echo
 echo "=== verify summary ==="
 printf '%s\n' "${RESULTS[@]}"
-exit "$FAILED"
+exit "$ANY_FAILED"

@@ -73,7 +73,11 @@
 	$effect(() => {
 		if (tab !== 'engines' || !body) return;
 		const id = page.url.hash.slice(1);
-		if (id.startsWith('engine-')) document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+		if (!id.startsWith('engine-')) return;
+		const row = document.getElementById(id);
+		if (!(row instanceof HTMLDetailsElement)) return;
+		row.open = true;
+		row.scrollIntoView({ block: 'nearest' });
 	});
 
 	const previewPieces = [
@@ -88,10 +92,7 @@
 
 <div class="settings-page">
 	<div class="settings-head">
-		<h1 class="page-title">
-			<Icon name="settings" size={22} />
-			<span>{t('settings.heading')}</span>
-		</h1>
+		<h1 class="sr-only">{t('settings.heading')}</h1>
 		<div class="tabs" role="tablist" aria-label={t('settings.heading')}>
 			{#each TABS as id, i (id)}
 				<button
@@ -116,7 +117,7 @@
 
 	<div class="page-scroll page-body" bind:this={body}>
 		<div
-			class={['page-inner', { wide: tab === 'appearance' || tab === 'engines' }]}
+			class={['page-inner', { wide: tab === 'appearance' }]}
 			role="tabpanel"
 			id="settings-panel"
 			aria-labelledby="settings-tab-{tab}"
@@ -609,11 +610,7 @@
 					{/if}
 				</div>
 			{:else}
-				<section class="card span-2" data-testid="engines-section">
-					<h2>
-						<Icon name="bot" size={17} />
-						<span>{t('settings.engines')}</span>
-					</h2>
+				<section data-testid="engines-section">
 					<EngineDetails />
 				</section>
 			{/if}
@@ -666,7 +663,7 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 8px 16px;
-		padding: 16px 24px 10px;
+		padding: 24px 24px 10px;
 		border-bottom: 1px solid var(--border);
 	}
 	.tabs {
@@ -879,9 +876,13 @@
 		}
 	}
 	@media (max-width: 560px) {
+		.tabs {
+			flex-basis: 100%;
+		}
 		.tabs .tab {
-			gap: 5px;
-			padding: 11px 6px;
+			flex-basis: auto;
+			gap: 3px;
+			padding: 11px 3px;
 			font-size: 13px;
 		}
 		.appearance-grid :global(.theme-grid),
@@ -943,9 +944,6 @@
 	[data-testid='updates-setting'] h2 :global(svg),
 	[data-testid='install-card'] h2 :global(svg) {
 		color: #c2410c;
-	}
-	[data-testid='engines-section'] h2 :global(svg) {
-		color: #6d28d9;
 	}
 	:global(html[data-resolved-mode='dark']) .card h2 :global(svg) {
 		color: #5eead4;

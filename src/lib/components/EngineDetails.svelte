@@ -80,6 +80,25 @@
 		return { tone: 'ok', icon: 'check' };
 	}
 
+	/** The one thing worth knowing about an engine while its row is closed. */
+	function summary(
+		game: (typeof cards)[number]['game'],
+		updateReady: boolean
+	): { tone: Tone; icon: IconName; text: string } {
+		void tick;
+		const r = engineManager.records[game];
+		const phase = r.status?.phase;
+		if (r.doctor.busy || phase === 'download' || phase === 'starting')
+			return { tone: 'busy', icon: 'refresh', text: t('doctor.working') };
+		if (phase === 'failed' || r.doctor.verified === false || r.doctor.result === 'failed')
+			return { tone: 'bad', icon: 'close', text: t('doctor.problem') };
+		if (updateReady) return { tone: 'busy', icon: 'refresh', text: t('doctor.update') };
+		if (phase === 'basic')
+			return { tone: 'neutral', icon: 'computer', text: t('engine.mode.basic') };
+		if (r.stored) return { tone: 'ok', icon: 'check', text: t('doctor.stored') };
+		return { tone: 'neutral', icon: 'download', text: t('engine.notSaved') };
+	}
+
 	const actions: DoctorAction[] = ['check', 'redownload', 'update'];
 </script>
 
@@ -88,14 +107,21 @@
 		{@const rec = (void tick, engineManager.records[engine.game])}
 		{@const pack = engineManager.pack(engine.game)}
 		{@const updateReady = rec.opfs && !!rec.storedVersion && rec.storedVersion !== pack.version}
-		<article data-testid="engine-info-{engine.game}" id="engine-{engine.game}">
-			<h3>
+		{@const look = summary(engine.game, updateReady)}
+		<details data-testid="engine-info-{engine.game}" id="engine-{engine.game}">
+			<summary>
+				<span class="eng-icon" data-game={engine.game}>
+					<Icon name={engine.game} size={20} />
+				</span>
 				<span class="eng-title">
-					<span class="eng-icon" data-game={engine.game}>
-						<Icon name={engine.game} size={20} />
-					</span>{engine.name}
-				</span> <span>{t(('game.' + engine.game) as MessageKey)}</span>
-			</h3>
+					<strong>{t(('game.' + engine.game) as MessageKey)}</strong>
+					<span class="pkg">{engine.name}</span>
+				</span>
+				<span class="badge" data-tone={look.tone} data-testid="engine-summary-{engine.game}">
+					<Icon name={look.icon} size={13} />{look.text}
+				</span>
+				<span class="chevron" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
+			</summary>
 			<dl>
 				<div class="row">
 					<dt>{t('doctor.status')}</dt>
@@ -219,41 +245,69 @@
 					{/if}
 				{/each}
 			</div>
-		</article>
+		</details>
 	{/each}
 </div>
 
 <style>
 	.engines {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
-		gap: 12px;
-	}
-	article {
 		display: flex;
 		flex-direction: column;
-		padding: 12px 14px;
+		gap: 8px;
+	}
+	details {
 		border: 1px solid var(--border);
 		border-radius: 6px;
-		background: var(--surface-2);
+		background: var(--surface);
 	}
-	h3 {
+	summary {
 		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-		margin: 0 0 8px;
-		font-size: 15px;
-		font-weight: 700;
+		align-items: center;
+		gap: 10px;
+		min-height: 56px;
+		padding: 8px 12px;
+		list-style: none;
+		cursor: pointer;
+		border-radius: 6px;
 	}
-	h3 span {
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	@media (hover: hover) {
+		summary:hover {
+			background: var(--surface-hover);
+		}
+	}
+	summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.eng-title {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.3;
+	}
+	.chevron {
+		display: inline-flex;
 		color: var(--muted);
-		font-weight: 600;
+	}
+	details[open] .chevron {
+		transform: rotate(90deg);
+	}
+	dl,
+	.result,
+	.actions {
+		padding-inline: 12px;
 	}
 	dl {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 		margin: 0;
+		padding-block: 10px 0;
+		border-top: 1px solid var(--border);
 		font-size: 13.5px;
 	}
 	/* Label and value on one line, joined by a dotted leader that sits on the text baseline. */
@@ -381,8 +435,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		margin-top: auto;
-		padding-top: 10px;
+		padding-block: 10px 12px;
 	}
 	button {
 		min-height: 44px;
@@ -414,13 +467,9 @@
 		display: flex;
 	}
 
-	.eng-title {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-	}
 	.eng-icon {
 		display: inline-grid;
+		flex: none;
 		place-items: center;
 		width: 32px;
 		height: 32px;

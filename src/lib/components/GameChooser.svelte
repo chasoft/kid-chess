@@ -150,6 +150,26 @@
 			</div>
 			<div class="chooser-controls">
 				<SegmentedToggle
+					label={t('chooser.view')}
+					value={view}
+					options={[
+						{
+							value: 'grid',
+							label: t('chooser.gridShort'),
+							ariaLabel: t('chooser.gridView'),
+							testid: 'view-grid'
+						},
+						{
+							value: 'list',
+							label: t('chooser.listShort'),
+							ariaLabel: t('chooser.listView'),
+							testid: 'view-list'
+						}
+					]}
+					onchange={setView}
+					icon={viewIcon}
+				/>
+				<SegmentedToggle
 					label={t('settings.language')}
 					value={config.lang}
 					options={[
@@ -173,26 +193,6 @@
 							app.update(id, { locale: lang as Locale })
 						)}
 					leading={languageFlag}
-				/>
-				<SegmentedToggle
-					label={t('chooser.view')}
-					value={view}
-					options={[
-						{
-							value: 'grid',
-							label: t('chooser.gridShort'),
-							ariaLabel: t('chooser.gridView'),
-							testid: 'view-grid'
-						},
-						{
-							value: 'list',
-							label: t('chooser.listShort'),
-							ariaLabel: t('chooser.listView'),
-							testid: 'view-list'
-						}
-					]}
-					onchange={setView}
-					icon={viewIcon}
 				/>
 			</div>
 		</header>

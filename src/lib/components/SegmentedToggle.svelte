@@ -35,7 +35,7 @@
 				<span class="segment-label">{option.label}</span>
 			{:else if leading}
 				{@render leading(option.value)}
-				<span class="segment-label always">{option.label}</span>
+				<span class="segment-label">{option.label}</span>
 			{:else}
 				<span class="segment-label always">{option.label}</span>
 			{/if}
@@ -78,6 +78,20 @@
 	.segment-toggle button[aria-pressed='true'] {
 		background: var(--accent);
 		color: var(--accent-text);
+	}
+	/* Icon only: every button is a square as wide as a flag with half the side padding of a square icon button. */
+	@media (max-width: 899px) {
+		.segment-toggle .segment-btn {
+			--segment-size: calc(20px + (var(--btn-icon-size) - 16px) / 2);
+			width: var(--segment-size);
+			min-width: var(--segment-size);
+			height: var(--segment-size);
+			min-height: var(--segment-size);
+		}
+		.segment-toggle .segment-btn :global(.flag) {
+			width: 20px;
+			height: calc(20px / 1.4);
+		}
 	}
 	@media (min-width: 900px) {
 		.segment-label {

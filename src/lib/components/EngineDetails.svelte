@@ -282,6 +282,9 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
+	.eng-title strong {
+		font-weight: 400;
+	}
 	.eng-title {
 		display: flex;
 		flex: 1;
@@ -328,7 +331,7 @@
 	}
 	dd {
 		margin: 0;
-		font-weight: 600;
+		font-weight: 400;
 		max-width: 70%;
 		text-align: right;
 		overflow-wrap: anywhere;
@@ -391,18 +394,18 @@
 		background: var(--surface);
 		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 		font-size: 12.5px;
-		font-weight: 600;
+		font-weight: 400;
 		white-space: nowrap;
 	}
 	.pkg {
 		color: var(--muted);
 		font-size: 12px;
-		font-weight: 500;
+		font-weight: 400;
 		overflow-wrap: anywhere;
 	}
 	.none {
 		color: var(--muted);
-		font-weight: 500;
+		font-weight: 400;
 	}
 	.bad {
 		color: #b91c1c;
@@ -414,7 +417,7 @@
 		display: block;
 		color: var(--muted);
 		font-size: 11.5px;
-		font-weight: 500;
+		font-weight: 400;
 	}
 	a {
 		display: inline-flex;
@@ -446,7 +449,7 @@
 		color: inherit;
 		font: inherit;
 		font-size: 13.5px;
-		font-weight: 600;
+		font-weight: 400;
 	}
 	button:disabled {
 		opacity: 0.55;
@@ -461,7 +464,7 @@
 		gap: 4px;
 		margin-top: 8px;
 		font-size: 13.5px;
-		font-weight: 600;
+		font-weight: 400;
 	}
 	.result.shown {
 		display: flex;

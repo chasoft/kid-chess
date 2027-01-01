@@ -9,7 +9,8 @@ export const SECTIONS = [
 	'board',
 	'rules',
 	'engines',
-	'app'
+	'app',
+	'about'
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number];

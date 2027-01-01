@@ -47,8 +47,8 @@ const ev = async (js) => {
 	return v;
 };
 let failed = 0;
-const check = (name, ok) => {
-	console.log((ok ? 'PASS ' : 'FAIL ') + name);
+const check = (name, ok, detail = '') => {
+	console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || !detail ? '' : ' ' + detail));
 	if (!ok) failed++;
 };
 const open = async (path, w = 1280, h = 800) => {
@@ -91,6 +91,17 @@ try {
 		(await state()).section === 'theme' &&
 			(await ev("location.search.includes('theme=ocean-splash')")) === true
 	);
+	const previews = async (section, w, h) => {
+		await open('/settings?lang=en&tab=' + section, w, h);
+		return ev(
+			"[...document.querySelectorAll('.style-grid .theme-card > :first-child')].every(e => e.getBoundingClientRect().width >= 100)"
+		);
+	};
+	for (const section of ['theme', 'chess', 'xiangqi']) {
+		check(`wide: ${section} previews are visible`, (await previews(section, 1280, 800)) === true);
+		check(`phone: ${section} previews are visible`, (await previews(section, 390, 844)) === true);
+	}
+	await open('/settings?lang=vi&tab=theme');
 	await click('settings-nav-board');
 	await ab('back');
 	await sleep(800);
@@ -160,6 +171,26 @@ try {
 		'phone: no horizontal overflow',
 		(await ev('document.documentElement.scrollWidth <= innerWidth')) === true
 	);
+
+	await open('/settings?lang=en&tab=about');
+	check(
+		'About shows the name, version and author',
+		(await ev(
+			"(() => { const d = document.querySelector('[data-testid=settings-detail]'); return d.textContent.includes('aChess') && d.textContent.includes('Brian Cao') && !!d.querySelector('[data-testid=app-version]') && !document.querySelector('[data-testid=settings-nav] ~ * [data-testid=app-version]'); })()"
+		)) === true
+	);
+
+	for (const section of ['general', 'theme', 'board', 'rules', 'engines', 'app', 'about']) {
+		await open('/settings?lang=vi&tab=' + section);
+		const bold = await ev(`(() => {
+			document.querySelectorAll('details').forEach((d) => (d.open = true));
+			return [...document.querySelectorAll('.settings-page *')]
+				.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+				.filter((e) => +getComputedStyle(e).fontWeight > 400)
+				.map((e) => e.tagName + '.' + e.className).join(' ');
+		})()`);
+		check(`${section}: no bold text`, bold === '', String(bold));
+	}
 
 	await open('/settings?lang=vi&tab=engines&scheme=dark');
 	check(

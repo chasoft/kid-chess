@@ -6,7 +6,6 @@
 	import { SECTION_LOOK, sectionTitle } from './look.js';
 	import { withSection, type SectionId } from './sections.js';
 	import Icon from '#lib/components/Icon.svelte';
-	import AppVersion from '#lib/components/AppVersion.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { config } from '#lib/url-config.svelte.js';
@@ -87,6 +86,7 @@
 	</SettingsGroup>
 	<SettingsGroup title={t('settings.group.app')}>
 		{@render link('app', pwa.offlineReady ? t('settings.readyOffline') : undefined)}
+		{@render link('about', pwa.waiting ? t('update.available') : undefined)}
 		{#if !wide}
 			<ChooserRow>
 				{#snippet lead()}<SectionIcon name="actions" color="#15803d" />{/snippet}
@@ -94,30 +94,12 @@
 		{/if}
 	</SettingsGroup>
 </nav>
-<div class="version-row">
-	<AppVersion />
-	{#if pwa.waiting}
-		<div class="update-line" data-testid="settings-update">
-			<span>
-				{t('update.available')}{#if pwa.nextVersion}: {pwa.nextVersion.version}{/if}
-			</span>
-			<button
-				type="button"
-				class="btn btn-primary"
-				data-testid="settings-update-now"
-				onclick={() => void pwa.updateNow()}
-			>
-				{t('update.now')}
-			</button>
-		</div>
-	{/if}
-</div>
 
 <style>
 	h1 {
 		margin: 0 12px;
 		font-size: 24px;
-		font-weight: 800;
+		font-weight: 400;
 		letter-spacing: -0.02em;
 	}
 	nav {
@@ -132,19 +114,5 @@
 	.chevron {
 		display: inline-flex;
 		color: var(--muted);
-	}
-	.version-row {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 8px;
-	}
-	.update-line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 10px;
-		font-weight: 700;
 	}
 </style>

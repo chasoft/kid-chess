@@ -13,7 +13,8 @@ export const SECTION_LOOK: Record<SectionId, { name: IconName; color: string }> 
 	board: { name: 'eye', color: '#0369a1' },
 	rules: { name: 'shield', color: '#a16207' },
 	engines: { name: 'bot', color: '#6d28d9' },
-	app: { name: 'download', color: '#c2410c' }
+	app: { name: 'download', color: '#c2410c' },
+	about: { name: 'star', color: '#4f46e5' }
 };
 
 const TITLES: Record<SectionId, MessageKey> = {
@@ -26,7 +27,8 @@ const TITLES: Record<SectionId, MessageKey> = {
 	board: 'settings.nav.board',
 	rules: 'settings.nav.rules',
 	engines: 'settings.nav.engines',
-	app: 'settings.nav.app'
+	app: 'settings.nav.app',
+	about: 'settings.nav.about'
 };
 
 export const sectionTitle = (id: SectionId): string => t(TITLES[id]);

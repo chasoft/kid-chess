@@ -2,7 +2,7 @@
 .settings-page .s-group h3 {
 	margin: 0 12px 6px;
 	font-size: 12px;
-	font-weight: 700;
+	font-weight: 400;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--muted);
@@ -30,10 +30,20 @@
 	background: transparent;
 	color: var(--text);
 	font: inherit;
-	font-weight: 600;
+	font-weight: 400;
 	text-align: left;
 	text-decoration: none;
 	cursor: pointer;
+}
+
+.settings-page .s-list > :first-child {
+	border-top-left-radius: 9px;
+	border-top-right-radius: 9px;
+}
+
+.settings-page .s-list > :last-child {
+	border-bottom-left-radius: 9px;
+	border-bottom-right-radius: 9px;
 }
 
 .settings-page .s-list > * + * {
@@ -61,7 +71,7 @@
 
 .settings-page .s-sub {
 	font-size: 12.5px;
-	font-weight: 500;
+	font-weight: 400;
 	line-height: 1.35;
 	color: var(--muted);
 }
@@ -69,7 +79,6 @@
 .settings-page .s-value {
 	color: var(--muted);
 	font-size: 13.5px;
-	font-weight: 500;
 	text-align: right;
 }
 
@@ -85,39 +94,41 @@
 	gap: 10px;
 }
 
-.settings-page .style-grid .theme-card {
-	display: grid;
-	grid-template-columns: 112px minmax(0, 1fr);
-	grid-template-rows: auto auto;
-	align-content: center;
-	column-gap: 12px;
-	row-gap: 2px;
-}
-
-.settings-page .style-grid .theme-card > :first-child {
-	grid-row: 1 / -1;
-	align-self: center;
-}
-
 .settings-page .style-grid .theme-meta {
-	align-self: end;
+	font-weight: 400;
 }
 
-.settings-page .style-grid .theme-tag {
-	align-self: start;
+@media (max-width: 899px) {
+	.settings-page .style-grid .theme-card {
+		display: grid;
+		grid-template-columns: 112px minmax(0, 1fr);
+		grid-template-rows: auto auto;
+		align-content: center;
+		column-gap: 12px;
+		row-gap: 2px;
+	}
+
+	.settings-page .style-grid .theme-card > :first-child {
+		grid-row: 1 / -1;
+		align-self: center;
+	}
+
+	.settings-page .style-grid .theme-meta {
+		align-self: end;
+	}
+
+	.settings-page .style-grid .theme-tag {
+		align-self: start;
+	}
 }
 
 @media (min-width: 900px) {
 	.settings-page .style-grid {
 		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
 	}
+}
 
-	.settings-page .style-grid .theme-card {
-		display: flex;
-		gap: 6px;
-	}
-
-	.settings-page .style-grid .theme-card > * {
-		align-self: stretch;
-	}
+/* Settings uses regular weight throughout, including shared buttons and notices. */
+.settings-page :is(.btn, .notice, .theme-tag, strong) {
+	font-weight: 400;
 }

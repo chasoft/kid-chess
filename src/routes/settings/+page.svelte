@@ -8,6 +8,7 @@
 	import BoardPane from '#lib/components/settings/BoardPane.svelte';
 	import RulesPane from '#lib/components/settings/RulesPane.svelte';
 	import AppPane from '#lib/components/settings/AppPane.svelte';
+	import AboutPane from '#lib/components/settings/AboutPane.svelte';
 	import EngineDetails from '#lib/components/EngineDetails.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { parseSection, withSection, type SectionId } from '#lib/components/settings/sections.js';
@@ -118,6 +119,8 @@
 						<RulesPane />
 					{:else if section === 'engines'}
 						<section data-testid="engines-section"><EngineDetails /></section>
+					{:else if section === 'about'}
+						<AboutPane />
 					{:else}
 						<AppPane chooser={wide.current} />
 					{/if}
@@ -173,13 +176,13 @@
 		min-height: 44px;
 		/* Mixed with the text colour so it stays readable on dark themes. */
 		color: color-mix(in srgb, var(--accent) 45%, var(--text));
-		font-weight: 700;
+		font-weight: 400;
 		text-decoration: none;
 	}
 	h2 {
 		margin: 0;
 		font-size: 20px;
-		font-weight: 800;
+		font-weight: 400;
 	}
 	h2:focus {
 		outline: none;

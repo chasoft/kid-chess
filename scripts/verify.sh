@@ -9,7 +9,7 @@ AREAS=(static settings profiles play chooser progress library engine update perf
 describe() {
 	case "$1" in
 		static) echo "typecheck, lint, unit tests, build, file size" ;;
-		settings) echo "language, appearance, styles, URL config, settings tabs, fun UI" ;;
+		settings) echo "language, appearance, styles, URL config, settings sections, fun UI" ;;
 		profiles) echo "profiles, PIN, lock screen, PIN motion and keys" ;;
 		play) echo "board, moves, bot, inspector, mobile layout, keep game" ;;
 		chooser) echo "game chooser: grid/list, language toggle, columns, hover dim, remember choice" ;;

@@ -55,6 +55,7 @@ expect "leaving the board hides the hover preview" "!document.querySelector('[da
 expect "Gomoku coordinates are off by default" "document.querySelector('[data-testid=board-canvas]').dataset.stoneLabels === 'false'"
 expect "Gomoku wooden background is on by default" "document.querySelector('[data-testid=board-canvas]').dataset.boardBackground === 'true'"
 ab click ".rail a[href='/settings'], .rail a[href^='/settings?']" >/dev/null 2>&1
+ab click "[data-testid=settings-nav-board]" >/dev/null 2>&1
 ab wait "[data-testid=toggle-coords]" >/dev/null 2>&1
 ab click "[data-testid=toggle-coords]" >/dev/null 2>&1
 sleep 0.3

@@ -1,0 +1,123 @@
+/* Grouped rows shared by the settings list and its sections. */
+.settings-page .s-group h3 {
+	margin: 0 12px 6px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.settings-page .s-foot {
+	margin: 6px 12px 0;
+	font-size: 12.5px;
+	color: var(--muted);
+}
+
+.settings-page .card.s-list {
+	padding: 0;
+	overflow: hidden;
+}
+
+.settings-page .s-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 48px;
+	padding: 8px 12px;
+	border: 0;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-weight: 600;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.settings-page .s-list > * + * {
+	border-top: 1px solid var(--border);
+}
+
+.settings-page .s-row:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	.settings-page .s-row:not(:has(input:disabled)):hover {
+		background: var(--surface-hover);
+	}
+}
+
+.settings-page .s-label {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.settings-page .s-sub {
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1.35;
+	color: var(--muted);
+}
+
+.settings-page .s-value {
+	color: var(--muted);
+	font-size: 13.5px;
+	font-weight: 500;
+	text-align: right;
+}
+
+.settings-page .s-row .s-check {
+	display: inline-flex;
+	width: 18px;
+	color: var(--accent);
+}
+
+/* Visual choices: one per row on a phone, a grid of larger previews on wide screens. */
+.settings-page .style-grid {
+	display: grid;
+	gap: 10px;
+}
+
+.settings-page .style-grid .theme-card {
+	display: grid;
+	grid-template-columns: 112px minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	align-content: center;
+	column-gap: 12px;
+	row-gap: 2px;
+}
+
+.settings-page .style-grid .theme-card > :first-child {
+	grid-row: 1 / -1;
+	align-self: center;
+}
+
+.settings-page .style-grid .theme-meta {
+	align-self: end;
+}
+
+.settings-page .style-grid .theme-tag {
+	align-self: start;
+}
+
+@media (min-width: 900px) {
+	.settings-page .style-grid {
+		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	}
+
+	.settings-page .style-grid .theme-card {
+		display: flex;
+		gap: 6px;
+	}
+
+	.settings-page .style-grid .theme-card > * {
+		align-self: stretch;
+	}
+}

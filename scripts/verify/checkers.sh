@@ -65,7 +65,7 @@ ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 sleep 1.5
 expect "rules=10 opens the 10×10 board" "$CANVAS?.dataset.files === '10'"
 
-ab open "$BASE/settings?game=checkers&lang=en" >/dev/null 2>&1
+ab open "$BASE/settings?game=checkers&lang=en&tab=rules" >/dev/null 2>&1
 unlock
 sleep 1.2
 expect "settings offer the Checkers rules" "!!document.querySelector('[data-testid=checkers-rules-10]')"

@@ -54,7 +54,7 @@ ab open "$BASE/?game=go&size=13&lang=en" >/dev/null 2>&1
 ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 sleep 1.5
 expect "size=13 opens the 13×13 board" "$CANVAS?.dataset.files === '13'"
-ab open "$BASE/settings?game=go&lang=en" >/dev/null 2>&1
+ab open "$BASE/settings?game=go&lang=en&tab=rules" >/dev/null 2>&1
 sleep 1.2
 expect "settings offer the Go board sizes" "!!document.querySelector('[data-testid=go-size-9]') && !!document.querySelector('[data-testid=go-size-13]')"
 ab click "[data-testid=go-size-13]" >/dev/null 2>&1

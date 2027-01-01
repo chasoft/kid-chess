@@ -477,7 +477,7 @@ try {
 						: target === '/progress'
 							? '[data-testid=progress-page]'
 							: target === '/settings'
-								? '[data-testid=settings-tab-general]'
+								? '[data-testid=settings-nav]'
 								: '[data-testid=profile-list]';
 				if (dir === 'back') {
 					await clickSel(selP);

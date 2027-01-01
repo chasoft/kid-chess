@@ -332,7 +332,7 @@ try {
 	await click(tab2, '.rail-item[href^="/library"], .tab[href^="/library"]');
 	const lib = await waitFor(() => has(tab2, '[data-testid=library-page]'), 8000);
 	await click(tab2, '.rail-item[href^="/settings"], .tab[href^="/settings"]');
-	const set = await waitFor(() => has(tab2, '[data-testid=settings-tab-general]'), 8000);
+	const set = await waitFor(() => has(tab2, '[data-testid=settings-nav]'), 8000);
 	await click(
 		tab2,
 		'.rail-item[href="/"], .rail-item[href^="/?"], .tab[href="/"], .tab[href^="/?"]'
@@ -580,7 +580,7 @@ try {
 		await click(old, '.rail-item[href^="/library"], .tab[href^="/library"]');
 		const l1 = await waitFor(() => has(old, '[data-testid=library-page]'), 8000);
 		await click(old, '.rail-item[href^="/settings"], .tab[href^="/settings"]');
-		const s1 = await waitFor(() => has(old, '[data-testid=settings-tab-general]'), 8000);
+		const s1 = await waitFor(() => has(old, '[data-testid=settings-nav]'), 8000);
 		await click(
 			old,
 			'.rail-item[href="/"], .rail-item[href^="/?"], .tab[href="/"], .tab[href^="/?"]'

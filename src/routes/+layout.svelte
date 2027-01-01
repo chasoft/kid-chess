@@ -18,6 +18,7 @@
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import { config, keepParams, chooserHref, focusMode } from '#lib/url-config.svelte.js';
 	import { isGameType, type GameType } from '#lib/types.js';
+	import { withSection } from '#lib/components/settings/sections.js';
 
 	import { applyTheme } from '#lib/themes.js';
 	import { applyColorMode } from '#lib/color-mode.js';
@@ -190,7 +191,10 @@
 		}
 	});
 	function navHref(href: string): string {
-		const url = keepParams(href);
+		let url = keepParams(href);
+		// The open settings section is not carried to other pages, and the Settings tab opens the list.
+		const settings = resolve('/settings');
+		if (href === settings || page.url.pathname === settings) url = withSection(url, null);
 		if (!page.url.pathname.startsWith('/library') || href.startsWith('/library')) return url;
 		const [path, query = ''] = url.split('?');
 		const p = new URL('http://x/?' + query).searchParams;

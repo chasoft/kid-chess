@@ -18,6 +18,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	sleep 0.2
 	expect "Escape closes the score tip" "!document.querySelector('[data-testid=eval-tip]')"
 	ab click ".rail-item[href^='/settings']" >/dev/null 2>&1
+	ab click "[data-testid=settings-nav-board]" >/dev/null 2>&1
 	ab wait "[data-testid=toggle-evalbar]" >/dev/null 2>&1
 	ab click "[data-testid=toggle-evalbar]" >/dev/null 2>&1
 	sleep 0.4

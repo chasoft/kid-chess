@@ -2470,7 +2470,7 @@
 			</div>
 
 			<!-- 5. Action Footer -->
-			<div class="action-footer">
+			<div class="action-footer" class:go>
 				{#if go}
 					<button
 						type="button"
@@ -2481,27 +2481,21 @@
 					>
 						<span>{t('go.pass')}</span>
 					</button>
+				{/if}
+				{#snippet hintButton()}
 					<button
 						type="button"
 						class="btn"
-						data-testid="go-resign"
-						onclick={() => commit(GO_RESIGN)}
-						disabled={displayStatus.over || botTurn || viewingHistory || history.length === 0}
+						data-testid="hint"
+						onclick={showHint}
+						disabled={displayStatus.over || botTurn}
+						title={t('play.hintTitle')}
 					>
-						<span>{t('go.resign')}</span>
+						<Icon name="hint" size={15} />
+						<span>{t('play.hint')}</span>
 					</button>
-				{/if}
-				<button
-					type="button"
-					class="btn"
-					data-testid="hint"
-					onclick={showHint}
-					disabled={displayStatus.over || botTurn}
-					title={t('play.hintTitle')}
-				>
-					<Icon name="hint" size={15} />
-					<span>{t('play.hint')}</span>
-				</button>
+				{/snippet}
+				{#if !go}{@render hintButton()}{/if}
 				<button
 					type="button"
 					class="btn"
@@ -2512,6 +2506,18 @@
 					<Icon name={viewingHistory ? 'skip-forward' : 'undo'} size={15} />
 					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
 				</button>
+				{#if go}
+					<button
+						type="button"
+						class="btn"
+						data-testid="go-resign"
+						onclick={() => commit(GO_RESIGN)}
+						disabled={displayStatus.over || botTurn || viewingHistory || history.length === 0}
+					>
+						<span>{t('go.resign')}</span>
+					</button>
+					{@render hintButton()}
+				{/if}
 				<button
 					type="button"
 					class="btn"
@@ -3672,6 +3678,7 @@
 		padding: 6px 8px;
 		border-radius: 6px;
 	}
+	.action-footer.go .btn,
 	.action-footer .btn[data-testid='annotate-toggle'],
 	.action-footer .btn[data-testid='flip'],
 	.action-footer .btn[data-testid='mirror'] {

@@ -83,6 +83,7 @@ export const SETTING_GAMES = {
 	goSize: ['go'],
 	coords: ['gomoku', 'go'],
 	threats: ['chess', 'xiangqi'],
+	evalbar: ['chess', 'xiangqi', 'checkers', 'go'],
 	idea: ['chess', 'xiangqi', 'jieqi', 'checkers'],
 	boardBackground: ['gomoku', 'go'],
 	updates: 'all',

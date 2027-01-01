@@ -42,6 +42,7 @@ export interface Config {
 	size: GoSize;
 	coords: boolean;
 	boardbg: boolean;
+	evalbar: boolean;
 }
 
 export type ConfigKey = keyof Config;
@@ -69,7 +70,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'rules',
 	'size',
 	'coords',
-	'boardbg'
+	'boardbg',
+	'evalbar'
 ];
 
 type Parser<K extends ConfigKey> = (raw: string) => Config[K] | undefined;
@@ -107,7 +109,8 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	rules: pick(isCheckersRules),
 	size: (raw) => (raw === '9' || raw === '13' ? (Number(raw) as GoSize) : undefined),
 	coords: bool,
-	boardbg: bool
+	boardbg: bool,
+	evalbar: bool
 };
 
 export function serializeValue(value: Config[ConfigKey]): string {

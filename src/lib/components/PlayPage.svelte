@@ -71,6 +71,8 @@
 	import { type EngineStatus } from '#lib/engine/status.js';
 	import { engineManager } from '#lib/engine/manager.svelte.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
+	import EvalBadge from '#lib/components/EvalBadge.svelte';
+	import { scoreForSide } from '#lib/eval-bar.js';
 	import EngineStatusBar from '#lib/components/EngineStatusBar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveText from '#lib/components/MoveText.svelte';
@@ -348,6 +350,9 @@
 	);
 	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
 	const plain = $derived(jieqi || gomoku);
+	const showEvalBar = $derived(!plain && config.evalbar);
+	/** With the bar hidden, each player strip carries the score instead. */
+	const showEvalBadges = $derived(!plain && !config.evalbar);
 	const xiangqiLike = $derived(game.gameType === 'xiangqi' || game.gameType === 'jieqi');
 
 	/** Get the engine ready before it is needed. A failure shows in the engine status. */
@@ -385,10 +390,10 @@
 		};
 	});
 
-	function onStripKey(e: KeyboardEvent) {
-		if (e.target !== e.currentTarget) return;
-		if (e.key !== 'Enter' && e.key !== ' ') return;
-		e.preventDefault();
+	/** Focus the strip's button first, so closing the dialog returns focus to it. */
+	function openFromStrip(event: MouseEvent) {
+		const strip = event.currentTarget as HTMLElement;
+		strip.querySelector<HTMLElement>('.strip-open')?.focus({ preventScroll: true });
 		opponentModalOpen = true;
 	}
 
@@ -1787,7 +1792,7 @@
 	const whiteAhead = $derived(evalPct >= 50);
 
 	const stripWidthStyle = $derived(
-		boardSize.width > 0 ? Math.max(boardSize.width + 34, 340) + 'px' : undefined
+		boardSize.width > 0 ? Math.max(boardSize.width + (showEvalBar ? 34 : 0), 340) + 'px' : undefined
 	);
 
 	let historyEl = $state<HTMLOListElement | null>(null);
@@ -1871,15 +1876,20 @@
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label={t('play.board')}>
 			<div class="opponent-wrap" style:width={stripWidthStyle}>
-				<div
-					class="player-strip clickable"
-					data-testid="opponent-bar"
-					role="button"
-					tabindex="0"
-					aria-haspopup="dialog"
-					onclick={() => (opponentModalOpen = true)}
-					onkeydown={onStripKey}
-				>
+				<!-- The button underneath is the keyboard control; clicks anywhere on the strip reach it. -->
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+				<div class="player-strip clickable" data-testid="opponent-bar" onclick={openFromStrip}>
+					<button
+						type="button"
+						class="strip-open"
+						data-testid="opponent-bar-open"
+						aria-haspopup="dialog"
+						aria-label={(mode === 'bot'
+							? botName(currentBot.level)
+							: t('play.player2', { side: sideName(topSide) })) +
+							' · ' +
+							t('play.change')}
+					></button>
 					<div class="strip-left">
 						{#if mode === 'bot'}
 							<span class="strip-avatar engine" data-testid="engine-avatar" aria-hidden="true">
@@ -1915,6 +1925,14 @@
 									</span>
 								{:else}
 									<span class="elo-chip">{t('play.passAndPlay')}</span>
+								{/if}
+								{#if showEvalBadges}
+									<EvalBadge
+										score={scoreForSide(evalScore, topSide)}
+										game={game.gameType}
+										over={status.over}
+										testid="eval-badge-top"
+									/>
 								{/if}
 								{#if thinking}
 									<span class="thinking-pill badge" data-testid="thinking-badge">
@@ -1998,8 +2016,8 @@
 				{/if}
 			</div>
 
-			<div class="stage-row" data-testid="board-stage">
-				{#if !plain}<div
+			<div class={['stage-row', { 'no-evalbar': !showEvalBar }]} data-testid="board-stage">
+				{#if showEvalBar}<div
 						class="evalbar"
 						style:height={boardSize.height ? boardSize.height + 'px' : undefined}
 						data-testid="eval-bar"
@@ -2063,15 +2081,20 @@
 			</div>
 
 			<div class="player-strip-shell" style:width={stripWidthStyle}>
-				<div
-					class="player-strip clickable"
-					data-testid="player-bar"
-					role="button"
-					tabindex="0"
-					aria-haspopup="dialog"
-					onclick={() => (opponentModalOpen = true)}
-					onkeydown={onStripKey}
-				>
+				<!-- The button underneath is the keyboard control; clicks anywhere on the strip reach it. -->
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+				<div class="player-strip clickable" data-testid="player-bar" onclick={openFromStrip}>
+					<button
+						type="button"
+						class="strip-open"
+						data-testid="player-bar-open"
+						aria-haspopup="dialog"
+						aria-label={(app.active
+							? app.active.name
+							: t('play.you', { side: sideName(bottomSide) })) +
+							' · ' +
+							t('play.change')}
+					></button>
 					<div class="strip-left">
 						<span class="strip-avatar" aria-hidden="true">
 							{#if app.active}
@@ -2102,6 +2125,14 @@
 								>
 									{sideName(bottomSide)}
 								</span>
+								{#if showEvalBadges}
+									<EvalBadge
+										score={scoreForSide(evalScore, bottomSide)}
+										game={game.gameType}
+										over={status.over}
+										testid="eval-badge-bottom"
+									/>
+								{/if}
 								<div class="strip-caps" data-testid="captured-bottom">
 									{#if go}<span class="go-caps" data-testid="go-captures-bottom">
 											{t('go.captures', { n: bottomCaptured.length })}
@@ -2801,7 +2832,27 @@
 		background: var(--surface-2);
 	}
 
-	.player-strip.clickable:focus-visible {
+	/* Below the strip content, so tooltips and the score badge stay usable. */
+	.player-strip {
+		position: relative;
+		isolation: isolate;
+	}
+
+	.strip-open {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		padding: 0;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+		cursor: pointer;
+	}
+	.strip-open:focus-visible {
+		outline: none;
+	}
+
+	.player-strip.clickable:has(.strip-open:focus-visible) {
 		outline: 2px solid var(--accent);
 		outline-offset: 1px;
 	}
@@ -3223,6 +3274,10 @@
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
+	}
+
+	.stage-row.no-evalbar {
+		--eval-gutter: 0px;
 	}
 
 	.evalbar {

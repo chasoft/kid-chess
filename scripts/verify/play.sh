@@ -10,11 +10,26 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	expect "no outer page scrollbar (1280x800)" "document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
 	expect "left rail is flush at x=0" "(() => { const r=document.querySelector('.rail'); return !!r && Math.abs(r.getBoundingClientRect().left) <= 1; })()"
 	expect "chess board fills stage efficiently (1280x800)" "(() => { const c=document.querySelector('[data-testid=board-canvas]'); const s=document.querySelector('[data-testid=board-stage]').getBoundingClientRect(); return c.clientHeight >= 0.88 * s.height && c.clientHeight >= 600 && Math.abs(c.clientWidth - c.clientHeight) <= 2; })()"
+	expect "eval bar is hidden by default and both strips show a score badge" "!document.querySelector('[data-testid=eval-bar]') && !!document.querySelector('[data-testid=opponent-bar] [data-testid=eval-badge-top]') && !!document.querySelector('[data-testid=player-bar] [data-testid=eval-badge-bottom]')"
+	ab click "[data-testid=eval-badge-bottom]" >/dev/null 2>&1
+	sleep 0.3
+	expect "score badge tip points at the badge and does not open the opponent dialog" "(() => { const b=document.querySelector('[data-testid=eval-badge-bottom]').getBoundingClientRect(); const tip=document.querySelector('[data-testid=eval-tip]'); if (!tip || document.querySelector('[data-testid=opponent-modal]')) return false; const r=tip.getBoundingClientRect(); const arrow=r.left + parseFloat(tip.style.getPropertyValue('--arrow')); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && Math.abs(arrow - (b.left + b.width / 2)) <= 2; })()"
+	ab press Escape >/dev/null 2>&1
+	sleep 0.2
+	expect "Escape closes the score tip" "!document.querySelector('[data-testid=eval-tip]')"
+	ab click ".rail-item[href^='/settings']" >/dev/null 2>&1
+	ab wait "[data-testid=toggle-evalbar]" >/dev/null 2>&1
+	ab click "[data-testid=toggle-evalbar]" >/dev/null 2>&1
+	sleep 0.4
+	ab click ".rail-item[href='/'], .rail-item[href^='/?']" >/dev/null 2>&1
+	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+	sleep 0.8
+	expect "turning the eval bar on in Settings replaces the badges" "!!document.querySelector('[data-testid=eval-bar]') && !document.querySelector('[data-testid^=eval-badge]')"
 	expect "eval bar matches chess board height and top" "(() => { const c=document.querySelector('[data-testid=board-canvas]').getBoundingClientRect(); const e=document.querySelector('[data-testid=eval-bar]').getBoundingClientRect(); return Math.abs(e.height - c.height) <= 2 && Math.abs(e.top - c.top) <= 2; })()"
 	expect "play controls form three compact rows without board display options" '(() => { const f=document.querySelector(".action-footer"); if(!f)return false; const ids=["hint","undo","focus-toggle","new-game","annotate-toggle","flip","mirror"]; const b=ids.map(id=>f.querySelector("[data-testid="+id+"]")); if(b.some(x=>!x))return false; const r=b.map(x=>x.getBoundingClientRect()); const same=(a,c)=>Math.abs(a-c)<1; return same(r[0].top,r[1].top)&&same(r[2].top,r[3].top)&&same(r[4].top,r[5].top)&&same(r[5].top,r[6].top)&&r[2].top>r[0].top&&r[4].top>r[2].top&&r.every(x=>same(x.height,r[0].height)&&x.height>=40)&&document.querySelectorAll("[data-testid=hint]").length===1&&!document.querySelector("[data-testid=threats],[data-testid=toggle-thinking-arrow]"); })()'
 	expect "opens in vs Bot mode with opponent bar" "document.querySelector('[data-testid=mode-bot]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=level-name]')?.dataset.level === '2'"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
-	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
+	expect "both player strips are clickable keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+'-open]'); return b?.tagName === 'BUTTON' && b.getAttribute('aria-haspopup') === 'dialog' && !!b.getAttribute('aria-label'); })"
 	expect "Choose profile link still points to profiles" "(() => { const a=document.querySelector('[data-testid=choose-profile]'); const bar=document.querySelector('[data-testid=player-bar]'); return !!a && !!bar && !bar.contains(a) && (a.getAttribute('href') || '').split('?')[0] === '/profiles'; })()"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
@@ -220,7 +235,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	sleep 0.9
 	expect "the picker switches back to the first game" "document.querySelector('[data-testid=board-canvas]').dataset.game === '$G0' && !document.querySelector('[data-testid=game-picker]')"
 	expect "engine opponent row shows the computer avatar" "!!document.querySelector('[data-testid=opponent-bar] [data-testid=engine-avatar] svg')"
-	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+']'); return b.getAttribute('role') === 'button' && b.getAttribute('tabindex') === '0' && !b.querySelector('button'); })"
+	expect "player strips are keyboard buttons" "['opponent-bar','player-bar'].every(id => { const b=document.querySelector('[data-testid='+id+'-open]'); return b?.tagName === 'BUTTON' && b.getAttribute('aria-haspopup') === 'dialog' && !!b.getAttribute('aria-label'); })"
 	ab click "[data-testid=opponent-bar]" >/dev/null 2>&1
 	ab wait "[data-testid=opponent-modal]" >/dev/null 2>&1
 	sleep 0.5
@@ -463,7 +478,7 @@ PY
 	ab click "[data-testid=opponent-bar]" >/dev/null; sleep 0.3
 	expect "opponent dialog takes focus" "!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)"
 	ab press Escape >/dev/null; sleep 0.3
-	expect "opponent dialog returns focus to its opener" "!document.querySelector('[role=dialog]') && document.activeElement?.getAttribute('data-testid') === 'opponent-bar'"
+	expect "opponent dialog returns focus to its opener" "!document.querySelector('[role=dialog]') && document.activeElement?.getAttribute('data-testid') === 'opponent-bar-open'"
 
 	ab open "$BASE/?game=xiangqi&play=local&lang=vi" >/dev/null 2>&1
 	sleep 0.5

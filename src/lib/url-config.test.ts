@@ -24,6 +24,7 @@ const fallback: Config = {
 	talk: true,
 	coords: false,
 	boardbg: true,
+	evalbar: false,
 	think: true,
 	sound: true,
 	theme: 'classic-wood',

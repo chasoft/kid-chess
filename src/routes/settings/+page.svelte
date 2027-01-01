@@ -22,6 +22,7 @@
 	import FlagIcon from '#lib/components/FlagIcon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
 	import { pwa, storeUpdateMode } from '#lib/pwa.svelte.js';
+	import { storeEvalbar } from '#lib/eval-bar.js';
 	import { THEMES } from '#lib/themes.js';
 	import { LOCALES_INFO, t, tDynamic } from '#lib/i18n/index.svelte.js';
 	import { COLOR_MODES } from '#lib/color-mode.js';
@@ -224,7 +225,7 @@
 							</div>
 						</section>
 					{/if}
-					{#if settingApplies('coords') || settingApplies('threats') || settingApplies('idea')}
+					{#if settingApplies('coords') || settingApplies('evalbar') || settingApplies('threats') || settingApplies('idea')}
 						<section class="card" data-testid="board-display-setting">
 							<h2>
 								<Icon name="eye" size={17} />
@@ -240,6 +241,21 @@
 											onchange={(checked: boolean) => void setConfig({ coords: checked })}
 										/>
 										<GameChips setting="coords" />
+									</div>
+								{/if}
+								{#if settingApplies('evalbar')}
+									<div class="display-option">
+										<CheckboxOption
+											testid="toggle-evalbar"
+											label={t('settings.evalbarTitle')}
+											hint={t('settings.evalbarHint')}
+											checked={config.evalbar}
+											onchange={(checked: boolean) => {
+												void setConfig({ evalbar: checked });
+												storeEvalbar(checked);
+											}}
+										/>
+										<GameChips setting="evalbar" />
 									</div>
 								{/if}
 								{#if settingApplies('threats')}

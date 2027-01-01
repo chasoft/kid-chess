@@ -19,6 +19,7 @@ import {
 	readStoredXiangqiPieceStyle
 } from '#lib/board/xiangqi-styles.js';
 import { readStoredTheme } from '#lib/themes.js';
+import { storedEvalbar } from '#lib/eval-bar.js';
 import { readStoredLocale } from '#lib/i18n/index.svelte.js';
 import { readStoredColorMode, watchSystemColorMode, currentColorMode } from '#lib/color-mode.js';
 import type { GameType, Profile } from '#lib/types.js';
@@ -104,6 +105,7 @@ class AppState {
 			talk: true,
 			coords: false,
 			boardbg: true,
+			evalbar: storedEvalbar(),
 			think: true,
 			sound: p?.soundEnabled ?? true,
 			theme: p ? normalizeTheme(p.theme) : readStoredTheme(store),

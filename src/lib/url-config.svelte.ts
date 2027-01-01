@@ -85,6 +85,9 @@ export const config: Config = {
 	},
 	get boardbg() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).boardbg;
+	},
+	get evalbar() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).evalbar;
 	}
 };
 

@@ -5,6 +5,7 @@ class PlayHeader {
 	active = $state(false);
 	gameType = $state<GameType>('chess');
 	chooseGame: (game: GameType) => void = () => {};
+	actionsOpen = $state(false);
 }
 
 export const playHeader = new PlayHeader();

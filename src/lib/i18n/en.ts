@@ -2,6 +2,7 @@
 export const en = {
 	'app.name': 'aChess',
 
+	'play.actions': 'Actions',
 	'nav.play': 'Play',
 	'nav.library': 'Library',
 	'nav.progress': 'Progress',
@@ -9,9 +10,6 @@ export const en = {
 	'nav.settings': 'Settings',
 	'nav.main': 'Main navigation',
 	'nav.home': 'aChess home',
-	'nav.createProfile': 'Create profile',
-	'nav.player': 'Player',
-	'nav.newPlayer': 'New player',
 
 	'game.chess': 'Chess',
 	'game.xiangqi': 'Xiangqi',

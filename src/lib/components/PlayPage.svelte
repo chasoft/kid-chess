@@ -379,7 +379,10 @@
 		playHeader.active = active;
 		playHeader.gameType = gameType;
 		playHeader.chooseGame = (next) => void choose(next);
-		return () => (playHeader.active = false);
+		return () => {
+			playHeader.active = false;
+			playHeader.actionsOpen = false;
+		};
 	});
 
 	function onStripKey(e: KeyboardEvent) {
@@ -1815,9 +1818,24 @@
 		} else if (key === 'prev') stepPrev();
 		else stepNext();
 	}
+
+	function closeActions() {
+		playHeader.actionsOpen = false;
+	}
+	function onActionsClick(event: MouseEvent) {
+		const btn = (event.target as HTMLElement | null)?.closest('button');
+		if (!btn || btn.disabled) return;
+		const id = btn.dataset.testid;
+		if (id === 'annotate-toggle' || id === 'flip' || id === 'mirror') return;
+		closeActions();
+	}
+	function onActionsKey(event: KeyboardEvent) {
+		if (event.key === 'Escape' && playHeader.actionsOpen) closeActions();
+	}
 </script>
 
 <svelte:head><title>{t('play.title')}</title></svelte:head>
+<svelte:window onkeydown={onActionsKey} />
 
 {#if !page.url.searchParams.has('game')}
 	{#if GameChooser}<GameChooser />{/if}
@@ -1840,7 +1858,15 @@
 			closeLabel={t('play.back')}
 		/>{/if}
 {:else}
-	<div class={['play-layout', { focus: focusMode.on }]}>
+	{#if playHeader.actionsOpen}
+		<button
+			type="button"
+			class="actions-scrim"
+			aria-label={t('play.actions')}
+			onclick={closeActions}
+		></button>
+	{/if}
+	<div class={['play-layout', { focus: focusMode.on, 'actions-open': playHeader.actionsOpen }]}>
 		<h1 class="sr-only">{t('play.board')}</h1>
 		<!-- Center Stage: Opponent Bar + [Eval Bar + Board] + Player Bar -->
 		<section class="play-center" aria-label={t('play.board')}>
@@ -2470,7 +2496,7 @@
 			</div>
 
 			<!-- 5. Action Footer -->
-			<div class="action-footer" class:go>
+			<div class="action-footer" class:go id="play-actions" onclick={onActionsClick}>
 				{#if go}
 					<button
 						type="button"
@@ -3987,5 +4013,76 @@
 	}
 	.focus-btn:disabled {
 		opacity: 0.4;
+	}
+
+	.actions-scrim {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.play-layout:not(.focus) .play-panel:not(.annotating) {
+			display: none;
+		}
+		.play-layout.actions-open:not(.focus) .play-panel:not(.annotating) {
+			display: flex;
+			position: fixed;
+			left: 10px;
+			right: 10px;
+			bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 8px);
+			height: auto;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			box-shadow: none;
+			overflow: visible;
+			z-index: 40;
+			pointer-events: none;
+		}
+		.play-layout.actions-open:not(.focus) .play-panel:not(.annotating) .action-footer {
+			pointer-events: auto;
+		}
+		.play-layout:not(.focus) .action-footer {
+			display: none;
+		}
+		.play-layout.actions-open:not(.focus) .action-footer {
+			display: grid;
+			position: fixed;
+			left: 10px;
+			right: 10px;
+			bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 8px);
+			z-index: 40;
+			padding: 10px;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			background: var(--surface);
+			box-shadow: var(--shadow-lg);
+			animation: actions-up 150ms ease;
+		}
+		.play-layout.actions-open .play-panel.annotating .action-footer {
+			display: grid;
+		}
+		.actions-scrim {
+			display: block;
+			position: fixed;
+			inset: 0;
+			z-index: 35;
+			border: 0;
+			padding: 0;
+			background: transparent;
+		}
+	}
+	@keyframes actions-up {
+		from {
+			transform: translateY(12px);
+			opacity: 0;
+		}
+		to {
+			transform: translateY(0);
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.play-layout.actions-open:not(.focus) .action-footer {
+			animation: none;
+		}
 	}
 </style>

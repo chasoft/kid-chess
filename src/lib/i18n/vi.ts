@@ -4,6 +4,7 @@ import type { MessageKey } from './en.js';
 export const vi: Record<MessageKey, string> = {
 	'app.name': 'aChess',
 
+	'play.actions': 'Hành động',
 	'nav.play': 'Chơi',
 	'nav.library': 'Thư viện',
 	'nav.progress': 'Tiến bộ',
@@ -11,9 +12,6 @@ export const vi: Record<MessageKey, string> = {
 	'nav.settings': 'Cài đặt',
 	'nav.main': 'Điều hướng chính',
 	'nav.home': 'Trang chủ aChess',
-	'nav.createProfile': 'Tạo hồ sơ',
-	'nav.player': 'Bạn',
-	'nav.newPlayer': 'Người chơi mới',
 
 	'game.chess': 'Cờ Vua',
 	'game.xiangqi': 'Cờ Tướng',

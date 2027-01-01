@@ -264,20 +264,6 @@
 			</nav>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<UpdateNotice where="desktop" />
-			<a
-				class="rail-profile"
-				href={keepParams(resolve('/profiles'))}
-				data-testid="active-profile-rail"
-				title={app.active ? app.active.name : t('nav.createProfile')}
-			>
-				{#if app.active}
-					<span style="font-size: 18px; line-height: 1">{app.active.avatar}</span>
-					<span class="rail-profile-name">{app.active.name}</span>
-				{:else}
-					<Icon name="plus" size={16} />
-					<span class="rail-profile-name">{t('nav.player')}</span>
-				{/if}
-			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</aside>
 
@@ -302,23 +288,21 @@
 					/>
 				</div>
 			{/if}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a
-				class="profile-chip"
-				href={keepParams(resolve('/profiles'))}
-				data-testid="active-profile"
-				aria-label={app.active ? app.active.name : t('nav.newPlayer')}
-			>
-				{#if app.active}
-					<span aria-hidden="true">{app.active.avatar}</span>
-					<span class="profile-chip-label">{app.active.name}</span>
-					{#if app.active.pinHash}<Icon name="lock" size={13} />{/if}
-				{:else}
-					<Icon name="plus" size={14} />
-					<span class="profile-chip-label">{t('nav.newPlayer')}</span>
+			<div class="topbar-end">
+				{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
+					<button
+						type="button"
+						class="actions-toggle"
+						data-testid="actions-toggle"
+						aria-expanded={playHeader.actionsOpen}
+						aria-controls="play-actions"
+						onclick={() => (playHeader.actionsOpen = !playHeader.actionsOpen)}
+					>
+						<Icon name="actions" size={16} />
+						<span>{t('play.actions')}</span>
+					</button>
 				{/if}
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</div>
 			<UpdateNotice where="phone" />
 		</header>
 
@@ -398,7 +382,7 @@
 		margin-left: auto;
 		min-width: 0;
 	}
-	.topbar :global(.profile-chip),
+	.topbar .actions-toggle,
 	.topbar-play :global(.trigger),
 	.topbar :global(.update-notice.phone .notice-icon) {
 		position: relative;
@@ -408,7 +392,7 @@
 		padding-bottom: 0;
 	}
 	/* Invisible hit areas keep touch targets usable without changing the layout. */
-	.topbar :global(.profile-chip::after),
+	.topbar .actions-toggle::after,
 	.topbar-play :global(.trigger::after),
 	.topbar :global(.update-notice.phone .notice-icon::after) {
 		content: '';
@@ -425,7 +409,7 @@
 		right: -1px;
 		transform: translateY(-50%);
 	}
-	.topbar :global(.profile-chip::after) {
+	.topbar .actions-toggle::after {
 		left: -1px;
 		transform: translateY(-50%);
 	}
@@ -444,24 +428,10 @@
 	.topbar-play {
 		order: 2;
 	}
-	.topbar :global(.profile-chip) {
+	.topbar-end {
 		order: 3;
 	}
 	.topbar :global(.update-notice.phone .notice-icon) {
 		width: var(--topbar-button-height);
-	}
-	@media (max-width: 430px) {
-		:global(.topbar .profile-chip-label) {
-			display: none;
-		}
-		:global(.topbar .profile-chip) {
-			width: var(--topbar-button-height);
-			min-width: var(--topbar-button-height);
-			padding: 0;
-			justify-content: center;
-			flex: none;
-			align-self: center;
-			aspect-ratio: 1;
-		}
 	}
 </style>

@@ -502,6 +502,34 @@ PY
 	sleep 0.3
 	expect "Escape closes the board style popover" "!document.querySelector('[data-testid=style-popover]')"
 
+	# A style picked on a live board must look like a freshly loaded one (no stand-in pieces).
+	style_switch() { # style_switch <game> <choice testid>
+		ab open "$BASE/?game=$1&play=local&lang=vi" >/dev/null 2>&1
+		ab wait "[data-board-ready=true]" >/dev/null 2>&1
+		sleep 0.6
+		unlock
+		ab eval "(() => { const b=document.querySelector('[data-testid=board-host]'); const r=b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+r.height/2})); })()" >/dev/null
+		sleep 0.3
+		ab click "[data-testid=$2]" >/dev/null 2>&1
+		sleep 0.4
+		ab press Escape >/dev/null
+		sleep 0.8
+		ab screenshot "[data-testid=board-canvas]" "$LOG_DIR/switched.png" >/dev/null 2>&1
+		ab reload >/dev/null 2>&1
+		ab wait "[data-board-ready=true]" >/dev/null 2>&1
+		sleep 1.2
+		unlock
+		ab screenshot "[data-testid=board-canvas]" "$LOG_DIR/reloaded.png" >/dev/null 2>&1
+		if cmp -s "$LOG_DIR/switched.png" "$LOG_DIR/reloaded.png"; then
+			RESULTS+=("PASS browser: $1 piece style applies to the live board"); echo "PASS browser: $1 piece style applies to the live board"
+		else
+			RESULTS+=("FAIL browser: $1 piece style applies to the live board"); echo "FAIL browser: $1 piece style applies to the live board"; FAILED=1
+		fi
+		rm -f "$LOG_DIR/switched.png" "$LOG_DIR/reloaded.png"
+	}
+	style_switch chess quick-piece-style-fantasy
+	style_switch xiangqi quick-xiangqi-piece-style-porcelain
+
 	axe_pages "chess|/?game=chess&play=local&lang=vi" "xiangqi|/?game=xiangqi&play=local&lang=vi" "chooser|/?choose=1&lang=vi"
 	browser_end
 

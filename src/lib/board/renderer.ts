@@ -292,14 +292,18 @@ export class BoardRenderer {
 		this.host = host;
 		this.cb = cb;
 		this.resizeObs = new ResizeObserver(() => this.layout());
-		this.themeObs = new MutationObserver(() => {
-			this.theme = readTheme();
-			this.pieceStyle = readPieceStyle();
-			this.xqPieceStyle = readXiangqiPieceStyle();
-			this.xqBoardStyle = readXiangqiBoardStyle();
-			void loadStyleImages(this.pieceStyle, this.xqPieceStyle).then(() => {
-				if (!this.destroyed) this.redrawAll();
-			});
+		this.themeObs = new MutationObserver(() => this.syncStyles());
+	}
+
+	private syncStyles(): void {
+		this.theme = readTheme();
+		this.pieceStyle = readPieceStyle();
+		this.xqPieceStyle = readXiangqiPieceStyle();
+		this.xqBoardStyle = readXiangqiBoardStyle();
+		void loadStyleImages(this.pieceStyle, this.xqPieceStyle).then(() => {
+			if (this.destroyed) return;
+			// Pieces drawn while the images were loading are stand-ins, under an unchanged key.
+			this.spritesKey = '';
 			this.redrawAll();
 		});
 	}
@@ -378,6 +382,8 @@ export class BoardRenderer {
 				'data-xiangqi-board-style'
 			]
 		});
+		// A style can change while the renderer is starting, before the observer is watching.
+		this.syncStyles();
 		this.app.ticker.add((t) => this.tick(t.deltaMS));
 		(this.app.renderer as unknown as { on(event: 'postrender', cb: () => void): void }).on(
 			'postrender',
@@ -1834,11 +1840,12 @@ export class BoardRenderer {
 	}
 
 	private getPieceTexture(key: string): Texture | null {
-		const img = pieceImages.get(`${this.pieceStyle}:${key}`) ?? pieceImages.get(`cburnett:${key}`);
+		const style = pieceImages.has(`${this.pieceStyle}:${key}`) ? this.pieceStyle : 'cburnett';
+		const img = pieceImages.get(`${style}:${key}`);
 		if (!img) return null;
 		const dpr = Math.min(window.devicePixelRatio || 1, 3);
 		const px = Math.max(48, Math.round((this.cell * dpr) / 8) * 8);
-		const cacheKey = `${this.pieceStyle}:${key}@${px}`;
+		const cacheKey = `${style}:${key}@${px}`;
 		const cached = this.textureCache.get(cacheKey);
 		if (cached) return cached;
 

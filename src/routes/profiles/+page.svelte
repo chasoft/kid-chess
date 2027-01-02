@@ -17,7 +17,7 @@
 	import GamePicker from '#lib/components/GamePicker.svelte';
 	import { watchSegmentFit } from '#lib/fit-segmented.js';
 	import PinPad from '#lib/components/PinPad.svelte';
-	import { AVATARS, type GameType, type Profile } from '#lib/types.js';
+	import { AVATARS, GUEST_AVATAR, type GameType, type Profile } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 
 	let editingId = $state<string | null>(null);
@@ -90,7 +90,7 @@
 		if (err.code === 'empty') return 'backup.empty';
 		return 'backup.notBackup';
 	}
-	let fileInput: HTMLInputElement;
+	let fileInput = $state<HTMLInputElement>();
 
 	function startCreate() {
 		creating = true;
@@ -133,6 +133,17 @@
 			return;
 		}
 		app.switchTo(p.id);
+		void resetConfigParams();
+	}
+
+	/** A guest may only switch or create; saved profiles stay as they are, PIN or not. */
+	function playAsGuest() {
+		creating = false;
+		editingId = null;
+		confirmDelete = null;
+		syncMessage = null;
+		syncError = '';
+		app.playAsGuest();
 		void resetConfigParams();
 	}
 
@@ -230,10 +241,23 @@
 				<span class="hi hi-blue"><Icon name="users" size={22} /></span>
 				<span>{t('profiles.heading')}</span>
 			</h1>
-			<button type="button" class="btn btn-primary" data-testid="new-profile" onclick={startCreate}>
-				<Icon name="plus" size={16} />
-				<span>{t('profiles.new')}</span>
-			</button>
+			<div class="header-actions">
+				{#if !app.guest}
+					<button type="button" class="btn" data-testid="play-as-guest" onclick={playAsGuest}>
+						<span aria-hidden="true">{GUEST_AVATAR}</span>
+						<span>{t('profiles.playAsGuest')}</span>
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="btn btn-primary"
+					data-testid="new-profile"
+					onclick={startCreate}
+				>
+					<Icon name="plus" size={16} />
+					<span>{t('profiles.new')}</span>
+				</button>
+			</div>
 		</div>
 
 		{#if creating || editingId}
@@ -378,34 +402,41 @@
 										<span>{t('profiles.lock')}</span>
 									</button>
 								{/if}
-								<button type="button" class="btn" data-testid="set-pin" onclick={() => startPin(p)}>
-									<Icon name={p.pinHash ? 'lock' : 'unlock'} size={14} />
-									<span>{p.pinHash ? t('profiles.changePin') : t('profiles.setPin')}</span>
-								</button>
-								{#if p.pinHash}
-									<button type="button" class="btn" onclick={() => removePin(p)}>
-										{t('profiles.removePin')}
-									</button>
-								{/if}
-								<button type="button" class="btn" onclick={() => startEdit(p)}>
-									{t('profiles.edit')}
-								</button>
-								{#if confirmDelete === p.id}
-									<button type="button" class="btn btn-danger" onclick={() => remove(p.id)}>
-										{t('profiles.confirmDelete')}
-									</button>
-									<button type="button" class="btn" onclick={() => (confirmDelete = null)}>
-										{t('profiles.keep')}
-									</button>
-								{:else}
+								{#if !app.guest}
 									<button
 										type="button"
-										class="btn btn-danger btn-icon"
-										aria-label={t('profiles.delete')}
-										onclick={() => (confirmDelete = p.id)}
+										class="btn"
+										data-testid="set-pin"
+										onclick={() => startPin(p)}
 									>
-										<Icon name="trash" size={15} />
+										<Icon name={p.pinHash ? 'lock' : 'unlock'} size={14} />
+										<span>{p.pinHash ? t('profiles.changePin') : t('profiles.setPin')}</span>
 									</button>
+									{#if p.pinHash}
+										<button type="button" class="btn" onclick={() => removePin(p)}>
+											{t('profiles.removePin')}
+										</button>
+									{/if}
+									<button type="button" class="btn" onclick={() => startEdit(p)}>
+										{t('profiles.edit')}
+									</button>
+									{#if confirmDelete === p.id}
+										<button type="button" class="btn btn-danger" onclick={() => remove(p.id)}>
+											{t('profiles.confirmDelete')}
+										</button>
+										<button type="button" class="btn" onclick={() => (confirmDelete = null)}>
+											{t('profiles.keep')}
+										</button>
+									{:else}
+										<button
+											type="button"
+											class="btn btn-danger btn-icon"
+											aria-label={t('profiles.delete')}
+											onclick={() => (confirmDelete = p.id)}
+										>
+											<Icon name="trash" size={15} />
+										</button>
+									{/if}
 								{/if}
 							</div>
 						</div>
@@ -414,41 +445,43 @@
 			{/if}
 		</section>
 
-		<section class="card">
-			<h2>
-				<span class="hi hi-teal"><Icon name="download" size={20} /></span>
-				<span>{t('profiles.backup')}</span>
-			</h2>
-			<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
-				{t('profiles.backupHelp')}
-			</p>
-			<div style="display: flex; flex-wrap: wrap; gap: 10px">
-				<button type="button" class="btn" data-testid="export" onclick={doExport}>
-					<Icon name="download" size={15} />
-					<span>{t('profiles.export')}</span>
-				</button>
-				<button type="button" class="btn" data-testid="import" onclick={() => fileInput.click()}>
-					<Icon name="upload" size={15} />
-					<span>{t('profiles.import')}</span>
-				</button>
-				<input
-					bind:this={fileInput}
-					type="file"
-					accept=".json,.kidchess.json,application/json"
-					style="display: none"
-					data-testid="import-file"
-					onchange={doImport}
-				/>
-			</div>
-			{#if syncMessage}
-				<p class="notice" style="margin-top: 12px" data-testid="sync-message">{syncText}</p>
-			{/if}
-			{#if syncError}
-				<p class="pin-error" style="margin-top: 12px; text-align: left" data-testid="sync-error">
-					{syncError ? t(syncError, { version: syncErrorVersion }) : ''}
+		{#if !app.guest}
+			<section class="card">
+				<h2>
+					<span class="hi hi-teal"><Icon name="download" size={20} /></span>
+					<span>{t('profiles.backup')}</span>
+				</h2>
+				<p class="muted" style="margin: 0 0 12px; font-size: 13.5px">
+					{t('profiles.backupHelp')}
 				</p>
-			{/if}
-		</section>
+				<div style="display: flex; flex-wrap: wrap; gap: 10px">
+					<button type="button" class="btn" data-testid="export" onclick={doExport}>
+						<Icon name="download" size={15} />
+						<span>{t('profiles.export')}</span>
+					</button>
+					<button type="button" class="btn" data-testid="import" onclick={() => fileInput?.click()}>
+						<Icon name="upload" size={15} />
+						<span>{t('profiles.import')}</span>
+					</button>
+					<input
+						bind:this={fileInput}
+						type="file"
+						accept=".json,.kidchess.json,application/json"
+						style="display: none"
+						data-testid="import-file"
+						onchange={doImport}
+					/>
+				</div>
+				{#if syncMessage}
+					<p class="notice" style="margin-top: 12px" data-testid="sync-message">{syncText}</p>
+				{/if}
+				{#if syncError}
+					<p class="pin-error" style="margin-top: 12px; text-align: left" data-testid="sync-error">
+						{syncError ? t(syncError, { version: syncErrorVersion }) : ''}
+					</p>
+				{/if}
+			</section>
+		{/if}
 	</div>
 </div>
 
@@ -504,6 +537,11 @@
 {/if}
 
 <style>
+	.header-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
 	.hi {
 		display: inline-grid;
 		place-items: center;

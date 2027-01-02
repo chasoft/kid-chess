@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
 	import { withParams } from '#lib/url-config.js';
+	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Board from '#lib/board/Board.svelte';
 	import {
@@ -362,7 +363,7 @@
 						<Icon name="pencil" size={15} />
 						<span>{t('note.title')}</span>
 					</button>
-					<div class="controls" role="group" aria-label={t('replay.controls')}>
+					<ButtonGroup label={t('replay.controls')}>
 						<button
 							type="button"
 							class="btn"
@@ -403,7 +404,7 @@
 						>
 							<Icon name="skip-forward" size={15} />
 						</button>
-					</div>
+					</ButtonGroup>
 					{#if variations.length}
 						<div class="vars" data-testid="library-variations">
 							<span class="vars-label">{t('library.variations')}</span>
@@ -958,13 +959,7 @@
 		margin: 0;
 		font-weight: 700;
 	}
-	.controls {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 6px;
-	}
-	.controls .btn {
-		justify-content: center;
+	.panel :global(.btn-group > .btn) {
 		min-height: 34px;
 	}
 	.vars {
@@ -1143,13 +1138,13 @@
 	.panel.annotating > :global(.note-tools) {
 		order: -1;
 	}
-	.panel.annotating > :not(:global(.note-tools), .moves, .controls, .note-toggle) {
+	.panel.annotating > :not(:global(.note-tools), .moves, .btn-group, .note-toggle) {
 		display: none;
 	}
 	.panel.annotating > .note-toggle {
 		order: 1;
 	}
-	.panel.annotating > .controls {
+	.panel.annotating > :global(.btn-group) {
 		order: 2;
 	}
 </style>

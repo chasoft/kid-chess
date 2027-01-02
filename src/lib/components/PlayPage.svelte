@@ -51,7 +51,7 @@
 	} from '#lib/board/captured.svelte.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import { db, type OngoingGame } from '#lib/db.js';
-	import { loadOngoing, ongoingKey, saveOngoing } from '#lib/ongoing.js';
+	import { loadOngoing, ongoingKey, deleteOngoing, saveOngoing } from '#lib/ongoing.js';
 	import { createGame, gameSetupOf } from '#lib/game/index.js';
 	import { CheckersGame, checkersDarkFirst, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
@@ -90,7 +90,7 @@
 		emptyCounts,
 		type EvalPoint
 	} from '#lib/analytics/analytics.js';
-	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
+	import { GAME_TYPES, type Game, type GameType, GUEST_ID } from '#lib/types.js';
 	import { getLevel } from '#lib/engine/levels.js';
 	import {
 		HUMAN_MULTI_PV,
@@ -570,7 +570,7 @@
 		}
 	});
 
-	const profileId = $derived(app.active?.id ?? '');
+	const profileId = $derived(app.guest ? GUEST_ID : (app.active?.id ?? ''));
 	const slotKey = $derived(ongoingKey(profileId, gameType));
 	const restored = $derived(loadedKey === slotKey);
 
@@ -675,7 +675,7 @@
 		try {
 			if (gt !== key.slice(key.lastIndexOf(':') + 1)) return;
 			if ((!moves.length && !hasNotes(noteState.book)) || game.status().over)
-				await db.ongoing.delete(key);
+				await deleteOngoing(key);
 			else
 				await saveOngoing({
 					id: key,
@@ -2091,7 +2091,9 @@
 						aria-haspopup="dialog"
 						aria-label={(app.active
 							? app.active.name
-							: t('play.you', { side: sideName(bottomSide) })) +
+							: app.guest
+								? t('switcher.guest')
+								: t('play.you', { side: sideName(bottomSide) })) +
 							' · ' +
 							t('play.change')}
 					></button>
@@ -2108,6 +2110,8 @@
 								<strong class="strip-name">
 									{#if app.active}
 										{app.active.name}
+									{:else if app.guest}
+										{t('switcher.guest')}
 									{:else}
 										{t('play.you', { side: sideName(bottomSide) })}
 									{/if}

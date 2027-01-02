@@ -22,6 +22,7 @@
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import MoveList from '#lib/components/MoveList.svelte';
 	import { moveKey } from '#lib/move-navigation.js';
+	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
 	import { numberedMove } from '#lib/move-text.js';
@@ -236,7 +237,7 @@
 		</p>
 
 		<div class="nav-row">
-			<div class="controls" role="group" aria-label={t('replay.controls')}>
+			<ButtonGroup label={t('replay.controls')}>
 				<button
 					type="button"
 					class="btn"
@@ -277,7 +278,7 @@
 				>
 					<Icon name="skip-forward" size={15} />
 				</button>
-			</div>
+			</ButtonGroup>
 
 			<button
 				type="button"
@@ -442,13 +443,12 @@
 	}
 	.nav-row {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 6px;
 	}
-	.controls {
-		flex: 1;
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 6px;
+	/* Takes the spare width; Annotation wraps below when both no longer fit. */
+	.nav-row > :global(.btn-group) {
+		flex: 999 1 144px;
 	}
 	@media (max-width: 899px) {
 		.replay {
@@ -474,7 +474,7 @@
 		height: auto;
 	}
 	.note-toggle {
-		flex-shrink: 0;
+		flex: 1 0 auto;
 		background: var(--accent-soft);
 		border-color: var(--accent);
 	}

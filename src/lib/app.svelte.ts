@@ -26,6 +26,7 @@ import { readStoredColorMode, watchSystemColorMode, currentColorMode } from '#li
 import type { GameType, Profile } from '#lib/types.js';
 import type { Config } from '#lib/url-config.js';
 import { normalizeTheme } from '#lib/themes.js';
+import { guestGames } from '#lib/guest-games.js';
 
 const ACTIVE_KEY = 'kid-chess-active-profile';
 /** '1' when the active profile has a PIN, so the next start knows before IndexedDB answers. */
@@ -39,6 +40,26 @@ function storedLock(): boolean {
 	}
 }
 
+/** Only the choice to be a guest, kept for this tab so a reload does not switch back to a profile. */
+const GUEST_KEY = 'kid-chess-guest';
+
+function storedGuest(): boolean {
+	try {
+		return browser && sessionStorage.getItem(GUEST_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function rememberGuest(guest: boolean) {
+	try {
+		if (guest) sessionStorage.setItem(GUEST_KEY, '1');
+		else sessionStorage.removeItem(GUEST_KEY);
+	} catch {
+		// ignore
+	}
+}
+
 function rememberLock(locked: boolean) {
 	try {
 		localStorage.setItem(LOCK_KEY, locked ? '1' : '0');
@@ -49,16 +70,20 @@ function rememberLock(locked: boolean) {
 
 class AppState {
 	/** Without a PIN the shell may render before profiles load; the board shows meanwhile. */
-	ready = $state(browser && !storedLock());
+	ready = $state(browser && (storedGuest() || !storedLock()));
 	#loaded = $state(false);
 	profiles = $state<Profile[]>([]);
 	activeId = $state<string | null>(null);
 	/** Profiles unlocked with their PIN during this session. */
 	unlocked = $state<string[]>([]);
+	/** Playing without a profile: no games, progress or settings are saved. */
+	guest = $state(storedGuest());
 
 	active = $derived(this.profiles.find((p) => p.id === this.activeId) ?? null);
 	locked = $derived(
-		this.#loaded ? !!this.active?.pinHash && !this.unlocked.includes(this.active.id) : storedLock()
+		this.#loaded
+			? !!this.active?.pinHash && !this.unlocked.includes(this.active.id)
+			: !this.guest && storedLock()
 	);
 
 	/** True once profiles have been read, so "no profile" is known and not just pending. */
@@ -71,6 +96,7 @@ class AppState {
 		try {
 			watchSystemColorMode(() => currentColorMode());
 			this.profiles = await listProfiles();
+			if (this.guest) return;
 			let saved: string | null = null;
 			try {
 				saved = localStorage.getItem(ACTIVE_KEY);
@@ -84,13 +110,14 @@ class AppState {
 		} finally {
 			this.#loaded = true;
 			this.ready = true;
-			rememberLock(!!this.active?.pinHash);
+			// A guest leaves the last profile's lock in place for the next start.
+			if (!this.guest) rememberLock(!!this.active?.pinHash);
 		}
 	}
 
 	async refresh() {
 		this.profiles = await listProfiles();
-		rememberLock(!!this.active?.pinHash);
+		if (!this.guest) rememberLock(!!this.active?.pinHash);
 		if (this.activeId && !this.profiles.some((p) => p.id === this.activeId)) {
 			this.activeId = this.profiles[0]?.id ?? null;
 		}
@@ -136,12 +163,22 @@ class AppState {
 		const profile = this.profiles.find((p) => p.id === id);
 		if (!profile) return;
 		this.activeId = id;
+		this.guest = false;
+		rememberGuest(false);
 		try {
 			localStorage.setItem(ACTIVE_KEY, id);
 		} catch {
 			// ignore
 		}
 		rememberLock(!!profile.pinHash);
+	}
+
+	playAsGuest() {
+		if (this.guest) return;
+		guestGames.clear();
+		this.guest = true;
+		this.activeId = null;
+		rememberGuest(true);
 	}
 
 	async create(input: ProfileInput) {

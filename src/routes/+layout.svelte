@@ -86,6 +86,13 @@
 		void resetConfigParams();
 	}
 
+	function playAsGuest() {
+		choosingPlayer = false;
+		pinError = '';
+		app.playAsGuest();
+		void resetConfigParams();
+	}
+
 	// Play stays mounted once visited, hidden on other pages, so the game and board are kept.
 	const onPlay = $derived(page.url.pathname === '/');
 	let playVisited = $state(false);
@@ -253,7 +260,7 @@
 		<div class="card" in:pinRise data-testid="lock-card">
 			{#if choosingPlayer}
 				<h2 class="lock-title">{t('switcher.title')}</h2>
-				<ProfileList onpick={playAs} />
+				<ProfileList onpick={playAs} onguest={playAsGuest} />
 			{:else}
 				<PinPad
 					title={t('lock.greeting', { name: app.active.name })}
@@ -262,17 +269,15 @@
 					avatar={app.active.avatar}
 					color={profileColor}
 				/>
-				{#if app.profiles.length > 1}
-					<button
-						type="button"
-						class="btn not-you"
-						data-testid="lock-not-you"
-						onclick={() => (choosingPlayer = true)}
-					>
-						<Icon name="switch-user" size={16} />
-						<span>{t('switcher.notYou')}</span>
-					</button>
-				{/if}
+				<button
+					type="button"
+					class="btn not-you"
+					data-testid="lock-not-you"
+					onclick={() => (choosingPlayer = true)}
+				>
+					<Icon name="switch-user" size={16} />
+					<span>{t('switcher.notYou')}</span>
+				</button>
 			{/if}
 		</div>
 	</div>

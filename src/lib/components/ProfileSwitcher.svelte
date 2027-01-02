@@ -47,6 +47,13 @@
 		switchTo(p.id);
 	}
 
+	function pickGuest() {
+		if (app.guest) return close();
+		app.playAsGuest();
+		close();
+		void resetConfigParams();
+	}
+
 	async function confirm(pin: string) {
 		if (!pending) return;
 		const id = pending.id;
@@ -90,7 +97,7 @@
 					/>
 				{:else}
 					<h2>{t('switcher.title')}</h2>
-					<ProfileList onpick={pick} />
+					<ProfileList onpick={pick} onguest={pickGuest} />
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<div class="switch-actions">
 						<a

@@ -5,22 +5,27 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { profileMenu } from '#lib/profile-menu.svelte.js';
 	import { keepParams } from '#lib/url-config.svelte.js';
+	import { GUEST_AVATAR } from '#lib/types.js';
 
 	let { testid }: { testid: string } = $props();
+
+	const player = $derived(
+		app.guest ? { name: t('switcher.guest'), avatar: GUEST_AVATAR } : app.active
+	);
 </script>
 
-{#if app.active}
+{#if player}
 	<button
 		type="button"
 		class="profile-chip"
 		data-testid={testid}
 		aria-haspopup="dialog"
 		aria-expanded={!!profileMenu.anchor}
-		aria-label={t('switcher.chip', { name: app.active.name })}
+		aria-label={t('switcher.chip', { name: player.name })}
 		onclick={(e) => profileMenu.open(e.currentTarget)}
 	>
-		<span class="chip-avatar" aria-hidden="true">{app.active.avatar}</span>
-		<span class="chip-name">{app.active.name}</span>
+		<span class="chip-avatar" aria-hidden="true">{player.avatar}</span>
+		<span class="chip-name">{player.name}</span>
 		<Icon name="chevron-down" size={14} />
 	</button>
 {:else if app.loaded}

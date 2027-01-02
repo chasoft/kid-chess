@@ -13,8 +13,8 @@
 	{lead}
 	testid="sound-toggle"
 	label={t('settings.sound')}
-	hint={app.active ? hint : t('settings.soundNeedProfile')}
+	hint={app.active || app.guest ? hint : t('settings.soundNeedProfile')}
 	checked={config.sound}
-	disabled={!app.active}
+	disabled={!app.active && !app.guest}
 	onchange={(sound: boolean) => chooseAppearance({ sound }, () => app.setSound(sound))}
 />

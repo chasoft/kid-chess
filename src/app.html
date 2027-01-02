@@ -29,7 +29,13 @@
 			try {
 				var q = new URLSearchParams(location.search);
 				// Remembered game: open it before paint so the chooser never flashes.
-				if (location.pathname === '/' && !q.has('game') && q.get('choose') !== '1') {
+				if (
+					location.pathname === '/' &&
+					!q.has('game') &&
+					q.get('choose') !== '1' &&
+					// A guest has no remembered game.
+					sessionStorage.getItem('kid-chess-guest') !== '1'
+				) {
 					// The active profile's own choice wins over the device-wide one.
 					var pid = localStorage.getItem('kid-chess-active-profile');
 					var savedGame =

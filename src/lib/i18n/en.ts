@@ -58,6 +58,8 @@ export const en = {
 	'switcher.add': 'Add profile',
 	'switcher.manage': 'Manage',
 	'switcher.notYou': 'Not you?',
+	'switcher.guest': 'Guest',
+	'switcher.guestHint': 'Nothing is saved',
 	'settings.chooserReset': 'Show the chooser next time',
 
 	'side.white': 'White',
@@ -389,6 +391,7 @@ export const en = {
 	'profiles.title': 'Profiles · aChess',
 	'profiles.heading': 'Player Profiles',
 	'profiles.new': 'New Profile',
+	'profiles.playAsGuest': 'Play as Guest',
 	'profiles.create': 'Create Profile',
 	'profiles.editTitle': 'Edit Profile',
 	'profiles.name': 'Name',

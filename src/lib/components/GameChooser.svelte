@@ -27,8 +27,10 @@
 	);
 
 	function pick(game: GameType) {
-		saveDefaultGame(remember ? game : null, app.activeId);
-		if (remember) void app.setPreferredGame(game);
+		if (!app.guest) {
+			saveDefaultGame(remember ? game : null, app.activeId);
+			if (remember) void app.setPreferredGame(game);
+		}
 		void chooseGame(game);
 	}
 
@@ -270,13 +272,15 @@
 							</button>
 						</div>
 					{/if}
-					<div class="remember">
-						<CheckboxOption
-							testid="remember-choice"
-							label={rememberLabel}
-							bind:checked={remember}
-						/>
-					</div>
+					{#if !app.guest}
+						<div class="remember">
+							<CheckboxOption
+								testid="remember-choice"
+								label={rememberLabel}
+								bind:checked={remember}
+							/>
+						</div>
+					{/if}
 				</div>
 			</div>
 		{:else}
@@ -301,9 +305,15 @@
 						</button>
 					{/each}
 				</div>
-				<div class="remember">
-					<CheckboxOption testid="remember-choice" label={rememberLabel} bind:checked={remember} />
-				</div>
+				{#if !app.guest}
+					<div class="remember">
+						<CheckboxOption
+							testid="remember-choice"
+							label={rememberLabel}
+							bind:checked={remember}
+						/>
+					</div>
+				{/if}
 			</div>
 		{/if}
 		<div class="chooser-foot">
@@ -369,10 +379,19 @@
 	}
 	.chooser-controls {
 		display: flex;
-		align-items: center;
+		align-items: stretch;
 		gap: 8px;
 		margin-left: auto;
 		flex-shrink: 0;
+	}
+	/* The profile chip is as tall as the toggles beside it. */
+	.head-chip {
+		display: flex;
+	}
+	.head-chip :global(.profile-chip) {
+		height: auto;
+		padding-left: 8px;
+		border-radius: 23px;
 	}
 
 	.grid-area {

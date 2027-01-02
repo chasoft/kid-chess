@@ -60,6 +60,8 @@ export const vi: Record<MessageKey, string> = {
 	'switcher.add': 'Thêm hồ sơ',
 	'switcher.manage': 'Quản lý',
 	'switcher.notYou': 'Không phải bạn?',
+	'switcher.guest': 'Khách',
+	'switcher.guestHint': 'Không lưu gì cả',
 	'settings.chooserReset': 'Hiện lại màn hình chọn',
 
 	'side.white': 'Trắng',
@@ -391,6 +393,7 @@ export const vi: Record<MessageKey, string> = {
 	'profiles.title': 'Hồ sơ · aChess',
 	'profiles.heading': 'Hồ sơ người chơi',
 	'profiles.new': 'Hồ sơ mới',
+	'profiles.playAsGuest': 'Chơi với tư cách khách',
 	'profiles.create': 'Tạo hồ sơ',
 	'profiles.editTitle': 'Sửa hồ sơ',
 	'profiles.name': 'Tên',

@@ -3,9 +3,9 @@
 	import { app } from '#lib/app.svelte.js';
 	import { gameInfo } from '#lib/game/catalog.js';
 	import { t } from '#lib/i18n/index.svelte.js';
-	import type { Profile } from '#lib/types.js';
+	import { GUEST_AVATAR, type Profile } from '#lib/types.js';
 
-	let { onpick }: { onpick: (profile: Profile) => void } = $props();
+	let { onpick, onguest }: { onpick: (profile: Profile) => void; onguest: () => void } = $props();
 </script>
 
 <ul class="players">
@@ -28,6 +28,22 @@
 			</button>
 		</li>
 	{/each}
+	<li>
+		<button
+			type="button"
+			class="player"
+			data-testid="switch-to-guest"
+			aria-current={app.guest ? 'true' : undefined}
+			onclick={onguest}
+		>
+			<span class="player-avatar" aria-hidden="true">{GUEST_AVATAR}</span>
+			<span class="player-copy">
+				<strong>{t('switcher.guest')}</strong>
+				<span>{t('switcher.guestHint')}</span>
+			</span>
+			{#if app.guest}<Icon name="check" size={18} strokeWidth={2.8} />{/if}
+		</button>
+	</li>
 </ul>
 
 <style>

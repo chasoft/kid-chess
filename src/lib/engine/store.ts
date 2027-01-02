@@ -454,8 +454,24 @@ export async function ensureStored(pack: Pack, opts: EnsureOptions = {}): Promis
 	});
 }
 
-/** Delete every stored version of this pack. */
-export async function removeStored(pack: Pack) {
+/** Delete every stored version of this pack. Waits for a download of it to finish. */
+export async function removeStored(pack: Pick<Pack, 'id'>) {
 	const root = await engineRoot();
-	if (root) await remove(root, pack.id);
+	if (root) await withLock('kid-chess-engine-' + pack.id, () => remove(root, pack.id));
+}
+
+/** Bytes kept in these pack folders, including unfinished downloads. */
+export async function storedBytes(ids: string[]): Promise<number> {
+	const root = await engineRoot();
+	let bytes = 0;
+	for (const id of ids) {
+		const packDir = root && (await dir(root, id, false));
+		if (!packDir) continue;
+		for (const v of await names(packDir)) {
+			const vd = await dir(packDir, v, false);
+			if (!vd) continue;
+			for (const n of await names(vd)) bytes += (await fileOf(vd, n))?.size ?? 0;
+		}
+	}
+	return bytes;
 }

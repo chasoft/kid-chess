@@ -103,6 +103,7 @@ export function pickMove(
 /** KataGo for Cờ Vây, run in its own worker and downloaded on demand. */
 export class KatagoEngine implements EngineController {
 	private worker: Worker | null = null;
+	private closed = false;
 	private initPromise: Promise<void> | null = null;
 	private urls: string[] = [];
 	private pending = new Map<
@@ -164,6 +165,10 @@ export class KatagoEngine implements EngineController {
 		this.onStatus?.({ phase: 'starting' });
 		try {
 			const f = await this.files();
+			if (this.closed) {
+				this.terminate();
+				throw new Error('Engine stopped');
+			}
 			const worker = new Worker(new URL('./katago-worker.ts', import.meta.url), { type: 'module' });
 			this.worker = worker;
 			await new Promise<void>((resolve, reject) => {
@@ -300,6 +305,9 @@ export class KatagoEngine implements EngineController {
 	stop(): void {}
 
 	terminate(): void {
+		this.closed = true;
+		for (const p of this.pending.values()) p.reject(new Error('Engine stopped'));
+		this.pending.clear();
 		this.worker?.terminate();
 		this.worker = null;
 		this.initPromise = null;

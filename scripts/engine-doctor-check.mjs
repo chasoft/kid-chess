@@ -168,6 +168,8 @@ async function settings(tab) {
 		if (await tab.ev("!!document.querySelector('[data-testid=doctor-check-chess]')")) {
 			// Details are closed by default; open them so their text can be read.
 			await tab.ev("document.querySelectorAll('details').forEach((d) => (d.open = true))");
+			// Saved files are read from storage after the page shows.
+			await sleep(1000);
 			return true;
 		}
 	}
@@ -430,6 +432,47 @@ try {
 				text
 			);
 		}
+		// Remove deletes the saved engine, and playing again downloads it.
+		await settings(doc);
+		for (const game of ['chess', 'xiangqi']) {
+			await doc.ev("document.querySelector('[data-testid=doctor-remove-" + game + "]')?.click()");
+			await sleep(300);
+			const kept = (await opfs(doc)).some(([n]) => n.includes(PACK[game]));
+			report(game + ': Remove asks before deleting', kept);
+			if (process.env.SHOTS) {
+				await doc.ev(
+					"document.querySelector('#engine-" + game + "')?.scrollIntoView({block:'start'})"
+				);
+				const shot = await send('Page.captureScreenshot', {}, doc.sessionId);
+				await writeFile(
+					join(process.env.SHOTS, 'remove-' + game + '.png'),
+					Buffer.from(shot.data, 'base64')
+				);
+			}
+			await doc.ev(
+				"document.querySelector('[data-testid=doctor-remove-confirm-" + game + "]')?.click()"
+			);
+			await sleep(1500);
+			files = await opfs(doc);
+			const saved = await doc.ev(
+				"document.querySelector('[data-testid=doctor-stored-" + game + "]')?.dataset.saved"
+			);
+			const button = await doc.ev(
+				"!!document.querySelector('[data-testid=doctor-remove-" + game + "]')"
+			);
+			report(
+				game + ': Remove deletes the saved engine',
+				!files.some(([n]) => n.includes(PACK[game])) && saved === 'false' && !button,
+				JSON.stringify(files) + ' saved=' + saved
+			);
+		}
+		requested = [];
+		report('chess: starts again after Remove', await play(doc, 'chess'));
+		report(
+			'chess: downloads again after Remove',
+			engineReqs().some((p) => p.endsWith('.wasm')),
+			engineReqs().join(' ')
+		);
 		if (process.env.SHOTS) {
 			for (const [name, w, h] of [
 				['phone', 390, 844],

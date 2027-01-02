@@ -1,11 +1,13 @@
 <script lang="ts">
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import { engineCards } from '#lib/engine/info.js';
-	import { engineManager, type DoctorAction } from '#lib/engine/manager.svelte.js';
+	import { engineManager, type EngineId } from '#lib/engine/manager.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	const cards = engineCards();
 	let tick = $state(0);
+	/** The engine waiting for a second tap before it is removed. */
+	let confirming = $state<EngineId | null>(null);
 	$effect(() => {
 		const sync = () => tick++;
 		for (const card of cards) void engineManager.refreshStored(card.game);
@@ -39,6 +41,7 @@
 	}
 
 	function errorText(message: string): string {
+		if (/out of memory/i.test(message)) return t('engine.memory');
 		if (message === 'offline' || message === 'stalled' || message === 'error')
 			return t(('engine.' + message) as MessageKey);
 		// A failed Cờ Úp start already says which step failed; show it as it is.
@@ -99,7 +102,7 @@
 		return { tone: 'neutral', icon: 'download', text: t('engine.notSaved') };
 	}
 
-	const actions: DoctorAction[] = ['check', 'redownload', 'update'];
+	const actions = ['check', 'redownload', 'update'] as const;
 </script>
 
 <div class="engines">
@@ -176,7 +179,7 @@
 								<Icon name="close" size={13} />{errorText(rec.lastError.message)}
 							</span>
 							<span class="pkg">· {time(rec.lastError.at)}</span>
-							{#if technical(rec.lastError.message)}
+							{#if technical(rec.lastError.message) || /out of memory/i.test(rec.lastError.message)}
 								<small class="error-detail">{rec.lastError.message}</small>
 							{/if}
 						{:else}
@@ -225,6 +228,9 @@
 				{:else if rec.doctor.result === 'saved' || rec.doctor.result === 'checked'}
 					<Icon name="check" size={14} />
 					{t(rec.doctor.result === 'saved' ? 'doctor.savedOk' : 'doctor.checkedOk')}
+				{:else if rec.doctor.result === 'removed'}
+					<Icon name="check" size={14} />
+					{t('doctor.removedOk')}
 				{:else if rec.doctor.result === 'bad'}
 					{t('doctor.damaged')}
 				{:else if rec.doctor.result === 'failed'}
@@ -239,7 +245,10 @@
 							type="button"
 							data-testid="doctor-{action}-{engine.game}"
 							disabled={!!rec.doctor.busy}
-							onclick={() => void engineManager.run(engine.game, action)}
+							onclick={() => {
+								confirming = null;
+								void engineManager.run(engine.game, action);
+							}}
 						>
 							{action === 'redownload' && !rec.stored
 								? t('doctor.download')
@@ -247,7 +256,38 @@
 						</button>
 					{/if}
 				{/each}
+				{#if rec.savedBytes > 0 && confirming !== engine.game}
+					<button
+						type="button"
+						class="remove"
+						data-testid="doctor-remove-{engine.game}"
+						disabled={!!rec.doctor.busy}
+						onclick={() => (confirming = engine.game)}
+					>
+						{t('doctor.remove')}
+					</button>
+				{/if}
 			</div>
+			{#if confirming === engine.game}
+				<div class="confirm" role="group" aria-label={t('doctor.remove')}>
+					<p>{t('doctor.removeAsk')}</p>
+					<div class="actions">
+						<button
+							type="button"
+							class="remove"
+							data-testid="doctor-remove-confirm-{engine.game}"
+							disabled={!!rec.doctor.busy}
+							onclick={() => {
+								confirming = null;
+								void engineManager.remove(engine.game);
+							}}
+						>
+							{t('doctor.removeNow')}
+						</button>
+						<button type="button" onclick={() => (confirming = null)}>{t('doctor.cancel')}</button>
+					</div>
+				</div>
+			{/if}
 		</details>
 	{/each}
 </div>
@@ -459,6 +499,17 @@
 		font: inherit;
 		font-size: 13.5px;
 		font-weight: 400;
+	}
+	.remove {
+		color: #b91c1c;
+	}
+	:global(html[data-resolved-mode='dark']) .remove {
+		color: #fca5a5;
+	}
+	.confirm p {
+		margin: 0;
+		padding-inline: 12px;
+		font-size: 13.5px;
 	}
 	button:disabled {
 		opacity: 0.55;

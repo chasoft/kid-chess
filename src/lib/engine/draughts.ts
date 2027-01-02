@@ -20,6 +20,7 @@ interface Reply {
  */
 export class DraughtsEngine implements EngineController {
 	private worker: Worker | null = null;
+	private closed = false;
 	private seq = 0;
 	private level = 3;
 	private marcher: MarcherClient | null = null;
@@ -29,6 +30,7 @@ export class DraughtsEngine implements EngineController {
 	constructor(private onStatus?: StatusListener) {}
 
 	init(): Promise<void> {
+		if (this.closed) return Promise.reject(new Error('Engine stopped'));
 		if (!this.worker) {
 			this.onStatus?.({ phase: 'starting' });
 			this.worker = new Worker(new URL('./draughts-worker.ts', import.meta.url), {
@@ -71,6 +73,7 @@ export class DraughtsEngine implements EngineController {
 
 	async bestMove(fen: string): Promise<string | null> {
 		if (this.english(fen)) {
+			await this.init();
 			this.marcher ??= new MarcherClient();
 			const l = MARCHER_LEVELS[this.level];
 			return (await this.marcher.bestMove(fen, l.depth, l.time)).move;
@@ -108,6 +111,7 @@ export class DraughtsEngine implements EngineController {
 	}
 
 	private async marcherAnalysis(fen: string, depth: number, timeMs: number): Promise<Analysis> {
+		await this.init();
 		this.marcher ??= new MarcherClient();
 		const r = await this.marcher.bestMove(fen, depth, timeMs / 1000);
 		return this.toAnalysis({
@@ -125,6 +129,7 @@ export class DraughtsEngine implements EngineController {
 	}
 
 	terminate(): void {
+		this.closed = true;
 		this.stop();
 		this.worker?.terminate();
 		this.worker = null;

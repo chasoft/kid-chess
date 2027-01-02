@@ -1,7 +1,7 @@
 import type { GameType } from '#lib/types.js';
 import type { EngineController } from './types.js';
 import { failure, type EngineStatus } from './status.js';
-import { devicePack, jieqiPack, katagoPack, rapfiPack, type Pack } from './packs.js';
+import { devicePack, jieqiPack, katagoPack, rapfiPack, storeIds, type Pack } from './packs.js';
 
 /** Engines the manager owns. `jieqi` (Cờ Úp) is not a chooser game yet, so it is not in GAMES. */
 export type EngineId = GameType;
@@ -9,18 +9,20 @@ import {
 	dropDuplicateCaches,
 	engineRoot,
 	ensureStored,
+	removeStored,
 	storageWriteError,
+	storedBytes,
 	storedInfo,
 	verifyStored
 } from './store.js';
 
-export type DoctorAction = 'check' | 'redownload' | 'update';
+export type DoctorAction = 'check' | 'redownload' | 'update' | 'remove';
 
 export interface DoctorState {
 	busy: DoctorAction | null;
 	progress: { loaded: number; total: number } | null;
 	/** Result of the last action, as a message key suffix. */
-	result: 'saved' | 'checked' | 'bad' | 'failed' | null;
+	result: 'saved' | 'checked' | 'removed' | 'bad' | 'failed' | null;
 	checkedAt: number | null;
 	verified: boolean | null;
 }
@@ -32,6 +34,8 @@ export interface EngineRecord {
 	storedVersion: string | null;
 	stored: boolean;
 	bytes: number;
+	/** Bytes saved for every build of this engine. */
+	savedBytes: number;
 	opfs: boolean;
 	doctor: DoctorState;
 }
@@ -46,6 +50,7 @@ function blank(): EngineRecord {
 		storedVersion: null,
 		stored: false,
 		bytes: 0,
+		savedBytes: 0,
 		opfs: true,
 		doctor: {
 			busy: null,
@@ -59,7 +64,18 @@ function blank(): EngineRecord {
 
 type Listener = () => void;
 
-/** Owns both engines and their status, shared by Play and Settings. */
+/** One started engine. Closing it rejects `ready`, even while it is still starting. */
+interface Running {
+	ready: Promise<EngineController>;
+	controller: EngineController | null;
+	closed: boolean;
+	close: () => void;
+}
+
+/**
+ * Owns the engines and their status, shared by Play and Settings.
+ * Only one engine is in memory at a time: phones and iPads run out when several stay loaded.
+ */
 class EngineManager {
 	records: Record<EngineId, EngineRecord> = $state({
 		chess: blank(),
@@ -69,7 +85,7 @@ class EngineManager {
 		checkers: blank(),
 		go: blank()
 	});
-	private engines: Partial<Record<EngineId, Promise<EngineController>>> = {};
+	private running: Partial<Record<EngineId, Running>> = {};
 	private listeners = new Set<Listener>();
 	version = 0;
 
@@ -101,30 +117,29 @@ class EngineManager {
 		this.changed();
 	}
 
+	/** The running engine for this game. Starting one stops every other engine first. */
 	engineFor(game: EngineId): Promise<EngineController> {
-		this.engines[game] ??= (async () => {
-			this.setStatus(game, { phase: 'starting' });
-			const onStatus = (status: EngineStatus) => this.setStatus(game, status);
-			const e =
-				game === 'go'
-					? new (await import('./katago.js')).KatagoEngine(onStatus)
-					: game === 'checkers'
-						? new (await import('./draughts.js')).DraughtsEngine(onStatus)
-						: game === 'gomoku'
-							? new (await import('./rapfi.js')).RapfiEngine(onStatus)
-							: game === 'jieqi'
-								? new (await import('./jieqi.js')).JieqiEngine(onStatus)
-								: game === 'xiangqi'
-									? new (await import('./pikafish.js')).PikafishController(onStatus)
-									: new (await import('./stockfish.js')).StockfishEngine(onStatus);
-			await e.init();
-			const rec = this.records[game];
-			rec.source = e.source;
-			if (e.source === 'network') rec.opfs = !!(await engineRoot());
-			await this.refreshStored(game);
-			return e;
-		})().catch((err) => {
-			delete this.engines[game];
+		const current = this.running[game];
+		if (current) return current.ready;
+		for (const other of Object.keys(this.running) as EngineId[]) this.stop(other);
+
+		let reject: (err: Error) => void = () => {};
+		const closed = new Promise<never>((_, r) => (reject = r));
+		const run: Running = {
+			ready: closed,
+			controller: null,
+			closed: false,
+			close: () => {
+				run.closed = true;
+				run.controller?.terminate();
+				reject(new Error('Engine stopped'));
+			}
+		};
+		this.running[game] = run;
+		run.ready = Promise.race([this.boot(game, run), closed]).catch((err) => {
+			if (run.closed) throw err;
+			run.close();
+			delete this.running[game];
 			if (this.records[game].status?.phase !== 'failed') this.setStatus(game, failure(err));
 			this.records[game].lastError = {
 				message: err instanceof Error ? err.message : String(err),
@@ -133,7 +148,34 @@ class EngineManager {
 			this.changed();
 			throw err;
 		});
-		return this.engines[game];
+		return run.ready;
+	}
+
+	private async boot(game: EngineId, run: Running): Promise<EngineController> {
+		this.setStatus(game, { phase: 'starting' });
+		// A stopped engine may still report progress or a late failure: ignore it.
+		const onStatus = (status: EngineStatus) => {
+			if (!run.closed) this.setStatus(game, status);
+		};
+		const e = await this.create(game, onStatus);
+		if (run.closed) throw new Error('Engine stopped');
+		run.controller = e;
+		await e.init();
+		if (run.closed) throw new Error('Engine stopped');
+		const rec = this.records[game];
+		rec.source = e.source;
+		if (e.source === 'network') rec.opfs = !!(await engineRoot());
+		await this.refreshStored(game);
+		return e;
+	}
+
+	private async create(game: EngineId, onStatus: (status: EngineStatus) => void) {
+		if (game === 'go') return new (await import('./katago.js')).KatagoEngine(onStatus);
+		if (game === 'checkers') return new (await import('./draughts.js')).DraughtsEngine(onStatus);
+		if (game === 'gomoku') return new (await import('./rapfi.js')).RapfiEngine(onStatus);
+		if (game === 'jieqi') return new (await import('./jieqi.js')).JieqiEngine(onStatus);
+		if (game === 'xiangqi') return new (await import('./pikafish.js')).PikafishController(onStatus);
+		return new (await import('./stockfish.js')).StockfishEngine(onStatus);
 	}
 
 	async refreshStored(game: EngineId) {
@@ -148,21 +190,47 @@ class EngineManager {
 			rec.stored = info.stored;
 			rec.storedVersion = info.version;
 			rec.bytes = info.bytes;
+			rec.savedBytes = await storedBytes(storeIds(game));
 			if (info.stored) void dropDuplicateCaches();
 		}
 		this.changed();
 	}
 
 	async restart(game: EngineId) {
-		const old = this.engines[game];
-		delete this.engines[game];
-		(await old?.catch(() => null))?.terminate();
-		this.records[game].status = null;
+		this.stop(game);
 		await this.engineFor(game);
 	}
 
+	/** Delete this engine from the device and from memory. It downloads again when next played. */
+	async remove(game: EngineId): Promise<void> {
+		const rec = this.records[game];
+		if (rec.doctor.busy) return;
+		rec.doctor = { ...rec.doctor, busy: 'remove', progress: null, result: null };
+		this.stop(game);
+		this.changed();
+		try {
+			for (const id of storeIds(game)) await removeStored({ id });
+			await dropDuplicateCaches();
+			await this.refreshStored(game);
+			const left = rec.savedBytes > 0;
+			if (!left) rec.lastError = null;
+			rec.doctor = {
+				...rec.doctor,
+				result: left ? 'failed' : 'removed',
+				verified: null,
+				checkedAt: null
+			};
+		} catch (err) {
+			rec.doctor.result = 'failed';
+			rec.lastError = { message: err instanceof Error ? err.message : String(err), at: Date.now() };
+		} finally {
+			rec.doctor = { ...rec.doctor, busy: null };
+			this.changed();
+		}
+	}
+
 	/** Doctor actions only touch stored files. No doctor action starts an engine. */
-	async run(game: EngineId, action: DoctorAction): Promise<void> {
+	async run(game: EngineId, action: Exclude<DoctorAction, 'remove'>): Promise<void> {
 		const rec = this.records[game];
 		if (rec.doctor.busy) return;
 		rec.doctor = { ...rec.doctor, busy: action, progress: null, result: null };
@@ -188,7 +256,7 @@ class EngineManager {
 					return;
 				}
 				// A running engine keeps its old files; stop it so the next game loads the new ones.
-				await this.stop(game);
+				this.stop(game);
 			}
 			const verified = root ? await verifyStored(this.pack(game)) : null;
 			rec.doctor.verified = verified;
@@ -214,12 +282,12 @@ class EngineManager {
 		}
 	}
 
-	/** Stop a running engine without starting one. */
-	private async stop(game: EngineId) {
-		const old = this.engines[game];
-		if (!old) return;
-		delete this.engines[game];
-		(await old.catch(() => null))?.terminate();
+	/** Stop a running engine and free its memory, without starting one. */
+	stop(game: EngineId): void {
+		const run = this.running[game];
+		if (!run) return;
+		delete this.running[game];
+		run.close();
 		this.records[game].status = null;
 		this.changed();
 	}

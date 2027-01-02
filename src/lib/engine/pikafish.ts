@@ -53,6 +53,7 @@ function canUseSharedWasm(): boolean {
 export class PikafishController implements EngineController {
 	private initPromise: Promise<void> | null = null;
 	private live: PikafishEngine | null = null;
+	private closed = false;
 	private fallback: XiangqiFallbackEngine | null = null;
 	private depth = 8;
 	private skill = 20;
@@ -120,6 +121,7 @@ export class PikafishController implements EngineController {
 	}
 
 	init(): Promise<void> {
+		if (this.closed) return Promise.reject(new Error('Engine stopped'));
 		this.initPromise ??= (async () => {
 			if (!canUseSharedWasm()) {
 				this.activateFallback();
@@ -130,6 +132,7 @@ export class PikafishController implements EngineController {
 				const { createEngine } = await import('pikafish-js');
 				const apple = isAppleWebKit();
 				const stored = await this.loadStored();
+				if (this.closed) throw new Error('Engine stopped');
 				const build = (name: PikafishBuild) => ({
 					js: BASE + 'w256-' + name + '.pikafish.js',
 					wasm: BASE + 'w256-' + name + '.pikafish.wasm'
@@ -165,16 +168,22 @@ export class PikafishController implements EngineController {
 								);
 							}
 						}).then((late) => {
-							if (abandoned) late.dispose();
+							if (abandoned || this.closed) late.dispose();
 							return late;
 						}),
 					STALL_MS,
 					'Pikafish start stalled'
 				);
+				if (this.closed) throw new Error('Engine stopped');
 				this.live = engine;
 				this.backend = 'pikafish-wasm';
 				this.onStatus?.({ phase: 'ready' });
 			} catch (err) {
+				if (this.closed) {
+					for (const url of this.urls) URL.revokeObjectURL(url);
+					this.urls = [];
+					throw err;
+				}
 				// A stored file of the right size can still be damaged: check it fully and replace it once.
 				const pack = this.pack;
 				if (this.source === 'stored' && pack && !abandoned && !(await verifyStored(pack))) {
@@ -340,6 +349,7 @@ export class PikafishController implements EngineController {
 	}
 
 	terminate(): void {
+		this.closed = true;
 		for (const url of this.urls) URL.revokeObjectURL(url);
 		this.urls = [];
 		this.live?.dispose();

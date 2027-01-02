@@ -25,6 +25,7 @@ let hostUrl: string | null = null;
  */
 export class JieqiEngine implements EngineController {
 	private worker: Worker | null = null;
+	private closed = false;
 	private initPromise: Promise<void> | null = null;
 	private urls: string[] = [];
 	private listeners = new Set<(line: string) => void>();
@@ -82,6 +83,10 @@ export class JieqiEngine implements EngineController {
 		const stderr: string[] = [];
 		try {
 			const f = await this.files();
+			if (this.closed) {
+				this.drop();
+				throw new Error('Engine stopped');
+			}
 			step = 'loading the engine worker';
 			hostUrl ??= URL.createObjectURL(new Blob([JIEQI_HOST_SOURCE], { type: 'text/javascript' }));
 			worker = new Worker(hostUrl);
@@ -261,7 +266,7 @@ export class JieqiEngine implements EngineController {
 
 	/** Drop the worker and start a fresh one from the stored files. */
 	private async restart(): Promise<void> {
-		this.terminate();
+		this.drop();
 		await this.init();
 	}
 
@@ -303,7 +308,15 @@ export class JieqiEngine implements EngineController {
 		this.current = null;
 	}
 
+	/** Stop for good: a queued or recovering search must not start a new worker. */
 	terminate(): void {
+		this.closed = true;
+		this.current?.reject(new Error('Engine stopped'));
+		this.current = null;
+		this.drop();
+	}
+
+	private drop(): void {
 		this.worker?.terminate();
 		this.worker = null;
 		this.initPromise = null;

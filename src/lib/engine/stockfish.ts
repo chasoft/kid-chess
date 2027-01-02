@@ -43,6 +43,7 @@ export async function blobSource(files: Blob[]): Promise<EngineSource> {
 
 export class StockfishEngine implements EngineController {
 	private worker: Worker | null = null;
+	private closed = false;
 	private ready: Promise<void> | null = null;
 	private search: Search | null = null;
 	private queue: Promise<unknown> = Promise.resolve();
@@ -53,12 +54,11 @@ export class StockfishEngine implements EngineController {
 	source: 'stored' | 'network' = 'network';
 	pack: Pack | null = null;
 	private urls: string[] = [];
-	private stopped = false;
 
 	constructor(private onStatus?: StatusListener) {}
 
 	init(): Promise<void> {
-		this.stopped = false;
+		if (this.closed) return Promise.reject(new Error('Engine stopped'));
 		this.ready ??= this.start().catch((err) => {
 			this.ready = null; // the next call starts again
 			this.onStatus?.(failure(err));
@@ -79,7 +79,7 @@ export class StockfishEngine implements EngineController {
 							await this.boot(source.js);
 						} catch (err) {
 							// A stored file of the right size can still be damaged: check it fully and replace it once.
-							if (!source.stored || this.stopped) throw err;
+							if (!source.stored || this.closed) throw err;
 							this.worker?.terminate();
 							this.worker = null;
 							if (await verifyStored(pack)) throw err;
@@ -100,7 +100,7 @@ export class StockfishEngine implements EngineController {
 				lastError = err;
 				this.worker?.terminate();
 				this.worker = null;
-				if (this.stopped) break;
+				if (this.closed) break;
 			}
 		}
 		throw lastError;
@@ -134,6 +134,7 @@ export class StockfishEngine implements EngineController {
 
 	private boot(url: string): Promise<void> {
 		return new Promise<void>((resolve, reject) => {
+			if (this.closed) return reject(new Error('Engine stopped'));
 			const worker = new Worker(url);
 			this.worker = worker;
 			worker.onerror = (e) => {
@@ -300,7 +301,7 @@ export class StockfishEngine implements EngineController {
 	}
 
 	terminate(): void {
-		this.stopped = true;
+		this.closed = true;
 		for (const url of this.urls) URL.revokeObjectURL(url);
 		this.urls = [];
 		this.search?.reject(new Error('Engine stopped'));

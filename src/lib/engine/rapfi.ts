@@ -65,6 +65,7 @@ interface Files {
 /** Rapfi for Cờ ca rô, single-threaded, run in its own worker. */
 export class RapfiEngine implements EngineController {
 	private worker: Worker | null = null;
+	private closed = false;
 	private initPromise: Promise<void> | null = null;
 	private urls: string[] = [];
 	private listeners = new Set<(line: string) => void>();
@@ -129,6 +130,10 @@ export class RapfiEngine implements EngineController {
 		const stderr: string[] = [];
 		try {
 			const f = await this.files();
+			if (this.closed) {
+				this.drop();
+				throw new Error('Engine stopped');
+			}
 			step = 'loading the engine worker';
 			hostUrl ??= URL.createObjectURL(new Blob([RAPFI_HOST_SOURCE], { type: 'text/javascript' }));
 			worker = new Worker(hostUrl);
@@ -251,7 +256,7 @@ export class RapfiEngine implements EngineController {
 	}
 
 	private async restart(): Promise<void> {
-		this.terminate();
+		this.drop();
 		await this.init();
 	}
 
@@ -282,7 +287,15 @@ export class RapfiEngine implements EngineController {
 		this.current = null;
 	}
 
+	/** Stop for good: a queued or recovering search must not start a new worker. */
 	terminate(): void {
+		this.closed = true;
+		this.current?.reject(new Error('Engine stopped'));
+		this.current = null;
+		this.drop();
+	}
+
+	private drop(): void {
 		this.worker?.terminate();
 		this.worker = null;
 		this.initPromise = null;

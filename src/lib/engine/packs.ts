@@ -60,6 +60,17 @@ function isolated(): boolean {
 	return globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
 }
 
+/** Every folder this engine may have saved files in, whichever build this device picked. */
+export function storeIds(game: Pack['game']): string[] {
+	if (game === 'chess') return ['stockfish-threads', 'stockfish-single'];
+	if (game === 'xiangqi')
+		return ['pikafish-threads-simd', 'pikafish-single-simd', 'pikafish-single-nosimd'];
+	if (game === 'jieqi') return ['pikajieqi'];
+	if (game === 'gomoku') return ['rapfi'];
+	if (game === 'go') return ['katago'];
+	return [];
+}
+
 /** The Stockfish builds to try on this device, best first. Apple devices skip the threaded build. */
 export function stockfishPacks(): Pack[] {
 	const threads = isolated() && !isAppleWebKit();

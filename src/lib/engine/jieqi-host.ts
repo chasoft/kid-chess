@@ -1,11 +1,11 @@
 // Host worker for PikaJieQi, a classic worker built from this source.
 // Same messages as the engine's own worker.js, plus two changes:
-// - The shared memory is capped at 512 MB. The engine asks for a 2 GB maximum, and iPad Safari
+// - The shared memory is capped at 512 MB, or less when the device refuses that. The engine asks for a 2 GB maximum, and iPad Safari
 //   fails to reserve that much shared memory (WebKit bug 255103). The wasm accepts a smaller maximum.
 // - Errors name the step that failed, and stderr lines are forwarded as type "stderr".
 
 export const JIEQI_HOST_SOURCE = String.raw`/* Host worker for PikaJieQi. Same messages as the engine's own worker.js, plus two changes:
- * - The shared memory is capped at 512 MB. The engine asks for a 2 GB maximum, and iPad Safari
+ * - The shared memory is capped at 512 MB, or less when the device refuses that. The engine asks for a 2 GB maximum, and iPad Safari
  *   fails to reserve that much shared memory (WebKit bug 255103). The wasm accepts a smaller maximum.
  * - Errors name the step that failed, and stderr lines are forwarded as type "stderr".
  */
@@ -16,6 +16,18 @@ let step = 'loading pikajieqi.js';
 function fail(error) {
 	const text = error instanceof Error ? error.name + ': ' + error.message : String(error);
 	self.postMessage({ type: 'error', error: step + ': ' + text });
+}
+
+// A device short on memory may refuse 512 MB of address space but grant less.
+function reserveMemory() {
+	for (const maximum of [8192, 4096]) {
+		try {
+			return new WebAssembly.Memory({ initial: 1024, maximum, shared: true });
+		} catch (error) {
+			if (!(error instanceof RangeError)) throw error;
+		}
+	}
+	return new WebAssembly.Memory({ initial: 1024, maximum: 2048, shared: true });
 }
 
 self.addEventListener('error', (event) => fail(event.message || 'worker error'));
@@ -31,7 +43,7 @@ self.addEventListener('message', async (event) => {
 				throw new Error('PikaJieQi factory missing after script load');
 			}
 			step = 'reserving shared memory';
-			const wasmMemory = new WebAssembly.Memory({ initial: 1024, maximum: 8192, shared: true });
+			const wasmMemory = reserveMemory();
 			step = 'starting the module and its threads';
 			const module = await factory({
 				wasmMemory,

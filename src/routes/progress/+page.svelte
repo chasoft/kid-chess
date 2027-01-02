@@ -56,15 +56,11 @@
 	const next = $derived(Math.min(LEVELS.length, done + 1));
 
 	let pageEl: HTMLDivElement | undefined;
-	let chipsEl: HTMLDivElement | undefined = $state();
 	async function pick(choice: Filter) {
 		filter = choice;
 		showAll = false;
 		await tick();
 		pageEl?.scrollTo({ top: 0 });
-		chipsEl
-			?.querySelector('[aria-pressed="true"]')
-			?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 
 	/** Closing Game Review returns to where the list was. */
@@ -311,7 +307,7 @@
 				data-testid="progress-layout"
 			>
 				<div class="main">
-					<div class="chips" role="group" aria-label={t('progress.filter')} bind:this={chipsEl}>
+					<div class="chips" role="group" aria-label={t('progress.filter')}>
 						<button
 							type="button"
 							class="chip"
@@ -708,12 +704,11 @@
 
 	.chips {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 6px;
-		overflow-x: auto;
 		min-width: 0;
 		flex-shrink: 0;
 		padding: 2px;
-		scrollbar-width: none;
 	}
 	.chip {
 		display: inline-flex;
@@ -1258,9 +1253,6 @@
 				'hero hero'
 				'stats stats'
 				'recent recent';
-		}
-		.chips {
-			flex-wrap: wrap;
 		}
 		.hero {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;

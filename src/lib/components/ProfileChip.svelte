@@ -52,7 +52,7 @@
 		min-height: 0;
 		min-width: 0;
 		padding: 0 10px 0 3px;
-		border-radius: 18px;
+		border-radius: 8px;
 		border: 1px solid var(--border-strong);
 		background: var(--surface-2);
 		color: var(--text);

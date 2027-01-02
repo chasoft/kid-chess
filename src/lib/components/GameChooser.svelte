@@ -362,7 +362,6 @@
 	.head-chip :global(.profile-chip) {
 		height: auto;
 		padding-left: 8px;
-		border-radius: 23px;
 	}
 
 	.grid-area {

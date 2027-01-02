@@ -40,6 +40,7 @@ export type EndReason =
 	| 'fifty-move'
 	| 'insufficient'
 	| 'perpetual-check'
+	| 'perpetual-chase'
 	| 'sixty-move'
 	| 'five-in-a-row'
 	| 'board-full'
@@ -47,6 +48,26 @@ export type EndReason =
 	| 'checkers-draw'
 	| 'go-score'
 	| 'resign';
+
+/** Why a move the pieces could make is not allowed now. */
+export type BanRule = 'perpetual-check' | 'perpetual-chase' | 'ko';
+
+export interface BannedMove {
+	uci: string;
+	from: string;
+	to: string;
+	rule: BanRule;
+}
+
+/** How close the game is to a forced draw. */
+export interface DrawWatch {
+	/** Moves (plies) left before the quiet-move rule draws the game; null when none applies. */
+	pliesLeft: number | null;
+	/** Times the position on the board has occurred; the third can draw. */
+	repeats: number;
+	/** Side repeating by checks or chases, which will be stopped instead of drawing. */
+	forcing: Side | null;
+}
 
 export interface GameStatus {
 	over: boolean;
@@ -83,6 +104,9 @@ export interface GameAdapter {
 	checkedKing(): string | null;
 	/** Pieces each side has captured, as roles. */
 	captured(): Record<Side, string[]>;
+	/** Moves of the side to move that a repetition rule forbids. */
+	bannedMoves?(): BannedMove[];
+	drawWatch?(): DrawWatch;
 	/** Gomoku: the winning row of stones, when a side has five or more in a row. */
 	winningLine?(): string[];
 }

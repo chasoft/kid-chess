@@ -3,7 +3,15 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import { makeSquare, parseSquare, parseUci, roleToChar } from 'chessops/util';
 import type { Color, NormalMove, Role } from 'chessops/types';
-import type { GameAdapter, GameStatus, MoveOption, PieceView, PlayedMove, Side } from './types.js';
+import type {
+	DrawWatch,
+	GameAdapter,
+	GameStatus,
+	MoveOption,
+	PieceView,
+	PlayedMove,
+	Side
+} from './types.js';
 
 const FILES = 'abcdefgh';
 
@@ -194,6 +202,15 @@ export class ChessGame implements GameAdapter {
 		if (this.pos.halfmoves >= 100)
 			return { over: true, winner: 'draw', reason: 'fifty-move', check };
 		return { over: false, winner: null, reason: null, check };
+	}
+
+	drawWatch(): DrawWatch {
+		const key = this.keys.at(-1);
+		return {
+			pliesLeft: Math.max(0, 100 - this.pos.halfmoves),
+			repeats: this.keys.filter((k) => k === key).length,
+			forcing: null
+		};
 	}
 
 	checkedKing(): string | null {

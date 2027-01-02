@@ -10,10 +10,19 @@
  * - A face-down advisor (on an advisor starting square) stays inside the palace.
  * - A face-down piece captured keeps its identity hidden from both sides.
  * - No legal move loses, whether or not the general is in check.
+ * - 120 moves without a capture, or a quiet position seen three times, is a draw.
+ * - A side may not repeat a position a third time by checking all along.
  *
  * Squares are xiangqi names: file a-i, rank 0-9, red (w) at the bottom.
  */
-import type { Side } from './types.js';
+import {
+	MIN_REPEAT_PLIES,
+	banFor,
+	isRepetitionDraw,
+	judgeRepetition,
+	type Attack
+} from './repetition.js';
+import type { BanRule, DrawWatch, EndReason, Side } from './types.js';
 
 export type JieqiRole = 'king' | 'advisor' | 'elephant' | 'horse' | 'rook' | 'cannon' | 'pawn';
 
@@ -134,6 +143,9 @@ type Board = (JieqiPiece | null)[];
 const idx = (f: number, r: number) => r * 9 + f;
 const inside = (f: number, r: number) => f >= 0 && f < 9 && r >= 0 && r < 10;
 
+/** Plies without a capture that draw the game. */
+export const JIEQI_QUIET_LIMIT = 120;
+
 interface Step {
 	from: number;
 	to: number;
@@ -145,6 +157,8 @@ export class JieqiGame {
 	private side: Side = 'w';
 	private played: JieqiPlayed[] = [];
 	private undos: { moved: JieqiPiece; captured: JieqiPiece | null }[] = [];
+	/** Position keys, one per ply, the start included. */
+	private keys: string[] = [];
 
 	constructor(setup: JieqiSetup = randomSetup()) {
 		this.setup = setup;
@@ -159,6 +173,71 @@ export class JieqiGame {
 				origin: sq
 			};
 		}
+		this.keys = [this.positionKey()];
+	}
+
+	/** What both players see plus the side to move; a face-down piece never moves, so this is exact. */
+	private positionKey(): string {
+		return (
+			this.side + this.board.map((p) => (p ? p.side + (p.faceDown ? 'x' : p.role) : '.')).join(',')
+		);
+	}
+
+	private attackAt(ply: number): Attack {
+		const m = this.played[ply];
+		return { side: m.side, check: m.check, chased: [] };
+	}
+
+	private repetition() {
+		return judgeRepetition(this.keys, (i) => this.attackAt(i));
+	}
+
+	/** The rule a pseudo-legal step would break by completing a forced cycle. */
+	private banOf(step: Step): BanRule | null {
+		if (this.played.length + 1 < MIN_REPEAT_PLIES) return null;
+		const mover = this.side;
+		this.apply(step);
+		const keys = [...this.keys, this.positionKey()];
+		let rule: BanRule | null = null;
+		if (keys.filter((k) => k === keys.at(-1)).length >= 3) {
+			const check = this.inCheck(this.side);
+			const next = judgeRepetition(keys, (i) =>
+				i < this.played.length ? this.attackAt(i) : { side: mover, check, chased: [] }
+			);
+			rule = banFor(next, mover);
+		}
+		this.revertStep(step);
+		return rule;
+	}
+
+	private quietPlies(): number {
+		let n = 0;
+		for (let i = this.played.length - 1; i >= 0 && !this.played[i].captured; i--) n++;
+		return n;
+	}
+
+	drawWatch(): DrawWatch {
+		const r = this.repetition();
+		return {
+			pliesLeft: Math.max(0, JIEQI_QUIET_LIMIT - this.quietPlies()),
+			repeats: r.count,
+			forcing: r.forcing.w && !r.forcing.b ? 'w' : r.forcing.b && !r.forcing.w ? 'b' : null
+		};
+	}
+
+	bannedMoves(): (JieqiMove & { rule: BanRule })[] {
+		if (this.status().over) return [];
+		return this.legalSteps().flatMap((s) => {
+			const rule = this.banOf(s);
+			if (!rule) return [];
+			const from = this.name(s.from);
+			const to = this.name(s.to);
+			return [{ from, to, uci: from + to, rule }];
+		});
+	}
+
+	private allowedSteps(): Step[] {
+		return this.legalSteps().filter((s) => !this.banOf(s));
 	}
 
 	/** Replay a saved game. */
@@ -360,7 +439,7 @@ export class JieqiGame {
 
 	legalMoves(): JieqiMove[] {
 		if (this.status().over) return [];
-		return this.legalSteps().map((s) => {
+		return this.allowedSteps().map((s) => {
 			const from = this.name(s.from);
 			const to = this.name(s.to);
 			return { from, to, uci: from + to };
@@ -375,7 +454,7 @@ export class JieqiGame {
 		if (uci.length < 4 || this.status().over) return null;
 		const from = uci.slice(0, 2);
 		const to = uci.slice(2, 4);
-		const step = this.legalSteps().find(
+		const step = this.allowedSteps().find(
 			(s) => this.name(s.from) === from && this.name(s.to) === to
 		);
 		if (!step) return null;
@@ -400,12 +479,14 @@ export class JieqiGame {
 			check: this.inCheck(this.side)
 		};
 		this.played.push(played);
+		this.keys.push(this.positionKey());
 		return played;
 	}
 
 	undo(): JieqiPlayed | null {
 		const last = this.played.pop();
 		if (!last) return null;
+		this.keys.pop();
 		const c = coords(last.from)!;
 		const d = coords(last.to)!;
 		this.revertStep({ from: idx(c.file, c.rank), to: idx(d.file, d.rank) });
@@ -416,14 +497,27 @@ export class JieqiGame {
 		return this.inCheck(this.side);
 	}
 
-	status(): { over: boolean; winner: Side | null; check: boolean } {
+	status(): {
+		over: boolean;
+		winner: Side | 'draw' | null;
+		reason: EndReason | null;
+		check: boolean;
+	} {
 		const check = this.inCheck(this.side);
-		const stuck = this.legalStepsCount() === 0;
-		return { over: stuck, winner: stuck ? other(this.side) : null, check };
-	}
-
-	private legalStepsCount(): number {
-		return this.legalSteps().length;
+		const end = (winner: Side | 'draw', reason: EndReason) => ({
+			over: true,
+			winner,
+			reason,
+			check
+		});
+		const legal = this.legalSteps();
+		if (!legal.length) return end(other(this.side), check ? 'checkmate' : 'stalemate');
+		if (this.quietPlies() >= JIEQI_QUIET_LIMIT) return end('draw', 'sixty-move');
+		if (isRepetitionDraw(this.repetition())) return end('draw', 'repetition');
+		// Nothing left but the forced repetition itself.
+		const bans = legal.map((s) => this.banOf(s));
+		if (bans.every(Boolean)) return end(other(this.side), bans[0] as EndReason);
+		return { over: false, winner: null, reason: null, check };
 	}
 
 	/** Public position: what both players can see. Hidden identities are not included. */

@@ -10,7 +10,16 @@ import {
 	type JieqiRole,
 	type JieqiSetup
 } from './jieqi.js';
-import type { GameAdapter, GameStatus, MoveOption, PieceView, PlayedMove, Side } from './types.js';
+import type {
+	BannedMove,
+	DrawWatch,
+	GameAdapter,
+	GameStatus,
+	MoveOption,
+	PieceView,
+	PlayedMove,
+	Side
+} from './types.js';
 
 /** Jieqi roles as the xiangqi board's piece letters. */
 export const JIEQI_LETTER: Record<JieqiRole, string> = {
@@ -224,13 +233,15 @@ export class JieqiAdapter implements GameAdapter {
 	}
 
 	status(): GameStatus {
-		const s = this.game.status();
-		return {
-			over: s.over,
-			winner: s.winner,
-			reason: s.over ? (s.check ? 'checkmate' : 'stalemate') : null,
-			check: s.check
-		};
+		return this.game.status();
+	}
+
+	bannedMoves(): BannedMove[] {
+		return this.game.bannedMoves();
+	}
+
+	drawWatch(): DrawWatch {
+		return this.game.drawWatch();
 	}
 
 	checkedKing(): string | null {

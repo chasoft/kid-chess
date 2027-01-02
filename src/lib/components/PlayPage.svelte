@@ -59,7 +59,16 @@
 	import type { GoScore } from '#lib/game/go.js';
 	import type { KatagoEngine } from '#lib/engine/katago.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
-	import type { GameAdapter, MoveOption, PlayedMove, Side } from '#lib/game/types.js';
+	import type {
+		BanRule,
+		BannedMove,
+		GameAdapter,
+		MoveOption,
+		PlayedMove,
+		Side
+	} from '#lib/game/types.js';
+	import DrawWatchChip from '#lib/components/DrawWatchChip.svelte';
+	import { COUNTDOWN_FROM, type DrawNotice } from '#lib/draw-notice.js';
 	import {
 		addVariationMove,
 		formatPvFromMoves,
@@ -800,6 +809,7 @@
 		'fifty-move': 'reason.fiftyMove',
 		insufficient: 'reason.insufficient',
 		'perpetual-check': 'reason.perpetualCheck',
+		'perpetual-chase': 'reason.perpetualChase',
 		'sixty-move': 'reason.sixtyMove',
 		'five-in-a-row': 'reason.fiveInARow',
 		'board-full': 'reason.boardFull',
@@ -884,6 +894,83 @@
 		return diff >= 1 ? Math.round(diff) : 0;
 	});
 
+	const banned = $derived.by((): BannedMove[] => {
+		void version;
+		return displayGame.bannedMoves?.() ?? [];
+	});
+	const drawNotice = $derived.by((): DrawNotice | null => {
+		void version;
+		if (displayStatus.over) return null;
+		// The computer's own bans are not the player's business.
+		const computer = !viewingHistory && mode === 'bot' && turn !== kidSide;
+		const rule = computer ? undefined : banned[0]?.rule;
+		if (rule) return banNotice(rule);
+		const watch = displayGame.drawWatch?.();
+		if (!watch) return null;
+		if (watch.repeats === 2)
+			return watch.forcing
+				? { key: 'forcing', level: 'warn', chip: 'draw.chip.forcing', n: 2, text: 'draw.forcing' }
+				: { key: 'repeat', level: 'warn', chip: 'draw.chip.repeat', n: 2, text: 'draw.repeat' };
+		if (watch.pliesLeft === null) return null;
+		const n = Math.ceil(watch.pliesLeft / 2);
+		if (n > COUNTDOWN_FROM) return null;
+		return {
+			// A new notice pops up as the count passes 10 and 5.
+			key: 'left' + (n > 10 ? 'far' : n > 5 ? 'near' : 'last'),
+			level: n <= 5 ? 'warn' : 'info',
+			chip: 'draw.chip.left',
+			n,
+			text: countdownText(displayGame)
+		};
+	});
+
+	function banNotice(rule: BanRule): DrawNotice {
+		const kind = rule === 'perpetual-check' ? 'check' : rule === 'perpetual-chase' ? 'chase' : 'ko';
+		return {
+			key: 'ban-' + kind,
+			level: 'ban',
+			chip: `draw.chip.${kind}`,
+			n: 0,
+			text: `draw.ban.${kind}`
+		};
+	}
+
+	function countdownText(g: GameAdapter): MessageKey {
+		if (g.gameType === 'chess') return 'draw.left.pawn';
+		if (g.gameType === 'xiangqi') return 'draw.left.soldier';
+		if (g.gameType === 'jieqi') return 'draw.left.capture';
+		return g instanceof CheckersGame && g.rules === '10' ? 'draw.left.limit' : 'draw.left.man';
+	}
+
+	/** The forbidden move from → to, if there is one; tells the player why. */
+	function refuseBanned(from: string, to: string): boolean {
+		const move = banned.find((m) => m.from === from && m.to === to);
+		if (!move) return false;
+		showDrawToast(banNotice(move.rule));
+		return true;
+	}
+
+	let drawToast = $state<DrawNotice | null>(null);
+	let drawToastTimer: ReturnType<typeof setTimeout> | undefined;
+	function showDrawToast(notice: DrawNotice) {
+		clearTimeout(drawToastTimer);
+		drawToast = notice;
+		drawToastTimer = setTimeout(() => (drawToast = null), 4500);
+	}
+	function hideDrawToast() {
+		clearTimeout(drawToastTimer);
+		drawToast = null;
+	}
+	const drawNoticeKey = $derived(drawNotice?.key);
+	$effect(() => {
+		const key = drawNoticeKey;
+		untrack(() => {
+			if (key && drawNotice) showDrawToast(drawNotice);
+			else hideDrawToast();
+		});
+	});
+	$effect(() => hideDrawToast);
+
 	const targets = $derived.by(() => {
 		void version;
 		if (!selected) return [];
@@ -904,6 +991,8 @@
 			pieces: g.pieces(),
 			selected,
 			targets,
+			// Stone games mark every forbidden point; piece games those of the picked piece.
+			banned: banned.filter((m) => stones || m.from === selected).map((m) => m.to),
 			mustCapture: g instanceof CheckersGame ? g.mustCapture() : [],
 			atari: g instanceof GoGame && !g.status().over ? g.atari() : [],
 			territory: g instanceof GoGame && g.score ? g.score.marks : [],
@@ -1283,6 +1372,16 @@
 			}
 			if (mine !== epoch || game.fen() !== fen) return;
 			legal ??= game.legalMoves();
+			// The engine sees only the position, so it may want a move the repetition rule forbids.
+			if (game.bannedMoves?.().some((m) => m.uci === uci)) {
+				const a = await engine.analyzeStrong(fen, {
+					depth: preset.depth,
+					movetimeMs: preset.movetimeMs,
+					multiPV: HUMAN_MULTI_PV
+				});
+				if (mine !== epoch || game.fen() !== fen) return;
+				uci = a.lines.find((l) => legal.some((m) => m.uci === l.move))?.move ?? uci;
+			}
 			// A random Gomoku stone anywhere on the board is not a playful slip, so levels use search limits only.
 			if (
 				!config.human &&
@@ -1343,11 +1442,22 @@
 		try {
 			const engine = await engineFor(targetType);
 			const opts = coachHintOptions(targetType);
-			const a = await engine.analyzeStrong(targetFen, {
+			const forbidden = new Set(banned.map((m) => m.uci));
+			let a = await engine.analyzeStrong(targetFen, {
 				...opts,
+				// Ask for spare lines so the hint can skip moves the repetition rule forbids.
+				...(forbidden.size ? { multiPV: HUMAN_MULTI_PV } : {}),
 				onInfo: makeThinkingHandler(mine)
 			});
-			if (mine !== epoch || displayGame.fen() !== targetFen || !a.bestMove) return;
+			if (a.bestMove && forbidden.has(a.bestMove)) {
+				const line = a.lines.find((l) => !forbidden.has(l.move));
+				a = { ...a, bestMove: line?.move ?? null, score: line?.score ?? null, pv: line?.pv ?? [] };
+			}
+			if (mine !== epoch || displayGame.fen() !== targetFen) return;
+			if (!a.bestMove) {
+				hintTip = null;
+				return;
+			}
 			hintArrow =
 				targetType === 'gomoku' || targetType === 'go'
 					? { from: a.bestMove, to: a.bestMove }
@@ -1457,12 +1567,13 @@
 	function onTap(square: string) {
 		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
 		if (stones) {
-			if (displayGame.pieceAt(square)) return;
+			if (displayGame.pieceAt(square) || refuseBanned(square, square)) return;
 			if (viewingHistory) commitVariation(square);
 			else commit(square);
 			return;
 		}
 		if (selected && selected !== square) {
+			if (refuseBanned(selected, square)) return;
 			const legal = displayGame.legalMovesFrom(selected).some((m) => m.to === square);
 			if (legal) {
 				tryMove(selected, square);
@@ -1489,6 +1600,7 @@
 		}
 		const moved = tryMove(from, to);
 		if (!moved) {
+			refuseBanned(from, to);
 			selected = from;
 		}
 	}
@@ -2067,6 +2179,11 @@
 							</button>
 						</div>
 					{/if}
+					{#if drawToast}
+						<div class={['draw-toast', drawToast.level]} data-testid="draw-toast" role="status">
+							{t(drawToast.text, { n: drawToast.n })}
+						</div>
+					{/if}
 					{#if restored}<Board
 							{active}
 							board={boardState}
@@ -2189,22 +2306,27 @@
 							</div>
 						</div>
 					</div>
-					<div
-						class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
-						data-testid="turn"
-						data-side={status.over ? undefined : turn}
-						aria-live="polite"
-					>
-						<span
-							class={[
-								'turn-dot',
-								{
-									'dark-side': darkFirst ? turn === 'w' : turn === 'b',
-									'red-side': xiangqiLike && turn === 'w'
-								}
-							]}
-						></span>
-						<span>{banner}</span>
+					<div class={['strip-right', { stacked: !!drawNotice }]}>
+						<div
+							class={['turn-pill', { check: status.check && !status.over, over: status.over }]}
+							data-testid="turn"
+							data-side={status.over ? undefined : turn}
+							aria-live="polite"
+						>
+							<span
+								class={[
+									'turn-dot',
+									{
+										'dark-side': darkFirst ? turn === 'w' : turn === 'b',
+										'red-side': xiangqiLike && turn === 'w'
+									}
+								]}
+							></span>
+							<span>{banner}</span>
+						</div>
+						{#if drawNotice}
+							<DrawWatchChip notice={drawNotice} onclick={() => showDrawToast(drawNotice)} />
+						{/if}
 					</div>
 				</div>
 				{#if !app.active}
@@ -2641,6 +2763,9 @@
 				<span class="focus-box focus-turn" data-testid="focus-turn" aria-live="polite">
 					{hintTip?.kind === 'failed' ? t('play.engineFailed') : banner}
 				</span>
+				{#if drawNotice}
+					<DrawWatchChip notice={drawNotice} onclick={() => showDrawToast(drawNotice)} />
+				{/if}
 				<div
 					class="focus-box focus-tools"
 					data-testid="focus-bar"
@@ -3247,6 +3372,48 @@
 		padding: 0;
 		justify-content: center;
 		background: var(--surface);
+	}
+
+	.strip-right {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 1px;
+		flex-shrink: 0;
+	}
+
+	/* Makes room for the draw chip without making the strip taller. */
+	.strip-right.stacked .turn-pill {
+		padding-block: 1px;
+	}
+
+	.draw-toast {
+		position: absolute;
+		/* Mid-board: the river in xiangqi, and clear of both generals. */
+		top: 50%;
+		left: 50%;
+		translate: -50% -50%;
+		z-index: 20;
+		width: max-content;
+		max-width: calc(100% - 16px);
+		padding: 8px 14px;
+		border-radius: 8px;
+		border: 2px solid var(--accent);
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: var(--shadow-lg);
+		font-size: 14px;
+		font-weight: 750;
+		text-align: center;
+		pointer-events: none;
+	}
+
+	.draw-toast.warn {
+		border-color: #f59e0b;
+	}
+
+	.draw-toast.ban {
+		border-color: var(--danger);
 	}
 
 	.turn-pill {

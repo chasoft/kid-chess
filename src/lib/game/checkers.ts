@@ -6,6 +6,7 @@ import type { InternationalDraughtsGame } from 'rapid-draughts/international';
 import type { GameType } from '#lib/types.js';
 import type {
 	EndReason,
+	DrawWatch,
 	GameAdapter,
 	GameStatus,
 	MoveOption,
@@ -87,6 +88,8 @@ export function capturedSquares(m: DraughtsMove1D, rules: CheckersRules): string
 	return m.captures.map((c) => positionSquare(c, rules));
 }
 
+const isKing = (p: PieceView) => p.role === 'king';
+
 interface Snapshot {
 	game: AnyGame;
 	played: PlayedMove[];
@@ -126,8 +129,12 @@ export class CheckersGame implements GameAdapter {
 	}
 
 	pieces(): PieceView[] {
+		return this.piecesOf(this.game);
+	}
+
+	private piecesOf(game: AnyGame): PieceView[] {
 		const out: PieceView[] = [];
-		for (const sq of this.game.board) {
+		for (const sq of game.board) {
 			if (!sq.dark || !sq.piece || sq.position === undefined) continue;
 			out.push({
 				square: positionSquare(sq.position, this.rules),
@@ -325,6 +332,37 @@ export class CheckersGame implements GameAdapter {
 		}
 		const winner = this.sideOf(s === 'light_won' ? 'light' : 'dark');
 		return { over: true, winner, reason: 'no-moves', check: false };
+	}
+
+	private positionKey(pieces: PieceView[], turn: Side): string {
+		return turn + pieces.map((p) => p.square + p.side + p.role).join(',');
+	}
+
+	/** Plies until the draw rules of rapid-draughts apply, from its own counters. */
+	private quietPliesLeft(): number | null {
+		const { stats } = this.game.engine.data;
+		const quiet = Math.min(stats.sinceCapture, stats.sinceNonKingAdvance);
+		if (this.rules === '8') return Math.max(0, 80 - quiet);
+		const pieces = this.pieces();
+		if (!pieces.some((p) => p.role === 'king')) return null;
+		let left = 50 - quiet;
+		// FMJD endgames: a lone king against two or three pieces with a king.
+		const army = (side: Side) => pieces.filter((p) => p.side === side);
+		const [fewer, more] = [army('w'), army('b')].sort((a, b) => a.length - b.length);
+		if (fewer.length === 1 && more.length <= 3 && [fewer, more].every((a) => a.some(isKing))) {
+			const limit = more.length === 3 ? 32 : 10;
+			left = Math.min(left, limit - (stats.sinceEndgame ?? 0));
+		}
+		return Math.max(0, left);
+	}
+
+	drawWatch(): DrawWatch {
+		const now = this.positionKey(this.pieces(), this.turn());
+		const before = this.past.filter((s) => {
+			const pieces = this.piecesOf(s.game);
+			return this.positionKey(pieces, this.sideOf(s.game.player)) === now;
+		});
+		return { pliesLeft: this.quietPliesLeft(), repeats: before.length + 1, forcing: null };
 	}
 
 	checkedKing(): string | null {

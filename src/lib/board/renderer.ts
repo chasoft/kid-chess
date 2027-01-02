@@ -46,6 +46,8 @@ export interface BoardState {
 	pieces: PieceView[];
 	selected: string | null;
 	targets: { to: string; capture: boolean }[];
+	/** Squares a repetition rule forbids now, struck through in red. */
+	banned?: string[];
 	lastMove: { from: string; to: string } | null;
 	checkedKing: string | null;
 	flipped: boolean;
@@ -1641,6 +1643,24 @@ export class BoardRenderer {
 		}
 	}
 
+	/** A no-entry sign on each forbidden square, above any piece standing there. */
+	private drawBanned(g: Graphics): void {
+		const squares = this.state!.banned ?? [];
+		this.app.canvas.dataset.banned = squares.join(',');
+		const r = this.cell * 0.24;
+		const w = Math.max(3, this.cell * 0.07);
+		const d = r * Math.SQRT1_2;
+		for (const sq of squares) {
+			const c = this.center(sq);
+			if (!c) continue;
+			g.circle(c.x, c.y, r).stroke({ color: '#ffffff', width: w + 3, alpha: 0.95 });
+			g.circle(c.x, c.y, r).stroke({ color: '#dc2626', width: w });
+			g.moveTo(c.x - d, c.y + d)
+				.lineTo(c.x + d, c.y - d)
+				.stroke({ color: '#dc2626', width: w });
+		}
+	}
+
 	/** Arrows (thinking & coach hint), drawn above pieces so they are never occluded. */
 	private drawArrows(): void {
 		const s = this.state!;
@@ -1749,6 +1769,7 @@ export class BoardRenderer {
 		const s = this.state!;
 		const g = this.captureG;
 		g.clear();
+		this.drawBanned(g);
 		const squares = findCapturableSquares(s.gameType, s.pieces, s.selected, s.targets);
 		const canvas = this.app.canvas;
 		canvas.dataset.captureTargets = squares.join(',');

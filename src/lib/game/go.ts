@@ -1,6 +1,14 @@
 import GoBoard from '@sabaki/go-board';
 import type { GameType } from '#lib/types.js';
-import type { GameAdapter, GameStatus, MoveOption, PieceView, PlayedMove, Side } from './types.js';
+import type {
+	BannedMove,
+	GameAdapter,
+	GameStatus,
+	MoveOption,
+	PieceView,
+	PlayedMove,
+	Side
+} from './types.js';
 
 /** Board size: 9×9 (default, for kids) or 13×13. */
 export type GoSize = 9 | 13;
@@ -179,6 +187,24 @@ export class GoGame implements GameAdapter {
 
 	legalMovesFrom(square: string): MoveOption[] {
 		return this.legalMoves().filter((m) => m.uci === square);
+	}
+
+	/** Points that would be fine to play except that they repeat an earlier board (ko). */
+	bannedMoves(): BannedMove[] {
+		if (this.result.over) return [];
+		const out: BannedMove[] = [];
+		const sign = signOf(this.toMove);
+		for (let y = 0; y < this.size; y++)
+			for (let x = 0; x < this.size; x++) {
+				if (this.board.get([x, y])) continue;
+				const check = this.board.analyzeMove(sign, [x, y]);
+				if (check.suicide) continue;
+				const next = this.board.makeMove(sign, [x, y], { preventSuicide: true });
+				if (!this.seen.has(this.key(next))) continue;
+				const sq = this.squareOf(x, y);
+				out.push({ uci: sq, from: sq, to: sq, rule: 'ko' });
+			}
+		return out;
 	}
 
 	needsPromotion(): boolean {

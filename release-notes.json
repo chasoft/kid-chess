@@ -1,17 +1,17 @@
 [
 	{
-		"icon": "search",
-		"en": "Search every book and game in the Library.",
-		"vi": "Tìm mọi cuốn sách và ván cờ trong Thư viện."
+		"icon": "hint",
+		"en": "A countdown warns you before a game ends in a draw.",
+		"vi": "Đếm ngược báo trước khi ván cờ sắp hòa."
 	},
 	{
-		"icon": "star",
-		"en": "Favorite, rate and tag the games you love.",
-		"vi": "Yêu thích, chấm sao và gắn nhãn ván cờ bạn thích."
+		"icon": "refresh",
+		"en": "Xiangqi and Dark Chess now block endless repeated checks, so the game goes on.",
+		"vi": "Cờ Tướng và Cờ Úp cấm chiếu dai, ván cờ được tiếp tục."
 	},
 	{
-		"icon": "book",
-		"en": "Pick up reading where you left off.",
-		"vi": "Đọc tiếp đúng chỗ bạn đang dở."
+		"icon": "close",
+		"en": "A red sign shows the move you cannot repeat.",
+		"vi": "Dấu cấm đỏ chỉ nước không được lặp lại."
 	}
 ]

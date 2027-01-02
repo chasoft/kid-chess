@@ -202,9 +202,32 @@
 			</button>
 		</div>
 
+		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="graph-box">
+				<EvalGraph
+					{evals}
+					plies={lastPly}
+					current={at}
+					onselect={go}
+					marks={picked ? pickedMoves.map((f) => f.ply) : undefined}
+					you={flipped ? 'b' : 'w'}
+					{vsComputer}
+				/>
+				<button
+					type="button"
+					class="zoom-toggle"
+					data-testid="replay-zoom"
+					aria-label={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
+					title={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
+					onclick={() => (zoomWanted = !zoomed)}
+				>
+					<Icon name={zoomed ? 'minimize' : 'maximize'} size={14} />
+				</button>
+			</div>{/if}
+
 		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="summary-line">
 				<span class="acc" data-testid="replay-accuracy">
 					<Icon name="target" size={14} />
+					{t('progress.accuracy')}
 					{accuracy === null ? '–' : accuracy + '%'}
 				</span>
 				<div class="q-pills">
@@ -245,28 +268,6 @@
 						{/each}
 					</div>
 				{/if}
-			</div>{/if}
-
-		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="graph-box">
-				<EvalGraph
-					{evals}
-					plies={lastPly}
-					current={at}
-					onselect={go}
-					marks={picked ? pickedMoves.map((f) => f.ply) : undefined}
-					you={flipped ? 'b' : 'w'}
-					{vsComputer}
-				/>
-				<button
-					type="button"
-					class="zoom-toggle"
-					data-testid="replay-zoom"
-					aria-label={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
-					title={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
-					onclick={() => (zoomWanted = !zoomed)}
-				>
-					<Icon name={zoomed ? 'minimize' : 'maximize'} size={14} />
-				</button>
 			</div>{/if}
 
 		<p class="now" data-testid="replay-move">
@@ -358,6 +359,32 @@
 		height: 100%;
 		padding: 14px 18px;
 		overflow: hidden;
+	}
+	/* Wide screens: a full-height panel that widens only into space the board leaves free. */
+	@media (min-width: 900px) {
+		.replay:not(.zoomed) {
+			grid-template-columns:
+				minmax(0, 1fr)
+				clamp(336px, calc(100% - (100dvh - 28px) * var(--board-ratio) - 24px), 504px);
+			grid-template-rows: minmax(0, 1fr);
+		}
+		.replay .panel {
+			align-self: stretch;
+		}
+		/* A set height, so opening a move list never resizes or shifts the chart. */
+		.replay:not(.zoomed) .graph-box {
+			height: clamp(128px, 32dvh, 400px);
+		}
+		/* Takes the spare height, which keeps the move readout and controls at the bottom. */
+		.replay:not(.zoomed) .summary-line {
+			flex: 1 1 0;
+			min-height: 0;
+			align-content: flex-start;
+			overflow-y: auto;
+		}
+		.replay .q-moves {
+			max-height: none;
+		}
 	}
 	.stage {
 		min-width: 0;

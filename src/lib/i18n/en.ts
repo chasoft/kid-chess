@@ -590,6 +590,7 @@ export const en = {
 	'library.noComment': 'No comment for this move.',
 	'library.search': 'Search books, players, openings…',
 	'library.searchLabel': 'Search the library',
+	'library.fullWidth': 'Full width',
 	'library.home': 'Home',
 	'library.favorites': 'Favorites',
 	'library.continue': 'Continue reading',

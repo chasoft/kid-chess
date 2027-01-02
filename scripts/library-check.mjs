@@ -677,6 +677,39 @@ try {
 	await clickSel('[data-testid=library-page-299]');
 	check('last page shows the last game', await exists('[data-testid=library-game-row-2999]'));
 
+	// Full width on a wide screen: more columns, remembered after reload
+	await viewport(1920, 1080);
+	await go(BASE + '/library?game=chess&shelf=middle&book=test-many&lang=vi');
+	await waitFor("!!document.querySelector('[data-testid=library-games] a')", 30000);
+	const listShape = async () =>
+		JSON.parse(
+			await ev(
+				"(() => { const l = document.querySelector('[data-testid=library-games]'); return JSON.stringify({ width: Math.round(l.getBoundingClientRect().width), columns: getComputedStyle(l).gridTemplateColumns.split(' ').length }); })()"
+			)
+		);
+	const fixed = await listShape();
+	await shot('book-fixed-1920x1080');
+	await clickSel('[data-testid=library-width-toggle]');
+	const wide = await listShape();
+	await shot('book-fluid-1920x1080');
+	check(
+		'full width adds columns',
+		wide.width > fixed.width && wide.columns > fixed.columns && (await noPageScroll()),
+		JSON.stringify({ fixed, wide })
+	);
+	await go(BASE + '/library?game=chess&shelf=middle&book=test-many&lang=vi');
+	await waitFor("!!document.querySelector('[data-testid=library-games] a')", 30000);
+	check('full width survives reload', (await listShape()).width === wide.width);
+	await clickSel('[data-testid=library-width-toggle]');
+	check('toggle restores fixed width', (await listShape()).width === fixed.width);
+	await viewport(1024, 768);
+	check(
+		'no width toggle on a narrow screen',
+		(await ev(
+			"getComputedStyle(document.querySelector('[data-testid=library-width-toggle]')).display"
+		)) === 'none'
+	);
+
 	// Step speed at 4x CPU
 	await go(BASE + '/library?game=chess&shelf=opening&book=test-chess&g=0&lang=vi');
 	await waitFor("!!document.querySelector('[data-testid=library-moves] .move-btn')");

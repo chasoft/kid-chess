@@ -12,6 +12,7 @@
 	} from '#lib/library/model.js';
 	import type { GameRef } from '#lib/library/records.js';
 	import { records } from '#lib/library/records.svelte.js';
+	import { storedLibraryFluid, storeLibraryFluid } from '#lib/library/width.js';
 	import { loadCounts, loadIndex, type BookIndex } from '#lib/library/search-index.js';
 	import { fold, gameTitle, matcher, PAGE_SIZE, pageCount } from '#lib/library/view.js';
 	import { config } from '#lib/url-config.svelte.js';
@@ -96,6 +97,13 @@
 			if (r.viewCount) out[r.bookId] = (out[r.bookId] ?? 0) + 1;
 		return out;
 	});
+
+	// Wide screens can drop the page width limit.
+	let fluid = $state(storedLibraryFluid());
+	function toggleWidth() {
+		fluid = !fluid;
+		storeLibraryFluid(fluid);
+	}
 
 	// ---- Home ----
 	const recent = $derived(
@@ -227,7 +235,7 @@
 	</div>
 {/snippet}
 
-<div class="browse page-body">
+<div class={['browse page-body', { fluid }]}>
 	<h1 class="sr-title">{t('library.title')}</h1>
 	<div class="top">
 		<input
@@ -253,6 +261,17 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</div>
+		<button
+			type="button"
+			class="width-toggle"
+			aria-pressed={fluid}
+			aria-label={t('library.fullWidth')}
+			title={t('library.fullWidth')}
+			data-testid="library-width-toggle"
+			onclick={toggleWidth}
+		>
+			<Icon name={fluid ? 'width-fixed' : 'width-fluid'} size={20} />
+		</button>
 	</div>
 
 	<nav class="sections" aria-label={t('library.title')}>
@@ -571,6 +590,21 @@
 		background: var(--accent);
 		color: var(--accent-text);
 	}
+	.width-toggle {
+		display: none;
+		place-items: center;
+		width: 44px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+	}
+	/* Narrower than this, the page already fills the window. */
+	@media (min-width: 1100px) {
+		.width-toggle {
+			display: grid;
+		}
+	}
 	.sections {
 		grid-area: nav;
 		display: flex;
@@ -617,8 +651,8 @@
 		font-weight: 600;
 	}
 	.rows {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 		gap: 6px;
 	}
 	.grid {

@@ -591,6 +591,7 @@ export const vi: Record<MessageKey, string> = {
 	'library.noComment': 'Nước này chưa có lời bình.',
 	'library.search': 'Tìm sách, kỳ thủ, khai cuộc…',
 	'library.searchLabel': 'Tìm trong thư viện',
+	'library.fullWidth': 'Toàn chiều rộng',
 	'library.home': 'Trang đầu',
 	'library.favorites': 'Yêu thích',
 	'library.continue': 'Đọc tiếp',

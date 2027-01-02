@@ -743,7 +743,7 @@
 		}
 	}
 	@media (min-width: 900px) {
-		.library > :global(.browse) {
+		.library > :global(.browse:not(.fluid)) {
 			width: 100%;
 			max-width: var(--page-content-width);
 			margin-inline: auto;

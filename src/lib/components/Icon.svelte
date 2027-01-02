@@ -58,6 +58,8 @@
 		| 'eye'
 		| 'maximize'
 		| 'minimize'
+		| 'width-fluid'
+		| 'width-fixed'
 		| 'sun'
 		| 'moon'
 		| 'monitor'
@@ -310,6 +312,12 @@
 		<polyline points="20 10 14 10 14 4" />
 		<line x1="14" y1="10" x2="21" y2="3" />
 		<line x1="3" y1="21" x2="10" y2="14" />
+	{:else if name === 'width-fluid'}
+		<path d="M3 4v16M21 4v16" />
+		<path d="M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3" />
+	{:else if name === 'width-fixed'}
+		<path d="M3 4v16M21 4v16" />
+		<path d="M6 12h4M18 12h-4M7.500 9l3 3-3 3M16.500 9l-3 3 3 3" />
 	{:else if name === 'sun'}
 		<circle cx="12" cy="12" r="4" />
 		<path

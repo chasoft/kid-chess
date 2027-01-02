@@ -61,6 +61,8 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
+		/* Keeps the buttons compact on a full-width page. */
+		max-width: 720px;
 	}
 	.pager > * {
 		flex: 1 1 0;

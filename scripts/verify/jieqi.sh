@@ -73,6 +73,7 @@ for _ in $(seq 1 20); do
 done
 expect "the mating move ends the Cờ Úp game" "!!document.querySelector('[data-testid=post-game]')"
 PLAYED="$(ab eval "$HIST" 2>&1 | tail -n 1)"
+ab click "[data-testid=post-game-hide]" >/dev/null 2>&1; sleep 0.3
 ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
 ab wait "[data-testid=saved-games]" >/dev/null 2>&1
 sleep 0.6

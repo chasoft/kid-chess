@@ -53,9 +53,9 @@ const probe = `(() => {
 	});
 	const overflow = document.documentElement.scrollWidth > window.innerWidth || document.body.scrollWidth > window.innerWidth;
 	const badges = [...document.querySelectorAll('.badge-lvl')].map((e) => Math.round(e.getBoundingClientRect().width));
-	const ladderOverflow = [...document.querySelectorAll('.ladder-row')].some((e) => e.scrollWidth > e.clientWidth + 1);
+	const ladderOverflow = [...document.querySelectorAll('[data-testid=ladders] .tile')].some((e) => e.scrollWidth > e.clientWidth + 1);
 	const icons = [...document.querySelectorAll('.rail-item .nav-icon, .tabbar .nav-icon')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); const b = e.getBBox(); const vb = e.viewBox.baseVal; return Math.round(Math.max(b.width / vb.width, b.height / vb.height) * r.width); });
-	const xq = [...document.querySelectorAll('.variant')].find((e) => e.closest('[data-testid=ladder-xiangqi]'));	const xqWrap = xq ? xq.getBoundingClientRect().height > parseFloat(getComputedStyle(xq).fontSize) * 2 : false;
+	const xq = [...document.querySelectorAll('.tile-name')].find((e) => e.closest('[data-testid=ladder-xiangqi]'));	const xqWrap = xq ? xq.getBoundingClientRect().height > parseFloat(getComputedStyle(xq).fontSize) * 2 : false;
 	return JSON.stringify({ rows, overflow, badges, ladderOverflow, icons, xqWrap, mode: document.documentElement.dataset.resolvedMode });
 })()`;
 

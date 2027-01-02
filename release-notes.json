@@ -1,17 +1,17 @@
 [
 	{
-		"icon": "hint",
-		"en": "A countdown warns you before a game ends in a draw.",
-		"vi": "Đếm ngược báo trước khi ván cờ sắp hòa."
+		"icon": "trophy",
+		"en": "A new Progress page shows who to beat next, with one big Play button.",
+		"vi": "Trang Tiến bộ mới cho biết đối thủ tiếp theo, với một nút Chơi thật to."
 	},
 	{
-		"icon": "refresh",
-		"en": "Xiangqi and Dark Chess now block endless repeated checks, so the game goes on.",
-		"vi": "Cờ Tướng và Cờ Úp cấm chiếu dai, ván cờ được tiếp tục."
+		"icon": "chess",
+		"en": "Pick a game to see only its levels, numbers and recent games.",
+		"vi": "Chọn một trò để xem riêng cấp độ, thành tích và các ván gần đây."
 	},
 	{
-		"icon": "close",
-		"en": "A red sign shows the move you cannot repeat.",
-		"vi": "Dấu cấm đỏ chỉ nước không được lặp lại."
+		"icon": "search",
+		"en": "Game Review now tells you where a game turned and what to try instead.",
+		"vi": "Xem lại ván giờ chỉ ra lúc ván cờ đổi chiều và nước nên đi."
 	}
 ]

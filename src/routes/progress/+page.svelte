@@ -1,36 +1,20 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { keepParams } from '#lib/url-config.svelte.js';
+	import { onMount, tick } from 'svelte';
+	import { keepParams, config } from '#lib/url-config.svelte.js';
 	import { writeConfig } from '#lib/url-config.js';
 	import { replaceState } from '$app/navigation';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liveQuery } from 'dexie';
 	import { db } from '#lib/db.js';
 	import { app } from '#lib/app.svelte.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
-	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import MoveBadge from '#lib/components/MoveBadge.svelte';
-	import MoveText from '#lib/components/MoveText.svelte';
-	import { numberedMove, type MoveData, type TextPart } from '#lib/move-text.js';
-	import GamePicker from '#lib/components/GamePicker.svelte';
-	import { watchSegmentFit } from '#lib/fit-segmented.js';
-	import {
-		MOVE_QUALITIES,
-		QUALITY_INFO,
-		accuracyTrend,
-		levelsBeaten,
-		sortNewest,
-		summarize
-	} from '#lib/analytics/analytics.js';
+	import { accuracyTrend, levelsBeaten, sortNewest, summarize } from '#lib/analytics/analytics.js';
 	import { LEVELS } from '#lib/engine/levels.js';
-	import { replayFrames } from '#lib/analytics/analytics.js';
-	import type { EvalPoint, MoveQuality } from '#lib/analytics/analytics.js';
-	import { GAME_TYPES, type Game, type GameType } from '#lib/types.js';
+	import type { Game, GameType } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
-	import { i18n, t, tParts, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
 
@@ -46,55 +30,48 @@
 		return () => sub.unsubscribe();
 	});
 
-	const stats = $derived(summarize(games));
-	const beaten = $derived(levelsBeaten(games));
-	const newest = $derived(sortNewest(games));
-
+	/** The chip row scopes the whole page to one game. */
 	type Filter = 'all' | GameType;
 	let filter = $state<Filter>('all');
-	let gamesHead: HTMLDivElement | undefined = $state();
-	let filterMeasure: HTMLDivElement | undefined = $state();
-	let filterWide = $state(true);
+	const RECENT_LIMIT = 5;
+	let showAll = $state(false);
+	const scoped = $derived(filter === 'all' ? games : games.filter((g) => g.gameType === filter));
 
-	$effect(() => {
-		if (!gamesHead || !filterMeasure) return;
-		const head = gamesHead;
-		return watchSegmentFit(
-			head,
-			filterMeasure,
-			() => {
-				const title = head.querySelector('h2');
-				return head.clientWidth - (title?.getBoundingClientRect().width ?? 0) - 8;
-			},
-			(wide) => (filterWide = wide)
-		);
-	});
-	const listed = $derived(newest.filter((g) => filter === 'all' || g.gameType === filter));
+	const stats = $derived(summarize(scoped));
+	const beaten = $derived(levelsBeaten(games));
+	const newest = $derived(sortNewest(scoped));
+	const listed = $derived(showAll ? newest : newest.slice(0, RECENT_LIMIT));
+	const trend = $derived(accuracyTrend(scoped));
+	const trendGain = $derived(
+		trend.length < 2 ? 0 : trend[trend.length - 1].accuracy - trend[0].accuracy
+	);
+	const trendX = (i: number) => (trend.length < 2 ? 50 : 2 + (i / (trend.length - 1)) * 96);
+	const countLabel = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many);
 
-	type Section = 'training' | 'road' | 'chart' | 'recent';
-	const SECTIONS: {
-		id: Section;
-		icon: 'chart' | 'trophy' | 'target' | 'book';
-		label: MessageKey;
-	}[] = [
-		{ id: 'training', icon: 'chart', label: 'progress.tabTraining' },
-		{ id: 'road', icon: 'trophy', label: 'progress.tabRoad' },
-		{ id: 'chart', icon: 'target', label: 'progress.tabChart' },
-		{ id: 'recent', icon: 'book', label: 'progress.tabRecent' }
-	];
-	const sectionTabs = $derived(
-		stats.played > 0 ? SECTIONS : SECTIONS.filter((s) => s.id === 'training' || s.id === 'road')
+	// The next challenge: the chosen game, or the one played last.
+	const heroGame = $derived(
+		filter !== 'all' ? filter : (sortNewest(games)[0]?.gameType ?? config.game)
 	);
-	let sectionChoice = $state<string | null>(null);
-	const sectionParam = $derived(sectionChoice ?? page.url.searchParams.get('section'));
-	const section = $derived(
-		sectionTabs.some((s) => s.id === sectionParam) ? (sectionParam as Section) : 'training'
-	);
-	function setSection(id: Section) {
-		const q = new SvelteURLSearchParams(page.url.searchParams.toString());
-		q.set('section', id);
-		sectionChoice = id;
-		void replaceState(resolve(('/progress?' + q.toString()) as '/progress'), {});
+	const done = $derived(beaten[heroGame]);
+	const next = $derived(Math.min(LEVELS.length, done + 1));
+
+	let pageEl: HTMLDivElement | undefined;
+	let chipsEl: HTMLDivElement | undefined = $state();
+	async function pick(choice: Filter) {
+		filter = choice;
+		showAll = false;
+		await tick();
+		pageEl?.scrollTo({ top: 0 });
+		chipsEl
+			?.querySelector('[aria-pressed="true"]')
+			?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	}
+
+	/** Closing Game Review returns to where the list was. */
+	let savedScroll = 0;
+	function keepScroll(el: HTMLDivElement) {
+		pageEl = el;
+		el.scrollTop = savedScroll;
 	}
 
 	let pickedId = $state<string | null>(null);
@@ -107,6 +84,11 @@
 		}
 	});
 	const picked = $derived(games.find((g) => g.id === pickedId) ?? null);
+	function review(id: string) {
+		savedScroll = pageEl?.scrollTop ?? 0;
+		pickedId = id;
+		replaying = true;
+	}
 	const loadReplay = () => import('#lib/components/Replay.svelte');
 	let Replay = $state.raw<Awaited<ReturnType<typeof loadReplay>>['default'] | null>(null);
 	$effect(() => {
@@ -118,13 +100,7 @@
 		else setTimeout(preload, 1500);
 	});
 
-	const trend = $derived(accuracyTrend(games));
-	const trendX = (i: number) => (trend.length < 2 ? 50 : 2 + (i / (trend.length - 1)) * 96);
-	const countLabel = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many);
-
-	const VARIANTS = GAMES;
 	const variantName = (type: GameType) => t(gameInfo(type).name);
-
 	function levelName(level: number) {
 		return tDynamic('level.' + level + '.name');
 	}
@@ -141,17 +117,17 @@
 		return resolve('/') + '?' + q.toString();
 	}
 
-	// Explanation dialog shared by the stat boxes and the ladder.
+	// Explanation dialog shared by the stat strip and the ladders.
 	type Topic = 'games' | 'record' | 'accuracy' | 'streak' | 'ladder';
 	let topic = $state<Topic | null>(null);
 	let dialogEl = $state<HTMLDialogElement | null>(null);
-	function explain(next: Topic) {
-		topic = next;
+	function explain(nextTopic: Topic) {
+		topic = nextTopic;
 		dialogEl?.showModal();
 	}
 
 	const byType = $derived(
-		VARIANTS.map((v) => {
+		GAMES.filter((v) => filter === 'all' || v.type === filter).map((v) => {
 			const list = games.filter((g) => g.gameType === v.type);
 			return {
 				type: v.type,
@@ -162,107 +138,21 @@
 			};
 		})
 	);
-	const oldestFirst = $derived(
-		[...games].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-	);
 	const bestStreak = $derived.by(() => {
 		let best = 0;
 		let run = 0;
-		for (const g of oldestFirst) {
+		for (const g of [...newest].reverse()) {
 			run = g.result === 'win' ? run + 1 : 0;
 			best = Math.max(best, run);
 		}
 		return best;
 	});
-	const scored = $derived(games.filter((g) => typeof g.accuracy === 'number'));
+	const scored = $derived(scoped.filter((g) => typeof g.accuracy === 'number'));
 	const bestGame = $derived(
 		scored.length ? scored.reduce((a, b) => ((b.accuracy ?? 0) > (a.accuracy ?? 0) ? b : a)) : null
 	);
-	const botGames = $derived(games.filter((g) => g.mode === 'bot').length);
+	const botGames = $derived(scoped.filter((g) => g.mode === 'bot').length);
 
-	// Selected game: the 3 biggest mistakes and where the game turned.
-	let replayAt = $state(0);
-	let markPly = $state<number | null>(null);
-	const kidEval = (e: EvalPoint, side: 'w' | 'b') => {
-		const cp = e.mate !== undefined && e.mate !== 0 ? (e.mate > 0 ? 10000 : -10000) : e.cp;
-		return side === 'b' ? -cp : cp;
-	};
-	const pickedFrames = $derived(
-		picked ? replayFrames(picked.gameType, picked.moves, picked.setup).frames : []
-	);
-	const mistakes = $derived.by(() => {
-		if (!picked) return [];
-		const side = picked.playerSide;
-		const list = picked.evals.filter((e) => e.quality === 'mistake' || e.quality === 'blunder');
-		const drop = (e: EvalPoint) => {
-			const before = picked.evals.find((b) => b.ply === e.ply - 1);
-			return (before ? kidEval(before, side) : 0) - kidEval(e, side);
-		};
-		return [...list]
-			.sort((a, b) => drop(b) - drop(a) || a.ply - b.ply)
-			.slice(0, 3)
-			.sort((a, b) => a.ply - b.ply);
-	});
-	const marked = $derived(picked ? (picked.evals.find((e) => e.ply === markPly) ?? null) : null);
-	function moveData(ply: number, alternative?: string): MoveData {
-		const f = pickedFrames[ply];
-		const uci = picked?.moves.split(/\s+/).filter(Boolean)[ply - 1] ?? '';
-		const name = alternative ?? (f?.label || (uci ? '(' + uci + ')' : ''));
-		const quality = alternative ? 'best' : picked?.evals.find((e) => e.ply === ply)?.quality;
-		if (!name)
-			return { label: t('chart.moveN', { n: Math.ceil(ply / 2) }), quality, selectPly: ply };
-		return numberedMove(name, ply, f?.side, quality, alternative ? undefined : ply);
-	}
-	const movesByQuality = $derived.by(() => {
-		const grouped: Record<MoveQuality, MoveData[]> = {
-			best: [],
-			good: [],
-			inaccuracy: [],
-			mistake: [],
-			blunder: []
-		};
-		for (const e of [...(picked?.evals ?? [])].sort((a, b) => a.ply - b.ply)) {
-			if (e?.quality) grouped[e.quality].push(moveData(e.ply));
-		}
-		return grouped;
-	});
-	function storyMove(key: 'chart.turned' | 'chart.slips', ply: number): TextPart[] {
-		return tParts(key, { move: moveData(ply) });
-	}
-	function slipDrop(e: EvalPoint) {
-		const before = picked?.evals.find((b) => b.ply === e.ply - 1);
-		return (
-			(before && picked ? kidEval(before, picked.playerSide) : 0) -
-			kidEval(e, picked?.playerSide ?? 'w')
-		);
-	}
-	const story = $derived.by((): TextPart[] => {
-		if (!picked) return [];
-		if (!picked.evals.some((e) => e.quality)) return [{ text: t('chart.noAnalysis') }];
-		const side = picked.playerSide;
-		const points = [...picked.evals].sort((a, b) => a.ply - b.ply);
-		let worst: { ply: number; drop: number } | null = null;
-		for (const e of points) {
-			if (!e.quality) continue;
-			const before = points.find((b) => b.ply === e.ply - 1);
-			const drop = (before ? kidEval(before, side) : 0) - kidEval(e, side);
-			if (drop >= 150 && (!worst || drop > worst.drop)) worst = { ply: e.ply, drop };
-		}
-		if (worst) return storyMove('chart.turned', worst.ply);
-		if (mistakes.length) {
-			const top = [...mistakes].sort((a, b) => slipDrop(b) - slipDrop(a))[0];
-			return storyMove('chart.slips', top.ply);
-		}
-		if (picked.result === 'win') return [{ text: t('chart.steadyWin') }];
-		return [{ text: t('chart.noTurn') }];
-	});
-	function openReplayAt(ply: number) {
-		replayAt = ply;
-		replaying = true;
-	}
-	function variantLabel(g: Game) {
-		return variantName(g.gameType);
-	}
 	function dateLabel(iso: string) {
 		return new Date(iso).toLocaleDateString(i18n.locale === 'vi' ? 'vi-VN' : 'en-US', {
 			month: 'short',
@@ -277,11 +167,10 @@
 				: t('result.loss');
 	}
 	function replayTitle(g: Game) {
-		return `${variantLabel(g)} · vs ${opponent(g)} · ${resultLabel(g)}`;
+		return `${variantName(g.gameType)} · vs ${opponent(g)} · ${resultLabel(g)}`;
 	}
 	function closeReplay() {
 		replaying = false;
-		replayAt = 0;
 		if (queryId) {
 			const q = page.url.searchParams
 				.toString()
@@ -295,6 +184,69 @@
 
 <svelte:head><title>{t('progress.title')}</title></svelte:head>
 
+{#snippet helpButton()}
+	<button
+		type="button"
+		class="btn-icon help"
+		aria-label={t('progress.ladderHelp')}
+		data-testid="ladder-help"
+		onclick={() => explain('ladder')}
+	>
+		?
+	</button>
+{/snippet}
+
+{#snippet tileBody(type: GameType)}
+	<span class="tile-top">
+		<span class="tile-icon"><Icon name={gameInfo(type).icon} size={18} /></span>
+		<span class="tile-name">{variantName(type)}</span>
+		<span class="tile-count">{beaten[type]}/{LEVELS.length}</span>
+	</span>
+	<span class="pips" aria-hidden="true">
+		{#each LEVELS as l (l.level)}
+			<i class={{ on: l.level <= beaten[type] }}></i>
+		{/each}
+	</span>
+{/snippet}
+
+{#snippet ladders(fresh: boolean)}
+	<section class="card ladders" data-testid="ladders">
+		<div class="card-head">
+			<h2>
+				<span class="sec-icon tone-orange"><Icon name="trophy" size={20} /></span>
+				<span>{t('progress.ladder')}</span>
+			</h2>
+			{@render helpButton()}
+		</div>
+		<div class="tiles">
+			{#each GAMES as v (v.type)}
+				{#if fresh}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="tile"
+						href={playHref(v.type, Math.min(LEVELS.length, beaten[v.type] + 1))}
+						data-testid={'ladder-' + v.type}
+						data-beaten={beaten[v.type]}
+					>
+						{@render tileBody(v.type)}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{:else}
+					<button
+						type="button"
+						class="tile"
+						data-testid={'ladder-' + v.type}
+						data-beaten={beaten[v.type]}
+						onclick={() => pick(v.type)}
+					>
+						{@render tileBody(v.type)}
+					</button>
+				{/if}
+			{/each}
+		</div>
+	</section>
+{/snippet}
+
 {#if replaying && picked}
 	{#if Replay}<Replay
 			gameType={picked.gameType}
@@ -305,7 +257,7 @@
 			title={replayTitle(picked)}
 			flipped={picked.playerSide === 'b'}
 			vsComputer={picked.mode === 'bot'}
-			startAt={replayAt}
+			result={picked.result}
 			gameId={picked.id}
 			notes={picked.notes}
 			setup={picked.setup}
@@ -313,16 +265,9 @@
 		/>{/if}
 {:else}
 	<div
-		class={[
-			'progress',
-			{
-				fresh: app.active && stats.played === 0,
-				guest: !app.active,
-				story: !!picked && picked.gameType !== 'jieqi' && picked.gameType !== 'gomoku'
-			}
-		]}
+		class={['progress', { guest: !app.active }]}
 		data-testid="progress-page"
-		data-section={section}
+		{@attach keepScroll}
 	>
 		{#if !app.active}
 			<section class="invite">
@@ -340,31 +285,11 @@
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</section>
-		{:else}
+		{:else if games.length === 0}
 			<h1 class="sr-only">{t('progress.heading')}</h1>
-			<div
-				class="segmented section-tabs"
-				role="tablist"
-				aria-label={t('progress.heading')}
-				data-testid="progress-tabs"
-			>
-				{#each sectionTabs as tab (tab.id)}
-					<button
-						type="button"
-						role="tab"
-						aria-selected={section === tab.id}
-						aria-pressed={section === tab.id}
-						data-testid={'progress-tab-' + tab.id}
-						onclick={() => setSection(tab.id)}
-					>
-						<Icon name={tab.icon} size={16} />
-						<span>{t(tab.label)}</span>
-					</button>
-				{/each}
-			</div>
-			{#if stats.played === 0}
-				<section class="card empty" data-testid="progress-stats">
-					<div class="first-game" data-testid="progress-empty">
+			<div class="layout fresh">
+				<section class="card first-game" data-testid="progress-stats">
+					<div class="first-game-body" data-testid="progress-empty">
 						<span class="first-art tone-green" aria-hidden="true">
 							<Icon name="chess" size={56} />
 						</span>
@@ -377,384 +302,229 @@
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
 				</section>
-			{/if}
-			{#if stats.played > 0}
-				<section class="card kpi" data-testid="progress-stats">
-					<h2>
-						<span class="sec-icon tone-blue"><Icon name="chart" size={22} /></span>
-						<span>{t('progress.training', { name: app.active.name })}</span>
-					</h2>
-					<div class="kpis">
+				{@render ladders(true)}
+			</div>
+		{:else}
+			<h1 class="sr-only">{t('progress.heading')}</h1>
+			<div
+				class={['layout', { scoped: filter !== 'all', 'no-trend': trend.length === 0 }]}
+				data-testid="progress-layout"
+			>
+				<div class="main">
+					<div class="chips" role="group" aria-label={t('progress.filter')} bind:this={chipsEl}>
 						<button
 							type="button"
-							class="kpi-item tone-blue"
-							data-testid="kpi-games"
-							onclick={() => explain('games')}
+							class="chip"
+							aria-pressed={filter === 'all'}
+							data-testid="filter-all"
+							onclick={() => pick('all')}
 						>
-							<span class="kpi-icon"><Icon name="chess" size={22} /></span>
-							<span class="pair">
-								<b>{stats.played}</b><span class="kpi-label">
-									{countLabel(stats.played, 'progress.game', 'progress.games')}
-								</span>
-							</span>
+							{t('progress.allGames')}
 						</button>
-						<button
-							type="button"
-							class="kpi-item tone-green"
-							data-testid="kpi-record"
-							onclick={() => explain('record')}
-						>
-							<span class="kpi-icon"><Icon name="trophy" size={22} /></span>
-							<span class="wdl-stack">
-								<span class="pair">
-									<b class="w">{stats.wins}</b><span class="w">
-										{countLabel(stats.wins, 'progress.win', 'progress.wins')}
-									</span>
-								</span>
-								<span class="pair">
-									<b class="d">{stats.draws}</b><span class="d">
-										{countLabel(stats.draws, 'progress.draw', 'progress.draws')}
-									</span>
-								</span>
-								<span class="pair">
-									<b class="l">{stats.losses}</b><span class="l">
-										{countLabel(stats.losses, 'progress.loss', 'progress.losses')}
-									</span>
-								</span>
-							</span>
-						</button>
-						<button
-							type="button"
-							class="kpi-item tone-purple"
-							data-testid="kpi-accuracy"
-							onclick={() => explain('accuracy')}
-						>
-							<span class="kpi-icon"><Icon name="target" size={22} /></span>
-							<span class="pair">
-								<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy + '%'}</b>
-								<span class="kpi-label">{t('progress.accuracy')}</span>
-							</span>
-						</button>
-						<button
-							type="button"
-							class="kpi-item tone-orange"
-							data-testid="kpi-streak"
-							onclick={() => explain('streak')}
-						>
-							<span class="kpi-icon flame" style:--flame={Math.min(1.6, 1 + stats.streak * 0.12)}>
-								<Icon name="flame" size={24} />
-							</span>
-							<span class="pair">
-								<b>{stats.streak}</b><span class="kpi-label">{t('progress.winStreak')}</span>
-							</span>
-						</button>
-					</div>
-				</section>
-			{/if}
-
-			<section class="card ladder-card" data-testid="beat-dad">
-				<h2>
-					<span class="sec-icon tone-orange"><Icon name="trophy" size={22} /></span>
-					<span>{t('progress.ladder')}</span>
-					<button
-						type="button"
-						class="btn-icon help"
-						aria-label={t('progress.ladderHelp')}
-						data-testid="ladder-help"
-						onclick={() => explain('ladder')}
-					>
-						?
-					</button>
-				</h2>
-				<p class="ladder-intro">{t('progress.ladderIntro')}</p>
-				{#each VARIANTS as v (v.type)}
-					{@const done = beaten[v.type]}
-					{@const next = Math.min(6, done + 1)}
-					<div class="ladder-row" data-testid={'ladder-' + v.type} data-beaten={done}>
-						<div class="ladder-top">
-							<span class="variant">
-								<Icon name={v.icon} size={18} />
-								{variantName(v.type)}
-							</span>
-							<span class="ladder-next">
-								{#if done >= 6}
-									{t('progress.allBeaten')}
-								{:else}
-									{t('progress.nextUp', { name: levelName(next) })}
-								{/if}
-							</span>
-							<!-- eslint-disable svelte/no-navigation-without-resolve -->
-							<a
-								class="btn small play-next"
-								href={playHref(v.type, next)}
-								data-testid={'ladder-play-' + v.type}
+						{#each GAMES as v (v.type)}
+							<button
+								type="button"
+								class="chip"
+								aria-pressed={filter === v.type}
+								data-testid={'filter-' + v.type}
+								onclick={() => pick(v.type)}
 							>
-								<Icon name="play" size={12} />
-								<span>{t('progress.play')}</span>
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+								<Icon name={v.icon} size={15} />
+								<span>{variantName(v.type)}</span>
+							</button>
+						{/each}
+					</div>
+
+					<section class="hero" data-testid="beat-dad" data-game={heroGame} data-beaten={done}>
+						<span class="hero-face" aria-hidden="true">
+							<BotAvatar variant={LEVELS[next - 1].icon} size={52} />
+						</span>
+						<div class="hero-text">
+							<p>{variantName(heroGame)} · {t('progress.levelOf', { level: next })}</p>
+							<h2>
+								{done >= LEVELS.length
+									? t('progress.allBeaten')
+									: t('progress.beatName', { name: levelName(next) })}
+							</h2>
 						</div>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
+							class="hero-play"
+							href={playHref(heroGame, next)}
+							data-testid={'ladder-play-' + heroGame}
+						>
+							<Icon name="play" size={16} />
+							<span>{t('progress.play')}</span>
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						{#if filter !== 'all'}{@render helpButton()}{/if}
 						<div class="steps">
 							{#each LEVELS as l (l.level)}
 								<span
 									role="img"
 									class={[
 										'badge-lvl',
-										'step',
 										{
 											beaten: l.level <= done,
-											target: done < 6 && l.level === next
+											target: done < LEVELS.length && l.level === next
 										}
 									]}
-									title={tDynamic('level.' + l.level + '.name')}
+									title={levelName(l.level)}
 									aria-label={l.level +
 										'. ' +
-										tDynamic('level.' + l.level + '.name') +
+										levelName(l.level) +
 										(l.level <= done ? t('progress.beatenSuffix') : '')}
 								>
-									<BotAvatar variant={l.icon} size={34} />
-									<span class="step-no">{l.level}</span>
+									<BotAvatar variant={l.icon} size={30} />
 									{#if l.level <= done}
 										<span class="lvl-check"><Icon name="check" size={10} strokeWidth={3} /></span>
 									{/if}
 								</span>
 							{/each}
 						</div>
-					</div>
-				{/each}
-			</section>
+					</section>
 
-			{#if stats.played > 0}
-				<section class="card chart" data-testid="progress-chart" tabindex="0">
-					{#if picked && picked.gameType !== 'jieqi' && picked.gameType !== 'gomoku'}
-						<div class="chart-head">
-							<h2>{replayTitle(picked)}</h2>
-							<button type="button" class="btn small" onclick={() => (pickedId = null)}>
-								<Icon name="arrow-left" size={13} />
-								{t('progress.backToTrend')}
-							</button>
-						</div>
-						<p class="story-text" data-testid="chart-story">
-							<MoveText parts={story} onselect={(ply: number) => (markPly = ply)} />
-						</p>
-						<div class="chart-box game-chart">
-							<EvalGraph
-								evals={picked.evals}
-								plies={picked.moves.split(/\s+/).filter(Boolean).length}
-								you={picked.playerSide}
-								topLabel={picked.playerSide === 'w'
-									? t('chart.youWin')
-									: picked.mode === 'bot'
-										? t('chart.computerWins')
-										: t('chart.opponentWins')}
-								bottomLabel={picked.playerSide === 'b'
-									? t('chart.youWin')
-									: picked.mode === 'bot'
-										? t('chart.computerWins')
-										: t('chart.opponentWins')}
-								marks={mistakes.map((m) => m.ply)}
-								current={markPly}
-								onmarker={(ply: number) => (markPly = ply)}
-							/>
-						</div>
-						<div class="review-stats" data-testid="review-stats">
-							<div class="review-grid">
-								<div class="review-tile" data-testid="review-accuracy">
-									<div class="tile-head">
-										<Icon name="target" size={14} />
-										<span>{t('progress.accuracy')}</span>
-									</div>
-									<strong class="tile-accuracy">
-										{picked.accuracy === null ? '–' : picked.accuracy + '%'}
-									</strong>
-								</div>
-								{#each MOVE_QUALITIES as q (q)}
-									{@const count = picked.moveCounts[q] ?? 0}
-									<div
-										class={['review-tile', { quiet: count === 0 }]}
-										data-testid={'review-quality-' + q}
-									>
-										<div class="tile-head">
-											<span class="tile-dot" style:--c={QUALITY_INFO[q].color}></span>
-											<span>{t(('quality.' + q) as 'quality.best')}</span>
-											<strong class="tile-count" style:--c={QUALITY_INFO[q].color}>{count}</strong>
-										</div>
-										{#if movesByQuality[q].length}
-											<div class="tile-moves">
-												{#each movesByQuality[q] as m (m.ply)}
-													<MoveBadge
-														move={m}
-														selected={markPly === m.ply}
-														onselect={(ply: number) => (markPly = ply)}
-													/>
-												{/each}
-											</div>
-										{/if}
-									</div>
-								{/each}
-							</div>
-						</div>
-						{#if marked}
-							<div class="mark-detail" data-testid="chart-detail">
-								<p>
-									<MoveBadge move={moveData(marked.ply)} onselect={openReplayAt} />
-									· {t(('chart.what.' + marked.quality) as 'chart.what.mistake')}
-									{#if marked.bestMove}
-										<MoveText
-											parts={tParts('chart.better', {
-												move: moveData(marked.ply, marked.bestMove)
-											})}
-										/>
-									{/if}
-								</p>
-								<button type="button" class="btn small" onclick={() => openReplayAt(marked.ply)}>
-									<Icon name="eye" size={12} />
-									{t('chart.showMove')}
-								</button>
-							</div>
-						{/if}
-					{:else}
-						<h2>
-							<span class="sec-icon tone-green"><Icon name="target" size={22} /></span>
-							<span>{t('progress.accuracyTrend')}</span>
-						</h2>
-						<div class="chart-box">
-							{#if trend.length}
-								<div
-									class="trend"
-									role="img"
-									aria-label={t('progress.trendLabel')}
-									data-testid="accuracy-trend"
+					{#if filter === 'all'}{@render ladders(false)}{/if}
+
+					<section class="card recent" data-testid="saved-games">
+						<div class="card-head">
+							<h2>
+								<span class="sec-icon tone-purple"><Icon name="book" size={20} /></span>
+								<span>{t('progress.recent')}</span>
+							</h2>
+							{#if newest.length > RECENT_LIMIT}
+								<button
+									type="button"
+									class="btn small"
+									data-testid="see-all"
+									aria-expanded={showAll}
+									onclick={() => (showAll = !showAll)}
 								>
-									<div class="trend-axis" aria-hidden="true"><span>100%</span><span>0%</span></div>
-									<div class="trend-plot">
-										<span class="trend-mid" aria-hidden="true"></span>
-										{#if trend.length >= 2}
-											<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-												<polyline
-													points={trend
-														.map((pt, i) => trendX(i) + ',' + (100 - pt.accuracy))
-														.join(' ')}
-													class="line"
-													vector-effect="non-scaling-stroke"
-												/>
-											</svg>
-										{/if}
-										{#each trend as pt, i (pt.id)}
-											<span
-												class="trend-dot"
-												style:left={trendX(i) + '%'}
-												style:top={100 - pt.accuracy + '%'}
-											></span>
-										{/each}
-									</div>
-								</div>
-							{:else}
-								<p class="muted empty-chart">{t('progress.emptyChart')}</p>
+									{showAll
+										? t('progress.showLess')
+										: t('progress.seeAll', { count: newest.length })}
+								</button>
 							{/if}
 						</div>
-						<p class="muted chart-caption">
-							{trend.length < 2
-								? t('progress.fewGames')
-								: t('progress.trendCaption', { count: trend.length })}
-						</p>
-					{/if}
-				</section>
-
-				<section class="card games" data-testid="saved-games">
-					<div class="games-head" bind:this={gamesHead}>
-						<h2>
-							<span class="sec-icon tone-purple"><Icon name="book" size={22} /></span>
-							{t('progress.recent', { count: listed.length })}
-						</h2>
-						<div class="segmented mini filter-measure" aria-hidden="true" bind:this={filterMeasure}>
-							{#each ['all', ...GAME_TYPES] as const as f (f)}
-								<button type="button" tabindex="-1">
-									{f === 'all' ? t('progress.all') : variantName(f)}
-								</button>
-							{/each}
-						</div>
-						{#if filterWide}
-							<div class="segmented mini" role="group" aria-label={t('progress.filter')}>
-								{#each ['all', ...GAME_TYPES] as const as f (f)}
-									<button
-										type="button"
-										aria-pressed={filter === f}
-										data-testid={'filter-' + f}
-										onclick={() => (filter = f)}
-									>
-										{f === 'all' ? t('progress.all') : variantName(f)}
-									</button>
-								{/each}
+						{#if listed.length === 0}
+							<div class="empty-list" data-testid="progress-empty">
+								<p class="muted">{t('progress.noGames')}</p>
 							</div>
 						{:else}
-							<GamePicker
-								game={filter}
-								allowAll
-								variant="header"
-								testid="progress-filter-picker"
-								onpick={(next: Filter) => (filter = next)}
-							/>
-						{/if}
-					</div>
-					{#if listed.length === 0}
-						<div class="empty-list" data-testid="progress-empty">
-							<p class="muted">{t('progress.noGames')}</p>
-							<!-- eslint-disable svelte/no-navigation-without-resolve -->
-							<a class="btn btn-primary" href={keepParams(resolve('/'))}>
-								<Icon name="play" size={14} />
-								<span>{t('progress.playGame')}</span>
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						</div>
-					{:else}
-						<ul class="game-list">
-							{#each listed as g (g.id)}
-								<li
-									class={['game-row', { selected: pickedId === g.id }]}
-									data-testid="saved-game"
-									data-mode={g.mode}
-									data-result={g.result}
-								>
-									<button
-										type="button"
-										class="game-info"
-										onclick={() => {
-											const next = pickedId === g.id ? null : g.id;
-											pickedId = next;
-											if (next && matchMedia('(max-width: 899px)').matches) setSection('chart');
-										}}
-									>
-										<span class="g-main">
-											<strong>{variantLabel(g)}</strong> · vs {opponent(g)}
-										</span>
-										<span class="g-sub">
+							<ul class="game-list">
+								{#each listed as g (g.id)}
+									<li data-testid="saved-game" data-mode={g.mode} data-result={g.result}>
+										<button
+											type="button"
+											class="game-row"
+											data-testid="replay-game"
+											onclick={() => review(g.id)}
+										>
 											<span class={['res-badge', g.result]}>{resultLabel(g)}</span>
-											{#if g.gameType !== 'jieqi' && g.gameType !== 'gomoku' && g.accuracy !== null}<span>
-													{t('progress.accuracy')}
-													{g.accuracy}%
-												</span>{/if}
-											<span class="muted">{dateLabel(g.createdAt)}</span>
-										</span>
-									</button>
-									<button
-										type="button"
-										class="btn small"
-										data-testid="replay-game"
-										onclick={() => {
-											pickedId = g.id;
-											replaying = true;
-										}}
-									>
-										<Icon name="play" size={13} />
-										<span>{t('progress.replay')}</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
+											<span class="game-info">
+												<span class="g-main">
+													<strong>{variantName(g.gameType)}</strong> · vs {opponent(g)}
+												</span>
+												<span class="g-sub">
+													{#if g.gameType !== 'jieqi' && g.gameType !== 'gomoku' && g.accuracy !== null}
+														<span>{t('progress.accuracy')} {g.accuracy}%</span>
+													{/if}
+													<span>{dateLabel(g.createdAt)}</span>
+												</span>
+											</span>
+											<span class="chev" aria-hidden="true">
+												<Icon name="chevron-right" size={18} />
+											</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</section>
+				</div>
+
+				<div class="side">
+					<section
+						class="card stats"
+						data-testid="progress-stats"
+						aria-label={t('progress.training', { name: app.active.name })}
+					>
+						<button type="button" data-testid="kpi-games" onclick={() => explain('games')}>
+							<b>{stats.played}</b>
+							<span>{countLabel(stats.played, 'progress.game', 'progress.games')}</span>
+						</button>
+						<button type="button" data-testid="kpi-record" onclick={() => explain('record')}>
+							<b>{stats.wins}</b>
+							<span>{countLabel(stats.wins, 'progress.win', 'progress.wins')}</span>
+						</button>
+						<button type="button" data-testid="kpi-accuracy" onclick={() => explain('accuracy')}>
+							<b>{stats.avgAccuracy === null ? '–' : stats.avgAccuracy + '%'}</b>
+							<span>{t('progress.accuracy')}</span>
+						</button>
+						<button type="button" data-testid="kpi-streak" onclick={() => explain('streak')}>
+							<b>
+								{#if stats.streak > 0}<span class="flame">
+										<Icon name="flame" size={18} />
+									</span>{/if}
+								{stats.streak}
+							</b>
+							<span>{t('progress.winStreak')}</span>
+						</button>
+					</section>
+
+					{#if trend.length}
+						<section class="card trend-card" data-testid="progress-chart">
+							<div class="card-head">
+								<h2>
+									<span class="sec-icon tone-green"><Icon name="target" size={20} /></span>
+									<span>{t('progress.accuracy')}</span>
+								</h2>
+								{#if trendGain > 0}
+									<span class="gain">{t('progress.trendUp', { n: trendGain })}</span>
+								{/if}
+							</div>
+							<div
+								class="trend"
+								role="img"
+								aria-label={t('progress.trendLabel')}
+								data-testid="accuracy-trend"
+							>
+								<div class="trend-axis" aria-hidden="true"><span>100%</span><span>0%</span></div>
+								<div class="trend-plot">
+									<span class="trend-mid" aria-hidden="true"></span>
+									{#if trend.length >= 2}
+										<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+											<polyline
+												points={trend
+													.map((pt, i) => trendX(i) + ',' + (100 - pt.accuracy))
+													.join(' ')}
+												vector-effect="non-scaling-stroke"
+											/>
+										</svg>
+									{/if}
+									{#each trend as pt, i (pt.id)}
+										<span
+											class="trend-dot"
+											style:left={trendX(i) + '%'}
+											style:top={100 - pt.accuracy + '%'}
+										></span>
+									{/each}
+								</div>
+							</div>
+							<p class="muted caption">
+								{trend.length < 2
+									? t('progress.fewGames')
+									: t('progress.trendCaption', { count: trend.length })}
+							</p>
+						</section>
 					{/if}
-				</section>
-			{/if}
+
+					<section class="card tip-card">
+						<h2>{t('progress.tryNext')}</h2>
+						<p>{t('explain.accuracy.tip')}</p>
+					</section>
+				</div>
+			</div>
 		{/if}
 	</div>
 {/if}
@@ -790,12 +560,17 @@
 						<li>
 							<span>{variantName(row.type)}</span>
 							<span class="pair small">
-								<b>{topic === 'games' ? row.played : row.wins}</b>
-								<span>
-									{topic === 'games'
-										? countLabel(row.played, 'progress.game', 'progress.games')
-										: countLabel(row.wins, 'progress.win', 'progress.wins')}
-								</span>
+								{#if topic === 'games'}
+									<b>{row.played}</b>
+									<span>{countLabel(row.played, 'progress.game', 'progress.games')}</span>
+								{:else}
+									<b>{row.wins}</b>
+									<span>{countLabel(row.wins, 'progress.win', 'progress.wins')}</span>
+									<b>{row.draws}</b>
+									<span>{countLabel(row.draws, 'progress.draw', 'progress.draws')}</span>
+									<b>{row.losses}</b>
+									<span>{countLabel(row.losses, 'progress.loss', 'progress.losses')}</span>
+								{/if}
 							</span>
 						</li>
 					{/each}
@@ -828,7 +603,7 @@
 					{#if bestGame}
 						<li>
 							<span>
-								{t('explain.bestGame')}: {variantLabel(bestGame)} · {opponent(bestGame)}
+								{t('explain.bestGame')}: {variantName(bestGame.gameType)} · {opponent(bestGame)}
 							</span><span class="pair small">
 								<b>{bestGame.accuracy}%</b><span>{t('progress.accuracy')}</span>
 							</span>
@@ -850,7 +625,7 @@
 				</ul>
 			{:else}
 				<ul class="detail-list">
-					{#each VARIANTS as v (v.type)}
+					{#each GAMES as v (v.type)}
 						<li>
 							<span>{variantName(v.type)}</span>
 							<span class="pair small">
@@ -869,94 +644,262 @@
 </dialog>
 
 <style>
-	.section-tabs {
-		display: none;
-	}
+	/* One scroll for the whole page; the layout follows the room it has, not the screen. */
 	.progress {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-		grid-template-rows: auto auto minmax(0, 1fr);
-		gap: 12px;
+		flex: 1;
 		height: 100%;
+		min-height: 0;
+		overflow: hidden auto;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
 		padding: 14px 18px;
-		overflow: hidden;
+		container-type: inline-size;
 	}
-	.first-game {
+	.layout {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		gap: 10px;
+		gap: 12px;
+		max-width: 1180px;
+		margin: 0 auto;
 	}
-	.empty {
-		grid-column: 1 / -1;
-		margin: auto;
-		text-align: center;
-		max-width: 400px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 10px;
+	.main,
+	.side {
+		display: contents;
 	}
-	.kpi {
-		grid-column: 1;
-		grid-row: 1;
-		padding: 14px 16px;
+	.ladders {
+		order: 1;
+		grid-area: ladders;
 	}
-	.ladder-card {
-		grid-column: 1;
-		grid-row: 2;
-		padding: 14px 16px;
+	.recent {
+		order: 2;
+		grid-area: recent;
 	}
-	.progress.story .ladder-card {
+	.trend-card {
+		order: 3;
+		grid-area: trend;
+	}
+	.chips {
+		grid-area: chips;
+	}
+	.hero {
+		grid-area: hero;
+	}
+	.stats {
+		grid-area: stats;
+	}
+	.tip-card {
 		display: none;
+		order: 4;
 	}
-	.progress.story .chart {
-		grid-row: 2 / 4;
+	.card {
+		padding: 12px 14px;
+		min-width: 0;
 	}
-	.chart {
-		grid-column: 1;
-		grid-row: 3;
-		overflow-y: auto;
-		min-height: 0;
+	.card h2 {
+		margin: 0;
+	}
+	.card-head {
 		display: flex;
-		flex-direction: column;
-		padding: 14px 16px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 10px;
 	}
-	.games {
-		grid-column: 2;
-		grid-row: 1 / 4;
-		min-height: 0;
+
+	.chips {
 		display: flex;
-		flex-direction: column;
-		padding: 14px 16px;
+		gap: 6px;
+		overflow-x: auto;
+		min-width: 0;
+		flex-shrink: 0;
+		padding: 2px;
+		scrollbar-width: none;
 	}
-	.kpis {
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex-shrink: 0;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 1px solid var(--card-edge, var(--border));
+		background: var(--card-surface, var(--surface));
+		color: var(--text);
+		font-size: 13px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.chip[aria-pressed='true'] {
+		background: #6d28d9;
+		border-color: #6d28d9;
+		color: #ffffff;
+	}
+
+	.hero {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			'face text help'
+			'steps steps steps'
+			'play play play';
+		align-items: center;
+		gap: 12px;
+		padding: 14px;
+		border-radius: 12px;
+		background: linear-gradient(135deg, #6d28d9, #4c1d95);
+		color: #ffffff;
+		flex-shrink: 0;
+	}
+	.hero-face {
+		grid-area: face;
+		display: grid;
+		place-items: center;
+		width: 64px;
+		height: 64px;
+		border-radius: 12px;
+		background: #fde68a;
+	}
+	.hero-text {
+		grid-area: text;
+		min-width: 0;
+	}
+	.hero-text p {
+		margin: 0;
+		font-size: 12px;
+		font-weight: 800;
+		color: #ede9fe;
+	}
+	.hero-text h2 {
+		margin: 2px 0 0;
+		font-size: 22px;
+		font-weight: 900;
+		line-height: 1.2;
+		text-wrap: balance;
+	}
+	.hero .help {
+		grid-area: help;
+		align-self: start;
+		margin: 0;
+		background: transparent;
+		border-color: #ffffff66;
+		color: #ffffff;
+	}
+	.hero-play {
+		grid-area: play;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 0 28px;
+		border-radius: 10px;
+		background: #fbbf24;
+		color: #3b1d00;
+		font-size: 17px;
+		font-weight: 900;
+		text-decoration: none;
+	}
+	.hero-play:hover {
+		background: #fcd34d;
+	}
+	.hero :focus-visible {
+		outline-color: #ffffff;
+	}
+	.steps {
+		grid-area: steps;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		position: relative;
+	}
+	.steps::before {
+		content: '';
+		position: absolute;
+		left: 20px;
+		right: 20px;
+		top: 50%;
+		height: 3px;
+		background: #ffffff40;
+	}
+	.badge-lvl {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 42px;
+		height: 42px;
+		flex-shrink: 0;
+		border-radius: 10px;
+		background: #5b21b6;
+		border: 2px solid #ffffff55;
+	}
+	.badge-lvl.target {
+		background: #ffffff;
+		border-color: #fbbf24;
+		box-shadow: 0 0 0 3px #fbbf2480;
+	}
+	.badge-lvl.beaten {
+		background: #ecfdf5;
+		border-color: #34d399;
+	}
+	.lvl-check {
+		position: absolute;
+		right: -4px;
+		bottom: -4px;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background: #15803d;
+		color: #ffffff;
+		display: grid;
+		place-items: center;
+	}
+
+	.stats {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 8px;
+		padding: 6px;
+		flex-shrink: 0;
 	}
-	.kpi-item {
+	.stats button {
 		display: flex;
 		flex-direction: column;
-		padding: 8px 10px;
-		border-radius: 8px;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
+		align-items: center;
+		justify-content: flex-start;
+		gap: 2px;
+		min-width: 0;
+		padding: 6px 2px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		text-align: center;
 	}
-	.kpi-item b {
-		font-size: 18px;
+	.stats button:hover {
+		background: var(--surface-hover);
+	}
+	.stats button + button {
+		border-left: 1px solid var(--border);
+	}
+	.stats b {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		font-size: 22px;
 		font-weight: 800;
 		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
 	}
-	.kpi-label {
+	.stats button > span {
 		font-size: 12px;
+		font-weight: 700;
 		color: var(--muted);
-		font-weight: 600;
+		line-height: 1.25;
 	}
-	.kpi-item {
-		align-items: flex-start;
-		gap: 2px;
+	.flame {
+		display: inline-flex;
+		color: #ea580c;
 	}
+
 	.tone-blue {
 		--tone: #1d4ed8;
 		--tone-bg: rgba(29, 78, 216, 0.1);
@@ -989,29 +932,9 @@
 		--tone: #fdba74;
 		--tone-bg: rgba(253, 186, 116, 0.14);
 	}
-	.kpi-item.tone-blue,
-	.kpi-item.tone-green,
-	.kpi-item.tone-purple,
-	.kpi-item.tone-orange {
-		background: var(--tone-bg);
-		border-color: color-mix(in srgb, var(--tone) 30%, transparent);
-	}
-	.kpi-icon {
-		color: var(--tone);
-		display: inline-flex;
-		margin-bottom: 2px;
-	}
-	.flame {
-		transform: scale(var(--flame, 1));
-		transform-origin: left bottom;
-		color: #ea580c;
-	}
-	:global(html[data-resolved-mode='dark']) .flame {
-		color: #fb923c;
-	}
 	.sec-icon {
-		width: 32px;
-		height: 32px;
+		width: 30px;
+		height: 30px;
 		border-radius: 6px;
 		display: inline-grid;
 		place-items: center;
@@ -1019,286 +942,99 @@
 		background: var(--tone-bg);
 		flex-shrink: 0;
 	}
-	.wdl {
-		display: inline-flex;
-		gap: 3px;
-		align-items: baseline;
-	}
-	.wdl i {
-		font-style: normal;
-		color: var(--muted);
-		font-weight: 600;
-	}
-	.w {
-		color: #166534;
-	}
-	.d {
-		color: #475569;
-	}
-	.l {
-		color: #b91c1c;
-	}
-	:global(html[data-resolved-mode='dark']) .w {
-		color: #86efac;
-	}
-	:global(html[data-resolved-mode='dark']) .d {
-		color: #cbd5e1;
-	}
-	:global(html[data-resolved-mode='dark']) .l {
-		color: #fca5a5;
-	}
-	.wdl-stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		font-size: 12px;
-		font-weight: 700;
-		line-height: 1.25;
-	}
-	.wdl-stack b {
-		font-size: 16px;
-		font-weight: 800;
-		margin-right: 3px;
-	}
-	.acc-ring {
-		position: relative;
-		width: 58px;
-		height: 58px;
-		display: grid;
-		place-items: center;
-	}
-	.acc-ring svg {
-		border: 0;
-		background: none;
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-	}
-	.acc-ring b {
-		font-size: 17px;
-		font-weight: 800;
-		line-height: 1;
-		position: relative;
-	}
-	.ring-bg {
-		fill: none;
-		stroke: color-mix(in srgb, var(--tone) 22%, transparent);
-		stroke-width: 4;
-	}
-	.ring-fg {
-		fill: none;
-		stroke: var(--tone);
-		stroke-width: 4;
-		stroke-linecap: butt;
-	}
-	.first-game {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 8px;
-		padding: 10px 8px 4px;
-		text-align: center;
-	}
-	.first-art {
-		font-size: 40px;
-		line-height: 1;
-	}
-	.first-game p {
-		margin: 0;
-		font-weight: 800;
-		font-size: 16px;
-	}
-	.ladder-row {
-		flex-wrap: nowrap;
-	}
-
-	.ladder-row .badge-lvl {
-		width: 40px;
-		height: 40px;
-		flex-shrink: 1;
-		min-width: 0;
-	}
-
-	.ladder-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin-bottom: 8px;
-	}
-	.variant {
-		width: 82px;
-		font-size: 13px;
-		font-weight: 700;
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		flex-shrink: 0;
-	}
-	.badge-lvl {
-		position: relative;
-		width: 46px;
-		height: 46px;
+	.help {
+		margin-left: auto;
 		border-radius: 6px;
+		border: 1px solid var(--border);
 		background: var(--surface-2);
-		border: 1.5px solid var(--border);
+		font-weight: 800;
+		cursor: pointer;
+		color: var(--text);
+	}
+	.ladders,
+	.recent {
+		container-type: inline-size;
+	}
+	.tiles {
 		display: grid;
-		place-items: center;
-		opacity: 0.82;
-		filter: saturate(0.55);
-	}
-	.badge-lvl.target {
-		opacity: 1;
-		filter: none;
-		border-color: #f59e0b;
-		background: rgba(245, 158, 11, 0.16);
-		box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
-	}
-	.badge-lvl.beaten {
-		opacity: 1;
-		filter: none;
-		border-color: var(--ok);
-		background: rgba(22, 163, 74, 0.12);
-	}
-	.lvl-check {
-		position: absolute;
-		right: -4px;
-		bottom: -4px;
-		width: 15px;
-		height: 15px;
-		border-radius: 50%;
-		background: var(--ok);
-		color: #ffffff;
-		display: grid;
-		place-items: center;
-	}
-	.goal {
-		margin: 4px 0 0;
-		font-size: 12.5px;
-		font-weight: 600;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.chart-head,
-	.games-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
-		margin-bottom: 8px;
-		position: relative;
 	}
-	.filter-measure {
-		position: absolute;
-		visibility: hidden;
-		pointer-events: none;
-		white-space: nowrap;
-	}
-	.games-head :global(.picker.header .trigger) {
-		height: var(--btn-height);
-	}
-	.chart-head h2,
-	.games-head h2 {
-		margin: 0;
-	}
-	.chart-box {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.chart-box svg {
-		width: 100%;
-		height: 100%;
-	}
-	.mid {
-		stroke: var(--border-strong);
-		stroke-dasharray: 4 4;
-	}
-	.line {
-		fill: none;
-		stroke: #15803d;
-		stroke-width: 2.5;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.dot {
-		fill: #15803d;
-	}
-	:global(html[data-resolved-mode='dark']) .line {
-		stroke: #4ade80;
-	}
-	:global(html[data-resolved-mode='dark']) .dot {
-		fill: #4ade80;
-	}
-	.variant :global(svg) {
-		color: #2563eb;
-	}
-	.ladder-row[data-testid='ladder-xiangqi'] .variant :global(svg),
-	.ladder-row[data-testid='ladder-jieqi'] .variant :global(svg) {
-		color: #dc2626;
-	}
-	.goal :global(svg) {
-		color: #d97706;
-	}
-	.first-art {
-		width: 88px;
-		height: 88px;
-		border-radius: 10px;
-		display: grid;
-		place-items: center;
-		color: var(--tone);
-		background: var(--tone-bg);
-	}
-	.kpi-item {
-		align-items: center;
-		text-align: center;
-	}
-	.wdl-stack {
-		align-items: center;
-	}
-	@media (max-width: 899px) {
-		.kpis {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+	@container (min-width: 440px) {
+		.tiles {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
-	.empty-chart {
-		font-size: 13px;
-		margin: 0;
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+		padding: 10px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		color: var(--text);
+		text-align: left;
+		text-decoration: none;
 	}
-	.pills {
+	.tile:hover {
+		border-color: var(--border-strong);
+		background: var(--surface-hover);
+	}
+	.tile-top {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		flex-wrap: wrap;
-		margin-top: 8px;
+		font-size: 13px;
+		font-weight: 800;
 	}
-	.segmented.mini button {
-		min-height: 30px;
-		padding: 0 10px;
+	.tile-icon {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: #2563eb;
+	}
+	.tile[data-testid='ladder-xiangqi'] .tile-icon,
+	.tile[data-testid='ladder-jieqi'] .tile-icon {
+		color: #dc2626;
+	}
+	:global(html[data-resolved-mode='dark']) .tile .tile-icon {
+		color: #93c5fd;
+	}
+	:global(html[data-resolved-mode='dark']) .tile[data-testid='ladder-xiangqi'] .tile-icon,
+	:global(html[data-resolved-mode='dark']) .tile[data-testid='ladder-jieqi'] .tile-icon {
+		color: #fca5a5;
+	}
+	.tile-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.tile-count {
+		margin-left: auto;
 		font-size: 12px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
 	}
-	.empty-list {
-		margin: auto;
-		text-align: center;
+	.pips {
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 10px;
+		gap: 3px;
 	}
-	.empty-list p {
-		white-space: pre-line;
-		text-wrap: balance;
+	.pips i {
+		flex: 1;
+		height: 6px;
+		border-radius: 3px;
+		background: var(--border-strong);
 	}
+	.pips i.on {
+		background: var(--ok);
+	}
+
 	.game-list {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -1306,26 +1042,26 @@
 	.game-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
+		width: 100%;
+		min-height: 52px;
 		padding: 8px 10px;
 		border-radius: 8px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
+		color: var(--text);
+		text-align: left;
 	}
-	.game-row.selected {
-		border-color: var(--accent);
-		background: var(--accent-soft);
+	.game-row:hover {
+		border-color: var(--border-strong);
+		background: var(--surface-hover);
 	}
 	.game-info {
 		flex: 1;
 		min-width: 0;
-		background: none;
-		border: 0;
-		padding: 0;
-		text-align: left;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 2px;
 	}
 	.g-main {
 		font-size: 13.5px;
@@ -1335,14 +1071,21 @@
 	}
 	.g-sub {
 		display: flex;
-		align-items: center;
-		gap: 8px;
+		flex-wrap: wrap;
+		gap: 2px 8px;
 		font-size: 12px;
 		font-weight: 700;
+		color: var(--muted);
+	}
+	.chev {
+		display: inline-flex;
+		color: var(--muted);
 	}
 	.res-badge {
-		padding: 1px 6px;
-		border-radius: 4px;
+		min-width: 44px;
+		padding: 4px 6px;
+		border-radius: 6px;
+		text-align: center;
 		font-size: 12px;
 		font-weight: 800;
 	}
@@ -1354,83 +1097,201 @@
 		background: rgba(220, 38, 38, 0.12);
 		color: #7f1d1d;
 	}
+	.res-badge.draw {
+		background: var(--surface);
+		color: var(--muted);
+	}
 	:global(html[data-resolved-mode='dark']) .res-badge.win {
 		color: var(--ok);
 	}
 	:global(html[data-resolved-mode='dark']) .res-badge.loss {
 		color: var(--danger);
 	}
-	.res-badge.draw {
-		background: var(--surface);
-		color: var(--muted);
-	}
 	.btn.small {
 		min-height: 32px;
 		padding: 0 10px;
 		font-size: 12px;
 	}
-	@media (max-width: 899px) {
-		.progress {
-			grid-template-columns: 1fr;
-			grid-template-rows: auto auto minmax(0, 1fr);
-			padding: 10px 12px;
-			gap: 8px;
-		}
-		.kpi {
-			grid-column: 1;
-			grid-row: 1;
-			padding: 10px 12px;
-		}
-		.ladder-card {
-			grid-column: 1;
-			grid-row: 2;
-			padding: 10px 12px;
-		}
-		.chart {
-			display: none;
-		}
-		.games {
-			grid-column: 1;
-			grid-row: 3;
-			padding: 10px 12px;
-		}
-		.kpis {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 6px;
-		}
-		.kpi-item {
-			padding: 6px 8px;
-		}
-		.kpi-item b {
-			font-size: 15px;
-		}
+	.empty-list {
+		text-align: center;
 	}
-	@media (max-width: 520px) {
-		.ladder-row {
-			gap: 6px;
+	.empty-list p {
+		white-space: pre-line;
+		text-wrap: balance;
+	}
+
+	.gain {
+		font-size: 12px;
+		font-weight: 800;
+		color: #166534;
+		white-space: nowrap;
+	}
+	:global(html[data-resolved-mode='dark']) .gain {
+		color: #86efac;
+	}
+	.trend {
+		display: flex;
+		gap: 8px;
+		height: 130px;
+		padding-right: 6px;
+	}
+	.trend-axis {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.trend-plot {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		margin: 7px 0;
+	}
+	.trend-plot svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.trend-plot polyline {
+		fill: none;
+		stroke: #15803d;
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.trend-mid {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		border-top: 1px dashed var(--border-strong);
+	}
+	.trend-dot {
+		position: absolute;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: #15803d;
+		transform: translate(-50%, -50%);
+	}
+	:global(html[data-resolved-mode='dark']) .trend-plot polyline {
+		stroke: #4ade80;
+	}
+	:global(html[data-resolved-mode='dark']) .trend-dot {
+		background: #4ade80;
+	}
+	.caption {
+		margin: 6px 0 0;
+		font-size: 12.5px;
+	}
+	.tip-card p {
+		margin: 6px 0 0;
+		font-size: 13.5px;
+	}
+
+	.layout.fresh {
+		max-width: 720px;
+	}
+	.layout.fresh .ladders {
+		order: 0;
+	}
+	.first-game-body {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 8px;
+		text-align: center;
+	}
+	.first-game-body p {
+		margin: 0;
+		font-weight: 800;
+		font-size: 16px;
+	}
+	.first-art {
+		width: 88px;
+		height: 88px;
+		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		color: var(--tone);
+		background: var(--tone-bg);
+	}
+
+	/* Tablet: challenge and stats across the top, then two columns. */
+	@container (min-width: 600px) {
+		.layout:not(.fresh) {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-areas:
+				'chips chips'
+				'hero hero'
+				'stats stats'
+				'ladders trend'
+				'ladders recent';
+			grid-template-rows: auto auto auto auto 1fr;
+			align-items: start;
 		}
-		.variant {
-			width: 100%;
+		.layout.no-trend:not(.fresh) {
+			grid-template-areas:
+				'chips chips'
+				'hero hero'
+				'stats stats'
+				'ladders recent';
+			grid-template-rows: none;
+		}
+		.layout.scoped:not(.fresh) {
+			grid-template-areas:
+				'chips chips'
+				'hero hero'
+				'stats stats'
+				'trend recent';
+			grid-template-rows: none;
+		}
+		.layout.scoped.no-trend:not(.fresh) {
+			grid-template-areas:
+				'chips chips'
+				'hero hero'
+				'stats stats'
+				'recent recent';
+		}
+		.chips {
+			flex-wrap: wrap;
+		}
+		.hero {
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			grid-template-areas:
+				'face text play help'
+				'steps steps steps steps';
+		}
+		.hero .help {
+			align-self: center;
 		}
 	}
 
-	.variant {
-		width: auto;
-		min-width: 96px;
-		white-space: nowrap;
+	/* Desktop: the challenge and games on the left, the numbers on the right. */
+	@container (min-width: 900px) {
+		.layout:not(.fresh) {
+			grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+			grid-template-areas: none;
+			grid-template-rows: none;
+		}
+		.layout:not(.fresh) .main,
+		.layout:not(.fresh) .side {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			min-width: 0;
+		}
+		.tip-card {
+			display: block;
+		}
 	}
-	:global(html[data-resolved-mode='dark']) .variant :global(svg) {
-		color: #93c5fd;
-	}
-	:global(html[data-resolved-mode='dark'])
-		.ladder-row[data-testid='ladder-xiangqi']
-		.variant
-		:global(svg) {
-		color: #fca5a5;
-	}
-	:global(html[data-resolved-mode='dark']) .goal :global(svg) {
-		color: #fcd34d;
-	}
+
 	.progress.guest {
 		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 		place-items: center;
@@ -1486,342 +1347,6 @@
 		font-size: 18px;
 		font-weight: 800;
 		border-radius: 8px;
-	}
-	.progress.fresh {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) auto;
-		align-content: stretch;
-	}
-	.progress.fresh .empty {
-		grid-column: 1;
-		grid-row: 1;
-		margin: 0;
-		max-width: none;
-		justify-content: center;
-	}
-	.progress.fresh .ladder-card {
-		grid-column: 1;
-		grid-row: 2;
-	}
-	.games-head h2 {
-		white-space: nowrap;
-	}
-	@media (max-width: 899px) {
-		.kpi-item b {
-			font-size: 22px;
-		}
-		.wdl-stack {
-			flex-direction: row;
-			gap: 8px;
-			flex-wrap: nowrap;
-		}
-		.wdl-stack b {
-			font-size: 20px;
-		}
-		.games-head {
-			flex-wrap: wrap;
-		}
-	}
-
-	/* Kid-friendly stats */
-	.kpi-item {
-		cursor: pointer;
-		text-align: left;
-		align-items: flex-start;
-		font: inherit;
-		color: inherit;
-		position: relative;
-		gap: 4px;
-	}
-	.kpi-item::after {
-		content: '';
-		position: absolute;
-		right: 7px;
-		top: 7px;
-		width: 6px;
-		height: 6px;
-		border-top: 1.5px solid var(--tone);
-		border-right: 1.5px solid var(--tone);
-		transform: rotate(45deg);
-		opacity: 0.55;
-	}
-	.kpi-item:hover {
-		border-color: var(--tone);
-	}
-	.pair {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 2px 6px;
-		width: 100%;
-	}
-	.pair > b {
-		flex: none;
-	}
-	.pair > span {
-		flex: 1 1 auto;
-		min-width: min(max-content, 100%);
-	}
-	.kpi-item .kpi-label {
-		color: var(--text);
-		opacity: 0.8;
-	}
-	.pair b {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-	.pair.small b {
-		font-size: 15px;
-	}
-	.wdl-stack {
-		display: flex;
-		flex-direction: column;
-		width: 100%;
-		align-items: stretch;
-	}
-	.wdl-stack b {
-		margin-right: 0;
-	}
-	.help {
-		margin-left: auto;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
-		font-weight: 800;
-		cursor: pointer;
-		color: var(--text);
-	}
-	.ladder-card h2 {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.ladder-intro {
-		margin: -4px 0 10px;
-		font-size: 13px;
-		line-height: 1.4;
-	}
-	.ladder-row {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 6px;
-		margin-bottom: 12px;
-	}
-	.ladder-top {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.ladder-next {
-		margin-left: auto;
-		font-size: 12.5px;
-		font-weight: 700;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.play-next {
-		flex-shrink: 0;
-	}
-	.steps {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		position: relative;
-		padding: 2px 4px 0;
-	}
-	.steps::before {
-		content: '';
-		position: absolute;
-		left: 22px;
-		right: 22px;
-		top: 21px;
-		height: 3px;
-		background: var(--border-strong);
-		border-radius: 2px;
-	}
-	.step {
-		z-index: 1;
-		width: 40px;
-		height: 40px;
-		flex-shrink: 0;
-	}
-	.step-no {
-		position: absolute;
-		left: -4px;
-		top: -5px;
-		min-width: 15px;
-		height: 15px;
-		padding: 0 3px;
-		border-radius: 4px;
-		background: var(--text);
-		color: var(--bg);
-		font-size: 10px;
-		font-weight: 800;
-		display: grid;
-		place-items: center;
-	}
-	.chart-box {
-		flex: 1;
-	}
-	.trend {
-		display: flex;
-		gap: 8px;
-		width: 100%;
-		height: 100%;
-		max-height: 180px;
-		min-height: 110px;
-		padding: 4px 6px 4px 0;
-	}
-	.trend-axis {
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		font-size: 12px;
-		font-weight: 700;
-		color: var(--muted);
-	}
-	.trend-plot {
-		position: relative;
-		flex: 1;
-		min-width: 0;
-		margin: 7px 0;
-	}
-	.trend-plot svg {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		overflow: visible;
-	}
-	.trend-mid {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 50%;
-		border-top: 1px dashed var(--border-strong);
-	}
-	.trend-dot {
-		position: absolute;
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: #15803d;
-		transform: translate(-50%, -50%);
-	}
-	:global(html[data-resolved-mode='dark']) .trend-dot {
-		background: #4ade80;
-	}
-
-	.game-chart {
-		flex: none;
-		height: 150px;
-	}
-	.axis.start {
-		text-anchor: start;
-	}
-	.axis {
-		font-size: 9px;
-		fill: var(--muted);
-		text-anchor: end;
-	}
-	.chart-caption {
-		margin: 6px 0 0;
-		font-size: 12.5px;
-	}
-	.story-text {
-		margin: 0 0 8px;
-		font-size: 13.5px;
-		font-weight: 600;
-	}
-	.review-stats {
-		container-type: inline-size;
-		flex: none;
-		margin-top: 12px;
-	}
-	.review-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		grid-auto-rows: 1fr;
-		gap: 8px;
-	}
-	.review-tile {
-		min-width: 0;
-		padding: 10px 12px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface-2);
-		font-size: 13px;
-		color: var(--text);
-	}
-	.tile-head {
-		display: flex;
-		align-items: center;
-		min-height: 33px;
-		gap: 6px;
-		font-weight: 700;
-	}
-	.tile-dot {
-		width: 8px;
-		height: 8px;
-		flex: none;
-		border-radius: 50%;
-		background: var(--c);
-	}
-	.tile-count {
-		flex: none;
-		margin-left: auto;
-		padding-left: 6px;
-		color: var(--c);
-		font-size: 28px;
-		line-height: 1.15;
-		font-weight: 800;
-		font-variant-numeric: tabular-nums;
-	}
-	.review-tile.quiet .tile-count {
-		color: var(--muted);
-	}
-	.tile-accuracy {
-		display: block;
-		margin-top: 4px;
-		font-size: 28px;
-		line-height: 1.15;
-		font-weight: 800;
-		font-variant-numeric: tabular-nums;
-	}
-	.tile-moves {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px 4px;
-		margin-top: 8px;
-		line-height: 1.4;
-	}
-	.review-tile.quiet {
-		background: transparent;
-		color: var(--muted);
-	}
-	.review-tile.quiet .tile-dot {
-		opacity: 0.5;
-	}
-	@container (max-width: 420px) {
-		.review-grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	.mark-detail {
-		margin-top: 8px;
-		padding: 8px 10px;
-		border-radius: 8px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		justify-content: space-between;
-	}
-	.mark-detail p {
-		margin: 0;
-		font-size: 13px;
 	}
 	.explain {
 		margin: auto;
@@ -1887,102 +1412,5 @@
 		padding: 8px 10px;
 		border-radius: 6px;
 		background: var(--surface-2);
-	}
-	@media (max-width: 899px) {
-		.progress {
-			flex: 1;
-			min-height: 0;
-			height: 100%;
-			overflow-x: hidden;
-			overflow-y: auto;
-			overscroll-behavior: contain;
-			-webkit-overflow-scrolling: touch;
-			grid-template-rows: none;
-			grid-auto-rows: max-content;
-			align-content: start;
-		}
-		.progress.guest {
-			grid-template-rows: minmax(0, 1fr);
-			align-content: normal;
-		}
-		.progress.fresh {
-			grid-template-rows: minmax(min-content, 1fr) auto;
-			align-content: normal;
-		}
-		.chart,
-		.progress.story .chart {
-			display: flex;
-			grid-row: 3;
-			overflow: visible;
-		}
-		.progress.story .chart {
-			grid-row: 2;
-		}
-		.games {
-			grid-row: 4;
-		}
-		.progress.story .games {
-			grid-row: 3;
-		}
-		.game-list {
-			overflow: visible;
-			flex: none;
-		}
-		.game-chart {
-			height: 150px;
-		}
-		.progress:not(.guest) {
-			display: flex;
-			flex-direction: column;
-			overflow: hidden;
-			gap: 8px;
-		}
-		.section-tabs {
-			display: grid;
-			flex: none;
-			border-radius: 6px;
-		}
-		.section-tabs button {
-			flex-direction: column;
-			gap: 2px;
-			min-height: 44px;
-			padding: 4px 2px;
-			border-radius: 4px;
-			font-size: 11px;
-			line-height: 1.15;
-		}
-		.progress:not(.guest) > .card {
-			display: none;
-		}
-		.progress[data-section='training'] > [data-testid='progress-stats'],
-		.progress[data-section='road'] > [data-testid='beat-dad'],
-		.progress[data-section='chart'] > [data-testid='progress-chart'],
-		.progress[data-section='recent'] > [data-testid='saved-games'] {
-			display: flex;
-			flex-direction: column;
-			flex: 1 1 0;
-			min-height: 0;
-			overflow-x: hidden;
-			overflow-y: scroll;
-			scrollbar-gutter: stable;
-			overscroll-behavior: contain;
-			-webkit-overflow-scrolling: touch;
-		}
-		.progress[data-section] > .card > * {
-			flex-shrink: 0;
-		}
-		.progress.story[data-section='road'] > [data-testid='beat-dad'] {
-			display: none;
-		}
-		.progress.story[data-section='road'] > [data-testid='progress-chart'] {
-			display: flex;
-			flex-direction: column;
-			flex: 1;
-			min-height: 0;
-			overflow-y: auto;
-		}
-		.progress .game-list {
-			overflow: visible;
-		}
 	}
 </style>

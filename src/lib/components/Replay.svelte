@@ -24,17 +24,19 @@
 	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
+	import MoveText from '#lib/components/MoveText.svelte';
 	import { moveText, numberedMove } from '#lib/move-text.js';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
 		replayFrames,
+		reviewStory,
 		type EvalPoint,
 		type MoveCounts,
 		type MoveQuality
 	} from '#lib/analytics/analytics.js';
-	import type { GameType } from '#lib/types.js';
-	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import type { Game, GameType } from '#lib/types.js';
+	import { t, tParts, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let {
 		gameType,
@@ -48,9 +50,9 @@
 		gameId = undefined,
 		notes: savedNotes = undefined,
 		setup = undefined,
+		result = undefined,
 		onclose,
-		closeLabel = undefined,
-		startAt = 0
+		closeLabel = undefined
 	}: {
 		gameType: GameType;
 		moves: string;
@@ -65,16 +67,15 @@
 		notes?: NoteBook;
 		/** Cờ Úp hidden starting shuffle. */
 		setup?: unknown;
+		/** How the game ended for the kid; a steady win is only praised when it is a win. */
+		result?: Game['result'];
 		onclose: () => void;
 		closeLabel?: string;
-		/** Ply to open at. */
-		startAt?: number;
 	} = $props();
 
 	const built = $derived(replayFrames(gameType, moves, setup));
 	const lastPly = $derived(built.frames.length - 1);
-	// svelte-ignore state_referenced_locally
-	let ply = $state(startAt);
+	let ply = $state(0);
 	const at = $derived(Math.min(ply, lastPly));
 	const frame = $derived(built.frames[at]);
 	const point = $derived(evals.find((e) => e.ply === at));
@@ -127,6 +128,26 @@
 		if (picked && !pickedMoves.some((f) => f.ply === at) && pickedMoves.length)
 			go(pickedMoves[0].ply);
 	}
+
+	const story = $derived.by(() => {
+		const turn = reviewStory(evals, flipped ? 'b' : 'w', result);
+		if (!turn) return [];
+		if (turn.ply === undefined) return [{ text: t(turn.key) }];
+		const f = built.frames[turn.ply];
+		const quality = evals.find((e) => e.ply === turn.ply)?.quality;
+		return f
+			? tParts(turn.key, {
+					move: numberedMove(f.label, turn.ply, f.side, quality, turn.ply)
+				})
+			: [];
+	});
+	/** What the computer would have played instead of the slip on screen. */
+	const better = $derived(
+		point?.bestMove &&
+			(point.quality === 'inaccuracy' || point.quality === 'mistake' || point.quality === 'blunder')
+			? tParts('chart.better', { move: numberedMove(point.bestMove, at, frame.side, 'best') })
+			: null
+	);
 
 	const noop = () => {};
 
@@ -224,6 +245,10 @@
 				</button>
 			</div>{/if}
 
+		{#if gameType !== 'jieqi' && gameType !== 'gomoku' && story.length}
+			<p class="story" data-testid="replay-story"><MoveText parts={story} onselect={go} /></p>
+		{/if}
+
 		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="summary-line">
 				<span class="acc" data-testid="replay-accuracy">
 					<Icon name="target" size={14} />
@@ -278,6 +303,9 @@
 				{#if point?.quality}
 					· {t(('quality.' + point.quality) as MessageKey)}
 				{/if}
+				{#if better}<span class="better" data-testid="replay-better">
+						· <MoveText parts={better} />
+					</span>{/if}
 			{/if}
 			<span class="muted">({at}/{lastPly})</span>
 		</p>
@@ -547,6 +575,12 @@
 	.zoom-toggle:hover {
 		background: var(--surface-hover);
 		border-color: var(--border-strong);
+	}
+	.story {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.4;
 	}
 	.now {
 		margin: 0;

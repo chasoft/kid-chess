@@ -12,6 +12,7 @@ import {
 	graphPoints,
 	levelsBeaten,
 	replayFrames,
+	reviewStory,
 	summarize,
 	type EvalPoint
 } from './analytics.js';
@@ -179,5 +180,29 @@ describe('saved games with analytics', () => {
 			games: [bad]
 		});
 		await expect(importBackup(text)).rejects.toThrow();
+	});
+});
+
+describe('reviewStory', () => {
+	const evals: EvalPoint[] = [
+		{ ply: 0, cp: 0 },
+		{ ply: 1, cp: 20, quality: 'good' },
+		{ ply: 2, cp: 30, quality: 'good' },
+		{ ply: 3, cp: -300, quality: 'blunder' }
+	];
+
+	it('names the move where the game turned for the side the kid played', () => {
+		expect(reviewStory(evals, 'w')).toEqual({ key: 'chart.turned', ply: 3 });
+		expect(reviewStory(evals, 'b')).toEqual({ key: 'chart.noTurn' });
+	});
+
+	it('falls back to the biggest slip, then to the result', () => {
+		const slip: EvalPoint[] = [{ ply: 1, cp: -80, quality: 'mistake' }];
+		expect(reviewStory(slip, 'w')).toEqual({ key: 'chart.slips', ply: 1 });
+		expect(reviewStory(evals.slice(0, 3), 'w', 'win')).toEqual({ key: 'chart.steadyWin' });
+	});
+
+	it('says nothing without move analysis', () => {
+		expect(reviewStory([{ ply: 0, cp: 0 }], 'w')).toBeNull();
 	});
 });

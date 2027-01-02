@@ -1979,6 +1979,7 @@
 			vsComputer={finished.mode === 'bot'}
 			gameId={finished.id}
 			notes={finished.notes}
+			result={finished.result}
 			onclose={() => {
 				reviewing = false;
 				void reloadNotes();

@@ -15,7 +15,7 @@ browser_start progress
 	expect "progress page renders" "!!document.querySelector('[data-testid=progress-stats]')"
 
 	NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	expect "progress shows Beat Dad ladder badges" "document.querySelectorAll('[data-testid=beat-dad] .badge-lvl').length === 36"
+	expect "progress shows a Road to Dad tile for each game" "document.querySelectorAll('[data-testid=ladders] .tile').length === 6"
 	expect "progress shows empty state before any game" "!!document.querySelector('[data-testid=progress-empty]')"
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.6
 	expect "no outer page scrollbar on /progress (1280x800)" "$NOSCROLL"
@@ -70,36 +70,28 @@ browser_start progress
 	expect "no outer page scrollbar in review (phone)" "$NOSCROLL"
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.4
 	ab click "[data-testid=replay-close]" >/dev/null 2>&1; sleep 0.4
+	# The result card floats over every page until it is dismissed.
+	ab click "[data-testid=post-game-hide]" >/dev/null 2>&1; sleep 0.3
 
 	ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
 	ab wait "[data-testid=saved-game]" >/dev/null 2>&1
 	expect "saved game listed with result and accuracy" "(() => { const r=document.querySelector('[data-testid=saved-game]'); return !!r && !!r.querySelector('.res-badge') && r.dataset.mode === 'local'; })()"
 	expect "progress counts the finished game" "document.querySelector('[data-testid=progress-stats]').textContent.replace(/\s+/g,' ').includes('1')"
 	expect "accuracy trend renders" "!!document.querySelector('[data-testid=accuracy-trend]')"
-	# Five games no longer fit the segmented filter on desktop, so it becomes the game picker.
-	if [ "$(ab eval "!!document.querySelector('[data-testid=filter-xiangqi]')" 2>&1 | tail -n 1)" = "true" ]; then
-		ab click "[data-testid=filter-xiangqi]" >/dev/null 2>&1
-	else
-		ab click "[data-testid=progress-filter-picker]" >/dev/null 2>&1; sleep 0.3
-		ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
-	fi
-	sleep 0.3
-	expect "xiangqi filter hides the chess game" "document.querySelectorAll('[data-testid=saved-game]').length === 0"
-	if [ "$(ab eval "!!document.querySelector('[data-testid=filter-all]')" 2>&1 | tail -n 1)" = "true" ]; then
-		ab click "[data-testid=filter-all]" >/dev/null 2>&1
-	else
-		ab click "[data-testid=progress-filter-picker]" >/dev/null 2>&1; sleep 0.3
-		ab click "[data-testid=game-all]" >/dev/null 2>&1
-	fi
-	sleep 0.3
-	ab click "[data-testid=saved-game] .game-info" >/dev/null 2>&1; sleep 0.5
-	expect "selecting a saved game shows its eval graph" "!!document.querySelector('[data-testid=progress-chart] [data-testid=eval-graph]')"
+	expect "challenge card shows the game played last with its six levels" "document.querySelector('[data-testid=beat-dad]').dataset.game === 'chess' && document.querySelectorAll('[data-testid=beat-dad] .badge-lvl').length === 6 && !!document.querySelector('[data-testid=ladder-play-chess]')"
+	ab click "[data-testid=filter-xiangqi]" >/dev/null 2>&1; sleep 0.3
+	expect "xiangqi chip scopes the challenge, stats and games" "document.querySelector('[data-testid=beat-dad]').dataset.game === 'xiangqi' && document.querySelector('[data-testid=kpi-games] b').textContent === '0' && document.querySelectorAll('[data-testid=saved-game]').length === 0 && !document.querySelector('[data-testid=ladders]')"
+	ab click "[data-testid=filter-all]" >/dev/null 2>&1; sleep 0.3
+	ab click "[data-testid=ladders] [data-testid=ladder-go]" >/dev/null 2>&1; sleep 0.3
+	expect "a Road to Dad tile selects its game" "document.querySelector('[data-testid=filter-go]').getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=beat-dad]').dataset.game === 'go'"
+	ab click "[data-testid=filter-all]" >/dev/null 2>&1; sleep 0.3
 	ab click "[data-testid=replay-game]" >/dev/null 2>&1
 	ab wait "[data-testid=replay] [data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 1
 	ab click "[data-testid=replay-next]" >/dev/null 2>&1; sleep 0.4
 	expect "progress replay steps on the PixiJS board" "document.querySelector('[data-testid=replay]')?.dataset.ply === '1' && !!document.querySelector('[data-testid=replay] [data-testid=board-canvas]')"
 	expect "progress replay renders eval graph" "!!document.querySelector('[data-testid=replay] [data-testid=eval-graph] svg')"
+	expect "game review sums up the game in one sentence" "!!document.querySelector('[data-testid=replay-story]')?.textContent.trim()"
 	for vp in "1280 800" "820 1180" "390 844"; do
 		ab set viewport $vp >/dev/null 2>&1; sleep 0.6
 		expect "no outer page scrollbar in replay (${vp% *})" "$NOSCROLL"
@@ -110,45 +102,14 @@ browser_start progress
 
 
 
-	# Narrow Progress: each section is a tab, and ?section= survives reload.
-	ab set viewport 390 844 >/dev/null 2>&1; sleep 0.6
-	ab open "$BASE/progress" >/dev/null 2>&1
-	ab wait "[data-testid=progress-tabs]" >/dev/null 2>&1
-	sleep 0.6
-	expect "narrow progress shows section tabs" "getComputedStyle(document.querySelector('[data-testid=progress-tabs]')).display !== 'none' && document.querySelectorAll('[data-testid=progress-tabs] [role=tab]').length === 4"
-	expect "narrow progress starts on training" "document.querySelector('[data-testid=progress-page]').dataset.section === 'training' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display === 'none'"
-	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
-	expect "road tab shows only Road to Dad" "location.search.includes('section=road') && document.querySelector('[data-testid=progress-page]').dataset.section === 'road' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display === 'none'"
-	ab click "[data-testid=progress-tab-chart]" >/dev/null 2>&1; sleep 0.4
-	expect "chart tab shows only the progress chart" "location.search.includes('section=chart') && getComputedStyle(document.querySelector('[data-testid=progress-chart]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display === 'none'"
-	ab click "[data-testid=progress-tab-recent]" >/dev/null 2>&1; sleep 0.4
-	expect "recent tab shows only recent games" "location.search.includes('section=recent') && getComputedStyle(document.querySelector('[data-testid=saved-games]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-chart]')).display === 'none'"
-	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
-	ab reload >/dev/null 2>&1
-	ab wait "[data-testid=progress-tabs]" >/dev/null 2>&1
-	sleep 0.6
-	expect "section=road persists across reload" "location.search.includes('section=road') && document.querySelector('[data-testid=progress-page]').dataset.section === 'road' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none'"
-
-	# Long tab content must scroll inside the selected panel, with the tab bar staying put.
-	for vp in "390 844" "360 740"; do
+	# One page scroll at every size: Play is in view, and the last card can be reached.
+	for vp in "390 844" "360 740" "820 1180" "1024 768" "1280 800"; do
 		ab set viewport $vp >/dev/null 2>&1; sleep 0.5
-		ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.4
-		expect "road tab overflows and is the scroll container (${vp% *})" "(() => { const road=document.querySelector('[data-testid=beat-dad]'); const tabs=document.querySelector('[data-testid=progress-tabs]'); const oy=getComputedStyle(road).overflowY; return road.scrollHeight > road.clientHeight && (oy === 'auto' || oy === 'scroll') && tabs.getBoundingClientRect().bottom <= road.getBoundingClientRect().top + 1; })()"
-		ab eval "document.querySelector('[data-testid=beat-dad]').scrollTop = 0" >/dev/null 2>&1
-		ab eval "document.querySelector('[data-testid=beat-dad]').scrollTop = 9999" >/dev/null 2>&1
-		sleep 0.2
-		expect "road tab scrolls and reveals the Go row (${vp% *})" "(() => { const road=document.querySelector('[data-testid=beat-dad]'); const go=document.querySelector('[data-testid=ladder-go]'); const rr=road.getBoundingClientRect(); const gr=go.getBoundingClientRect(); return road.scrollTop > 0 && gr.top >= rr.top - 1 && gr.bottom <= rr.bottom + 1; })()"
-		for tab in training chart recent; do
-			ab click "[data-testid=progress-tab-$tab]" >/dev/null 2>&1; sleep 0.3
-			expect "$tab tab panel can scroll when content is long (${vp% *})" "(() => { const map={training:'progress-stats',chart:'progress-chart',recent:'saved-games'}; const el=document.querySelector('[data-testid='+map['$tab']+']'); const oy=getComputedStyle(el).overflowY; const before=el.scrollTop; el.scrollTop=9999; const moved=el.scrollHeight <= el.clientHeight || el.scrollTop > before || el.scrollTop > 0; el.scrollTop=0; return (oy === 'auto' || oy === 'scroll') && getComputedStyle(el).minHeight === '0px' && moved; })()"
-		done
+		ab eval "document.querySelector('[data-testid=progress-page]').scrollTop = 0" >/dev/null 2>&1
+		expect "Play is visible without scrolling ($vp)" "(() => { const r=document.querySelector('[data-testid^=ladder-play-]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"
+		expect "the whole page scrolls to the last card ($vp)" "(() => { const p=document.querySelector('[data-testid=progress-page]'); p.scrollTop=1e5; const bottom=Math.max(...[...p.querySelectorAll('.card')].filter(c=>c.getClientRects().length).map(c=>c.getBoundingClientRect().bottom)); const ok=bottom <= p.getBoundingClientRect().bottom + 1; p.scrollTop=0; return ok; })()"
+		expect "no sideways or outer page scroll ($vp)" "(() => { const p=document.querySelector('[data-testid=progress-page]'); return p.scrollWidth <= p.clientWidth && $NOSCROLL; })()"
 	done
-	ab set viewport 390 844 >/dev/null 2>&1; sleep 0.4
-	ab click "[data-testid=progress-tab-road]" >/dev/null 2>&1; sleep 0.3
 
-	expect "no outer page scrollbar on narrow progress tabs" "$NOSCROLL"
-	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.5
-	expect "desktop progress hides section tabs" "getComputedStyle(document.querySelector('[data-testid=progress-tabs]')).display === 'none' && getComputedStyle(document.querySelector('[data-testid=beat-dad]')).display !== 'none' && getComputedStyle(document.querySelector('[data-testid=progress-stats]')).display !== 'none'"
-
-	axe_pages "progress|/progress?lang=vi"
+	axe_pages "progress|/progress" "progress-vi|/progress?lang=vi"
 	browser_end

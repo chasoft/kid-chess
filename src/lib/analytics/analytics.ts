@@ -77,6 +77,38 @@ export function formatEval(p: Pick<EvalPoint, 'cp' | 'mate'> | undefined): strin
 	return (pawns > 0 ? '+' : '') + pawns.toFixed(1);
 }
 
+export type ReviewStory =
+	| { key: 'chart.turned' | 'chart.slips'; ply: number }
+	| { key: 'chart.steadyWin' | 'chart.noTurn'; ply?: undefined };
+
+/**
+ * The one sentence that sums up a reviewed game: the move where it turned (a drop of at least
+ * 1.5 pawns), else the biggest slip. Null when the game has no move analysis.
+ */
+export function reviewStory(
+	evals: readonly EvalPoint[],
+	side: 'w' | 'b',
+	result?: Game['result']
+): ReviewStory | null {
+	if (!evals.some((e) => e.quality)) return null;
+	const points = [...evals].sort((a, b) => a.ply - b.ply);
+	const forKid = (e: EvalPoint) => (side === 'b' ? -evalCp(e) : evalCp(e));
+	const drop = (e: EvalPoint) => {
+		const before = points.find((b) => b.ply === e.ply - 1);
+		return (before ? forKid(before) : 0) - forKid(e);
+	};
+	const biggest = (list: EvalPoint[]) =>
+		list.reduce<EvalPoint | null>((a, b) => (!a || drop(b) > drop(a) ? b : a), null);
+	const turned = biggest(points.filter((e) => e.quality && drop(e) >= 150));
+	if (turned) return { key: 'chart.turned', ply: turned.ply };
+	// A slip has to cost the kid something, which leaves out the opponent's mistakes.
+	const slip = biggest(
+		points.filter((e) => (e.quality === 'mistake' || e.quality === 'blunder') && drop(e) > 0)
+	);
+	if (slip) return { key: 'chart.slips', ply: slip.ply };
+	return { key: result === 'win' ? 'chart.steadyWin' : 'chart.noTurn' };
+}
+
 export interface GraphPoint {
 	ply: number;
 	/** 0..1 horizontal position. */

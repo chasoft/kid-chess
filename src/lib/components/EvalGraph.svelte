@@ -97,25 +97,57 @@
 	const topText = $derived(topLabel ?? t('chart.youWin'));
 	const bottomText = $derived(bottomLabel ?? other);
 
-	function pick(event: PointerEvent) {
+	/** Pointer travel before a press on a mark counts as a drag, not a click. */
+	const DRAG_SLOP = 4;
+	let press: { id: number; x: number; dragging: boolean } | null = null;
+
+	function pick(graph: HTMLElement, clientX: number) {
 		if (!onselect || pts.length < 2) return;
-		const svg = event.currentTarget as SVGSVGElement;
-		const r = svg.getBoundingClientRect();
-		const x = ((event.clientX - r.left) / r.width) * W;
+		const r = graph.getBoundingClientRect();
+		const x = ((clientX - r.left) / r.width) * W;
 		const f = Math.max(0, Math.min(1, (x - PAD) / (W - 2 * PAD)));
 		onselect(Math.round(f * (pts.length - 1)));
 	}
+
+	function startDrag(graph: HTMLElement, event: PointerEvent) {
+		if (!press) return;
+		press.dragging = true;
+		// Keeps the drag alive outside the chart, and stops a mark under the pointer from clicking.
+		graph.setPointerCapture(event.pointerId);
+		pick(graph, event.clientX);
+	}
+
+	function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (!onselect || event.button !== 0 || !event.isPrimary) return;
+		press = { id: event.pointerId, x: event.clientX, dragging: false };
+		// A press on a mark waits: a plain click there selects that exact move.
+		if (!(event.target as Element).closest('.mark')) startDrag(event.currentTarget, event);
+	}
+
+	function onpointermove(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (press?.id !== event.pointerId) return;
+		if (!(event.buttons & 1)) press = null;
+		else if (press.dragging) pick(event.currentTarget, event.clientX);
+		else if (Math.abs(event.clientX - press.x) > DRAG_SLOP) startDrag(event.currentTarget, event);
+	}
+
+	function endDrag() {
+		press = null;
+	}
 </script>
 
-<div class="graph" data-testid="eval-graph" data-points={pts.length}>
-	<svg
-		viewBox="0 0 {W} {H}"
-		preserveAspectRatio="none"
-		role="img"
-		aria-label={t('graph.label')}
-		onpointerdown={pick}
-		class:clickable={!!onselect}
-	>
+<!-- Keyboard users step through moves with the marks and the arrow keys. -->
+<div
+	class={['graph', { scrubbable: !!onselect }]}
+	data-testid="eval-graph"
+	data-points={pts.length}
+	role="presentation"
+	{onpointerdown}
+	{onpointermove}
+	onpointerup={endDrag}
+	onpointercancel={endDrag}
+>
+	<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label={t('graph.label')}>
 		<defs>
 			<clipPath id={uid + '-top'}><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
 			<clipPath id={uid + '-bottom'}><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
@@ -177,8 +209,10 @@
 		border: 1px solid var(--border);
 		touch-action: none;
 	}
-	svg.clickable {
-		cursor: pointer;
+	.scrubbable {
+		cursor: ew-resize;
+		touch-action: none;
+		user-select: none;
 	}
 	.stop-top {
 		stop-color: #2563eb;
@@ -232,6 +266,8 @@
 		position: absolute;
 		width: 12px;
 		height: 12px;
+		/* Opts out of the global touch height, which stretches the dot into an oval. */
+		min-height: 0;
 		margin: -6px 0 0 -6px;
 		padding: 0;
 		border-radius: 50%;
@@ -253,7 +289,7 @@
 	}
 	.readout {
 		position: absolute;
-		right: 8px;
+		right: var(--readout-right, 8px);
 		top: 6px;
 		font-size: 0.75rem;
 		font-weight: 800;

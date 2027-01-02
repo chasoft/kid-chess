@@ -110,6 +110,14 @@
 
 	const noop = () => {};
 
+	/** Board and chart only. Annotating needs the drawing tools, so it ends the zoom. */
+	let zoomWanted = $state(false);
+	const zoomed = $derived(zoomWanted && !config.annotate);
+	function onEscape() {
+		if (zoomed) zoomWanted = false;
+		else onclose();
+	}
+
 	let noteState = $state.raw<NoteState>({ ...emptyNotes(), book: readNoteBook(savedNotes) ?? {} });
 	let AnnotateTools = $state.raw<Awaited<ReturnType<typeof loadAnnotateTools>>['default'] | null>(
 		null
@@ -139,7 +147,8 @@
 <svelte:window onkeydown={onKey} />
 
 <div
-	class="replay"
+	class={['replay', { zoomed }]}
+	style:--board-ratio={built.files / built.ranks}
 	bind:this={replayEl}
 	data-testid="replay"
 	data-ply={at}
@@ -147,7 +156,7 @@
 	role="dialog"
 	aria-modal="true"
 	aria-label={title}
-	use:trapDialog={onclose}
+	use:trapDialog={onEscape}
 >
 	<div class="stage" data-testid="board-stage">
 		<Board
@@ -202,6 +211,16 @@
 					you={flipped ? 'b' : 'w'}
 					{vsComputer}
 				/>
+				<button
+					type="button"
+					class="zoom-toggle"
+					data-testid="replay-zoom"
+					aria-label={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
+					title={t(zoomed ? 'replay.zoomOut' : 'replay.zoomIn')}
+					onclick={() => (zoomWanted = !zoomed)}
+				>
+					<Icon name={zoomed ? 'minimize' : 'maximize'} size={14} />
+				</button>
 			</div>{/if}
 
 		<p class="now" data-testid="replay-move">
@@ -216,57 +235,59 @@
 			<span class="muted">({at}/{lastPly})</span>
 		</p>
 
-		<button
-			type="button"
-			class="btn note-toggle"
-			data-testid="annotate-toggle"
-			aria-pressed={annotate}
-			onclick={() => void setConfig({ annotate: !annotate })}
-		>
-			<Icon name="pencil" size={15} />
-			<span>{t('note.title')}</span>
-		</button>
+		<div class="nav-row">
+			<div class="controls" role="group" aria-label={t('replay.controls')}>
+				<button
+					type="button"
+					class="btn"
+					data-testid="replay-first"
+					aria-label={t('replay.first')}
+					onclick={() => go(0)}
+					disabled={at === 0}
+				>
+					<Icon name="skip-back" size={15} />
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="replay-prev"
+					aria-label={t('replay.prev')}
+					onclick={() => go(at - 1)}
+					disabled={at === 0}
+				>
+					<Icon name="arrow-left" size={15} />
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="replay-next"
+					aria-label={t('replay.next')}
+					onclick={() => go(at + 1)}
+					disabled={at === lastPly}
+				>
+					<Icon name="arrow-right" size={15} />
+				</button>
+				<button
+					type="button"
+					class="btn"
+					data-testid="replay-last"
+					aria-label={t('replay.last')}
+					onclick={() => go(lastPly)}
+					disabled={at === lastPly}
+				>
+					<Icon name="skip-forward" size={15} />
+				</button>
+			</div>
 
-		<div class="controls" role="group" aria-label={t('replay.controls')}>
 			<button
 				type="button"
-				class="btn"
-				data-testid="replay-first"
-				aria-label={t('replay.first')}
-				onclick={() => go(0)}
-				disabled={at === 0}
+				class="btn note-toggle"
+				data-testid="annotate-toggle"
+				aria-pressed={annotate}
+				onclick={() => void setConfig({ annotate: !annotate })}
 			>
-				<Icon name="skip-back" size={15} />
-			</button>
-			<button
-				type="button"
-				class="btn"
-				data-testid="replay-prev"
-				aria-label={t('replay.prev')}
-				onclick={() => go(at - 1)}
-				disabled={at === 0}
-			>
-				<Icon name="arrow-left" size={15} />
-			</button>
-			<button
-				type="button"
-				class="btn"
-				data-testid="replay-next"
-				aria-label={t('replay.next')}
-				onclick={() => go(at + 1)}
-				disabled={at === lastPly}
-			>
-				<Icon name="arrow-right" size={15} />
-			</button>
-			<button
-				type="button"
-				class="btn"
-				data-testid="replay-last"
-				aria-label={t('replay.last')}
-				onclick={() => go(lastPly)}
-				disabled={at === lastPly}
-			>
-				<Icon name="skip-forward" size={15} />
+				<Icon name="pencil" size={15} />
+				<span>{t('note.title')}</span>
 			</button>
 		</div>
 
@@ -379,8 +400,36 @@
 		background: var(--c);
 	}
 	.graph-box {
-		height: 76px;
+		height: 128px;
 		flex-shrink: 0;
+		position: relative;
+		/* Keeps the chart's move readout clear of the zoom button. */
+		--readout-right: 40px;
+	}
+	.zoom-toggle {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		min-height: 0;
+		padding: 0;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+	}
+	/* A finger-sized hit area around the small button. */
+	.zoom-toggle::after {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+	.zoom-toggle:hover {
+		background: var(--surface-hover);
+		border-color: var(--border-strong);
 	}
 	.now {
 		margin: 0;
@@ -391,7 +440,12 @@
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 	}
+	.nav-row {
+		display: flex;
+		gap: 6px;
+	}
 	.controls {
+		flex: 1;
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
 		gap: 6px;
@@ -412,7 +466,7 @@
 			height: 150px;
 		}
 		.graph-box {
-			height: 54px;
+			height: 88px;
 		}
 	}
 	.stage :global(.board-host) {
@@ -420,23 +474,56 @@
 		height: auto;
 	}
 	.note-toggle {
-		align-self: flex-start;
+		flex-shrink: 0;
+		background: var(--accent-soft);
+		border-color: var(--accent);
+	}
+	.note-toggle:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+		border-color: var(--accent);
 	}
 	.note-toggle[aria-pressed='true'] {
-		border-color: var(--text);
+		background: var(--accent);
+		color: var(--accent-text);
 	}
 
 	/* Annotation mode: the drawing tools take the top of the side panel. */
 	.panel.annotating > :global(.note-tools) {
 		order: -1;
 	}
-	.panel.annotating > :not(:global(.note-tools), :global(.ml-wrap), .controls, .note-toggle) {
+	.panel.annotating > :not(:global(.note-tools), :global(.ml-wrap), .nav-row) {
 		display: none;
 	}
-	.panel.annotating > .note-toggle {
+	.panel.annotating > .nav-row {
 		order: 1;
 	}
-	.panel.annotating > .controls {
-		order: 2;
+
+	/* Zoomed: covers the app navigation, and only the board and the chart remain. */
+	.replay.zoomed {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		background: var(--bg);
+		padding: max(14px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px))
+			max(14px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+		/* The board takes what its shape needs at full height; the chart gets the rest. */
+		grid-template-columns:
+			minmax(0, calc((100dvh - 28px) * var(--board-ratio)))
+			minmax(260px, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.replay.zoomed .panel > :global(:not(.graph-box)) {
+		display: none;
+	}
+	.replay.zoomed .graph-box {
+		flex: 1;
+		height: auto;
+		min-height: 0;
+	}
+	@media (orientation: portrait) {
+		.replay.zoomed {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) minmax(180px, 30dvh);
+		}
 	}
 </style>

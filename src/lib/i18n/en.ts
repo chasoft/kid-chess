@@ -345,6 +345,8 @@ export const en = {
 	'replay.prev': 'Previous move',
 	'replay.next': 'Next move',
 	'replay.last': 'Last move',
+	'replay.zoomIn': 'Zoom in on board and chart',
+	'replay.zoomOut': 'Exit zoom',
 
 	'graph.label': 'Evaluation graph',
 

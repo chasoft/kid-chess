@@ -347,6 +347,8 @@ export const vi: Record<MessageKey, string> = {
 	'replay.prev': 'Nước trước',
 	'replay.next': 'Nước sau',
 	'replay.last': 'Nước cuối',
+	'replay.zoomIn': 'Phóng to bàn cờ và biểu đồ',
+	'replay.zoomOut': 'Thu nhỏ',
 
 	'graph.label': 'Biểu đồ đánh giá',
 

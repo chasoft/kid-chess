@@ -6,28 +6,54 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liveQuery } from 'dexie';
-	import { db } from '#lib/db.js';
+	import { db, type DrillProgress } from '#lib/db.js';
 	import { app } from '#lib/app.svelte.js';
 	import BotAvatar from '#lib/components/BotAvatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import SkillSummary from '#lib/components/SkillSummary.svelte';
 	import { accuracyTrend, levelsBeaten, sortNewest, summarize } from '#lib/analytics/analytics.js';
+	import { buildDrillDeck, type DrillCard } from '#lib/analytics/drills.js';
+	import { buildDailyMissions } from '#lib/analytics/missions.js';
+	import { buildSkillProfile } from '#lib/analytics/profile.js';
+	import { loadCatalog } from '#lib/library/books.js';
+	import type { BookEntry } from '#lib/library/model.js';
+	import type { GameRecord } from '#lib/library/records.js';
 	import { LEVELS } from '#lib/engine/levels.js';
 	import type { Game, GameType } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { i18n, t, tDynamic, type MessageKey } from '#lib/i18n/index.svelte.js';
 
 	let games = $state<Game[]>([]);
+	let drillRows = $state<DrillProgress[]>([]);
+	let libRecords = $state<GameRecord[]>([]);
+	let catalog = $state<BookEntry[]>([]);
+
+	onMount(() => {
+		void loadCatalog().then((c) => (catalog = c));
+	});
 
 	$effect(() => {
 		const id = app.activeId;
 		if (!app.ready || !id) {
 			games = [];
+			drillRows = [];
+			libRecords = [];
 			return;
 		}
-		const sub = liveQuery(() => db.games.where('profileId').equals(id).toArray()).subscribe(
+		const subGames = liveQuery(() => db.games.where('profileId').equals(id).toArray()).subscribe(
 			(rows) => (games = rows)
 		);
-		return () => sub.unsubscribe();
+		const subDrills = liveQuery(() =>
+			db.drillProgress.where('profileId').equals(id).toArray()
+		).subscribe((rows) => (drillRows = rows));
+		const subLib = liveQuery(() =>
+			db.gameRecords.where('profileId').equals(id).toArray()
+		).subscribe((rows) => (libRecords = rows));
+		return () => {
+			subGames.unsubscribe();
+			subDrills.unsubscribe();
+			subLib.unsubscribe();
+		};
 	});
 
 	/** The chip row scopes the whole page to one game. */
@@ -52,8 +78,19 @@
 	const heroGame = $derived(
 		filter !== 'all' ? filter : (sortNewest(games)[0]?.gameType ?? config.game)
 	);
+	const skillProfile = $derived(buildSkillProfile(games, heroGame));
 	const done = $derived(beaten[heroGame]);
 	const next = $derived(Math.min(LEVELS.length, done + 1));
+	const drillDeck = $derived(buildDrillDeck(app.activeId ?? '', games, skillProfile, drillRows));
+	const missions = $derived(
+		buildDailyMissions({
+			profile: skillProfile,
+			deck: drillDeck,
+			catalog,
+			records: libRecords,
+			nextLevel: next
+		})
+	);
 
 	let pageEl: HTMLDivElement | undefined;
 	async function pick(choice: Filter) {
@@ -71,18 +108,21 @@
 	}
 
 	let pickedId = $state<string | null>(null);
+	let pickedPly = $state(0);
 	const queryId = $derived(page.url.searchParams.get('replay'));
 	let replaying = $state(false);
 	$effect(() => {
 		if (queryId) {
 			pickedId = queryId;
+			pickedPly = 0;
 			replaying = true;
 		}
 	});
 	const picked = $derived(games.find((g) => g.id === pickedId) ?? null);
-	function review(id: string) {
+	function review(id: string, ply = 0) {
 		savedScroll = pageEl?.scrollTop ?? 0;
 		pickedId = id;
+		pickedPly = ply;
 		replaying = true;
 	}
 	const loadReplay = () => import('#lib/components/Replay.svelte');
@@ -90,6 +130,21 @@
 	$effect(() => {
 		if (replaying && picked && !Replay) void loadReplay().then((m) => (Replay = m.default));
 	});
+
+	let drillSession = $state<{ cards: readonly DrillCard[]; title: string } | null>(null);
+	const loadDrill = () => import('#lib/components/MistakeDrill.svelte');
+	let MistakeDrill = $state.raw<Awaited<ReturnType<typeof loadDrill>>['default'] | null>(null);
+	$effect(() => {
+		if (drillSession && !MistakeDrill) void loadDrill().then((m) => (MistakeDrill = m.default));
+	});
+	function startDrill(cards: readonly DrillCard[], title: string) {
+		if (!cards.length) return;
+		savedScroll = pageEl?.scrollTop ?? 0;
+		drillSession = { cards: [...cards], title };
+	}
+	function closeDrill() {
+		drillSession = null;
+	}
 	onMount(() => {
 		const preload = () => void loadReplay().then((m) => (Replay = m.default));
 		if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 3000 });
@@ -243,7 +298,14 @@
 	</section>
 {/snippet}
 
-{#if replaying && picked}
+{#if drillSession && app.activeId}
+	{#if MistakeDrill}<MistakeDrill
+			profileId={app.activeId}
+			cards={drillSession.cards}
+			title={drillSession.title}
+			onclose={closeDrill}
+		/>{/if}
+{:else if replaying && picked}
 	{#if Replay}<Replay
 			gameType={picked.gameType}
 			moves={picked.moves}
@@ -257,6 +319,7 @@
 			gameId={picked.id}
 			notes={picked.notes}
 			setup={picked.setup}
+			initialPly={pickedPly}
 			onclose={closeReplay}
 		/>{/if}
 {:else}
@@ -521,6 +584,19 @@
 					</section>
 				</div>
 			</div>
+
+			<div class="skills-wrap">
+				<SkillSummary
+					profile={skillProfile}
+					deck={drillDeck}
+					{missions}
+					{catalog}
+					{libRecords}
+					{playHref}
+					onreview={review}
+					ondrill={startDrill}
+				/>
+			</div>
 		{/if}
 	</div>
 {/if}
@@ -642,6 +718,7 @@
 <style>
 	/* One scroll for the whole page; the layout follows the room it has, not the screen. */
 	.progress {
+		--accent-ink: color-mix(in srgb, var(--accent) 65%, var(--text));
 		flex: 1;
 		height: 100%;
 		min-height: 0;
@@ -657,6 +734,10 @@
 		gap: 12px;
 		max-width: 1180px;
 		margin: 0 auto;
+	}
+	.skills-wrap {
+		max-width: 1180px;
+		margin: 14px auto 0;
 	}
 	.main,
 	.side {
@@ -718,7 +799,6 @@
 		min-height: 36px;
 		padding: 0 12px;
 		border-radius: 999px;
-		--accent-ink: color-mix(in srgb, var(--accent) 65%, var(--text));
 		border: 1px solid var(--card-edge, var(--border));
 		background: var(--card-surface, var(--surface));
 		color: var(--text);

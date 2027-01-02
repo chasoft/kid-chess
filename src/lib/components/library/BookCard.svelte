@@ -21,7 +21,12 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <a class="book" {href} data-testid={'library-book-' + book.id}>
 	<span class="cover" data-shelf={book.shelf}>
-		<small>{book.level ? t(('library.level.' + book.level) as MessageKey) : ''}</small>
+		<span class="cover-top">
+			<small>{book.level ? t(('library.level.' + book.level) as MessageKey) : ''}</small>
+			{#if book.kind === 'puzzle'}
+				<span class="kind-badge">{t('library.puzzleBadge')}</span>
+			{/if}
+		</span>
 		<b>{number}</b>
 	</span>
 	<span class="title">{book.title}</span>
@@ -54,6 +59,20 @@
 		border-radius: 4px 10px 10px 4px;
 		border-left: 6px solid rgba(0, 0, 0, 0.25);
 		color: #fff;
+	}
+	.cover-top {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 4px;
+	}
+	.kind-badge {
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.35);
+		font-size: 10px;
+		font-weight: 800;
+		white-space: nowrap;
 	}
 	.cover b {
 		font-size: 24px;

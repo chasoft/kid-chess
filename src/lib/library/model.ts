@@ -1,3 +1,4 @@
+import type { WeaknessKey } from '#lib/analytics/profile.js';
 import type { GameType } from '#lib/types.js';
 
 export type ShelfId = 'opening' | 'middle' | 'endgame' | 'selected';
@@ -5,6 +6,9 @@ export const SHELVES: readonly ShelfId[] = ['opening', 'middle', 'endgame', 'sel
 
 export type BookLevel = 'beginner' | 'improver' | 'advanced';
 export const LEVELS: readonly BookLevel[] = ['beginner', 'improver', 'advanced'];
+
+export type BookKind = 'book' | 'puzzle';
+export const BOOK_KINDS: readonly BookKind[] = ['book', 'puzzle'];
 
 export interface BookEntry {
 	id: string;
@@ -15,6 +19,10 @@ export interface BookEntry {
 	file: string;
 	author?: string;
 	level?: BookLevel;
+	/** `puzzle` enables interactive solve mode by default and prioritizes it for missions. */
+	kind?: BookKind;
+	/** Optional skill/weakness tags this book or puzzle pack trains. */
+	topics?: WeaknessKey[];
 }
 
 /** One move in a game tree. children[0] continues the line; the others are variations. */

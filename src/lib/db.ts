@@ -9,6 +9,23 @@ import type { NoteBook } from '#lib/annotate/model.js';
 import type { Judgement } from '#lib/engine/coach.js';
 import type { BookMark, GameRecord, Tag } from '#lib/library/records.js';
 
+/** Spaced-repetition progress for one mistake drill (one blunder/mistake ply of a saved game). */
+export interface DrillProgress {
+	/** Composite key: `${profileId}:${gameId}:${ply}` */
+	id: string;
+	profileId: string;
+	gameId: string;
+	gameType: GameType;
+	ply: number;
+	/** Leitner box 0..2 (2 = mastered). */
+	box: number;
+	attempts: number;
+	streak: number;
+	/** Epoch ms when this drill is next due for review. */
+	nextDueAt: number;
+	updatedAt: number;
+}
+
 /** Owner of library records made before any player profile exists. */
 export const GUEST_PROFILE = 'guest';
 
@@ -19,6 +36,7 @@ export class KidChessDB extends Dexie {
 	gameRecords!: Table<GameRecord, [string, string, number]>;
 	tags!: EntityTable<Tag, 'id'>;
 	bookMarks!: Table<BookMark, [string, string]>;
+	drillProgress!: EntityTable<DrillProgress, 'id'>;
 
 	constructor(name = 'kid-chess') {
 		super(name);
@@ -33,6 +51,9 @@ export class KidChessDB extends Dexie {
 			gameRecords: '[profileId+bookId+gameIndex], profileId',
 			tags: 'id, profileId',
 			bookMarks: '[profileId+bookId], profileId'
+		});
+		this.version(4).stores({
+			drillProgress: 'id, profileId, [profileId+gameType], nextDueAt'
 		});
 	}
 }
@@ -124,11 +145,20 @@ export async function updateProfile(
 }
 
 export async function deleteProfile(id: string): Promise<void> {
-	const tables = [db.profiles, db.games, db.ongoing, db.gameRecords, db.tags, db.bookMarks];
+	const tables = [
+		db.profiles,
+		db.games,
+		db.ongoing,
+		db.gameRecords,
+		db.tags,
+		db.bookMarks,
+		db.drillProgress
+	];
 	await db.transaction('rw', tables, async () => {
 		await db.gameRecords.where('profileId').equals(id).delete();
 		await db.tags.where('profileId').equals(id).delete();
 		await db.bookMarks.where('profileId').equals(id).delete();
+		await db.drillProgress.where('profileId').equals(id).delete();
 		await db.games.where('profileId').equals(id).delete();
 		await db.ongoing.where('profileId').equals(id).delete();
 		await db.profiles.delete(id);

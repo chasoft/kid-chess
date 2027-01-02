@@ -30,6 +30,7 @@
 	import { app } from '#lib/app.svelte.js';
 	import { untrack } from 'svelte';
 	import type { GameType } from '#lib/types.js';
+	import { playSound } from '#lib/sound.js';
 	import { loadBook, loadCatalog, listGames, readGame } from '#lib/library/books.js';
 	import { BookError, type BookEntry, type GameInfo, type LibGame } from '#lib/library/model.js';
 	import {
@@ -158,6 +159,55 @@
 		return sibs.length > 1 ? sibs.map((m, i) => ({ label: m.label, i })) : [];
 	});
 
+	// Interactive Puzzle Solve Mode: auto-on for `kind: 'puzzle'` books, toggleable on any game.
+	let solveOverride = $state<boolean | null>(null);
+	let solveSelected = $state<string | null>(null);
+	let solveHint = $state<0 | 1 | 2>(0);
+	let solveStatus = $state<'ask' | 'wrong' | 'good' | 'solved'>('ask');
+	let replyTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function clearReplyTimer() {
+		if (replyTimer) {
+			clearTimeout(replyTimer);
+			replyTimer = null;
+		}
+	}
+
+	$effect(() => {
+		void bookId;
+		void gameIndex;
+		solveOverride = null;
+		solveSelected = null;
+		solveHint = 0;
+		solveStatus = 'ask';
+		clearReplyTimer();
+		return () => clearReplyTimer();
+	});
+
+	const canSolve = $derived(!!libGame && libGame.moves.length > 0);
+	const solving = $derived(canSolve && (solveOverride ?? book?.kind === 'puzzle'));
+	const startSide = $derived(
+		libGame && book ? positionAt(book.game, libGame, []).board.turn() : 'w'
+	);
+	const expectedMoves = $derived(
+		!libGame ? [] : path.length === 0 ? libGame.moves : (current?.children ?? [])
+	);
+	const soundOn = $derived(app.active?.soundEnabled ?? true);
+
+	const solveTargets = $derived.by(() => {
+		if (!solving || !position || !solveSelected || solveStatus === 'solved') return [];
+		return position.board
+			.legalMovesFrom(solveSelected)
+			.map((m) => ({ to: m.to, capture: m.capture }));
+	});
+
+	const solveHintArrow = $derived.by(() => {
+		if (!solving || solveHint < 2 || !expectedMoves.length) return null;
+		const uci = expectedMoves[0].uci;
+		if (uci.length < 4) return null;
+		return { from: uci.slice(0, 2), to: uci.slice(2, 4) };
+	});
+
 	const board = $derived.by((): BoardState | null => {
 		if (!position || !book) return null;
 		const g = position.board;
@@ -168,15 +218,134 @@
 			ranks: g.ranks,
 			intersections: g.intersections,
 			pieces: g.pieces(),
-			selected: null,
-			targets: [],
+			selected: solving ? solveSelected : null,
+			targets: solving ? solveTargets : [],
 			lastMove: last ? { from: last.from, to: last.to } : lastFromPath(),
 			checkedKing: g.checkedKing(),
-			flipped: false,
+			flipped: solving && startSide === 'b',
+			hintArrow: solveHintArrow,
 			ply: path.length,
-			over: false
+			over: solving && solveStatus === 'solved'
 		};
 	});
+
+	function matchUci(played: string, target: string): boolean {
+		const a = played.toLowerCase();
+		const b = target.toLowerCase();
+		if (a === b) return true;
+		return a.slice(0, 4) === b.slice(0, 4) && (!b[4] || !a[4] || a[4] === b[4]);
+	}
+
+	function trySolveMove(from: string, to: string) {
+		if (!solving || !position || !libGame || solveStatus === 'solved') return;
+		const g = position.board;
+		const legal = g.legalMoves().filter((m) => m.from === from && m.to === to);
+		if (!legal.length) return;
+
+		let matchIdx = -1;
+		for (let i = 0; i < expectedMoves.length; i++) {
+			if (legal.some((m) => matchUci(m.uci, expectedMoves[i].uci))) {
+				matchIdx = i;
+				break;
+			}
+		}
+
+		if (matchIdx === -1) {
+			solveStatus = 'wrong';
+			solveSelected = null;
+			playSound('draw', soundOn);
+			return;
+		}
+
+		const nextP = [...path, matchIdx];
+		const node = expectedMoves[matchIdx];
+		solveSelected = null;
+		solveHint = 0;
+		setPath(nextP);
+
+		if (!node.children.length) {
+			solveStatus = 'solved';
+			playSound('win', soundOn);
+			if (gameRef) void records.addView(gameRef);
+			return;
+		}
+
+		solveStatus = 'good';
+		playSound('move', soundOn);
+		clearReplyTimer();
+		replyTimer = setTimeout(() => {
+			replyTimer = null;
+			const replyNode = node.children[0];
+			const afterReply = [...nextP, 0];
+			setPath(afterReply);
+			if (!replyNode.children.length) {
+				solveStatus = 'solved';
+				playSound('win', soundOn);
+				if (gameRef) void records.addView(gameRef);
+			} else {
+				solveStatus = 'ask';
+				playSound('move', soundOn);
+			}
+		}, 350);
+	}
+
+	function onBoardTap(square: string) {
+		if (!solving || !position || solveStatus === 'solved') return;
+		const g = position.board;
+		if (solveSelected) {
+			if (solveSelected === square) {
+				solveSelected = null;
+				return;
+			}
+			if (g.legalMovesFrom(solveSelected).some((m) => m.to === square)) {
+				trySolveMove(solveSelected, square);
+				return;
+			}
+		}
+		const p = g.pieceAt(square);
+		if (p && p.side === g.turn() && g.legalMovesFrom(square).length) {
+			solveSelected = square;
+			playSound('select', soundOn);
+		} else {
+			solveSelected = null;
+		}
+	}
+
+	function onBoardDrop(from: string, to: string) {
+		if (!solving || from === to || solveStatus === 'solved') return;
+		trySolveMove(from, to);
+	}
+
+	function toggleSolveMode() {
+		clearReplyTimer();
+		const next = !solving;
+		solveOverride = next;
+		solveSelected = null;
+		solveHint = 0;
+		solveStatus = 'ask';
+		if (next) setPath([]);
+	}
+
+	function askSolveHint() {
+		if (!expectedMoves.length) return;
+		const uci = expectedMoves[0].uci;
+		if (solveHint === 0) {
+			solveHint = 1;
+			solveSelected = uci.slice(0, 2);
+		} else {
+			solveHint = 2;
+			solveSelected = uci.slice(0, 2);
+		}
+		playSound('select', soundOn);
+	}
+
+	function retryPuzzle() {
+		clearReplyTimer();
+		solveSelected = null;
+		solveHint = 0;
+		solveStatus = 'ask';
+		setPath([]);
+	}
 
 	function lastFromPath() {
 		if (!current) return null;
@@ -319,8 +488,8 @@
 			<div class="stage" data-testid="library-stage">
 				{#if board}<Board
 						{board}
-						ontap={noop}
-						ondrop={noop}
+						ontap={solving ? onBoardTap : noop}
+						ondrop={solving ? onBoardDrop : noop}
 						notes={currentNotes}
 						{annotate}
 						noteColor={noteTool.color}
@@ -423,8 +592,78 @@
 						>
 							<Icon name="pencil" size={15} />
 						</button>
+						{#if canSolve}
+							<button
+								type="button"
+								class="btn note-toggle"
+								data-testid="library-solve-toggle"
+								aria-pressed={solving}
+								aria-label={t('library.solveMode')}
+								title={t('library.solveMode')}
+								onclick={toggleSolveMode}
+							>
+								<Icon name="sparkles" size={15} />
+							</button>
+						{/if}
 					</ButtonGroup>
-					{#if variations.length}
+					{#if solving}
+						<section class="puzzle-box" data-testid="library-puzzle" data-status={solveStatus}>
+							<p class="puzzle-prompt">
+								{t('library.solvePrompt', {
+									side:
+										book.game === 'xiangqi'
+											? t(startSide === 'w' ? 'skills.side.red' : 'skills.side.black')
+											: t(startSide === 'w' ? 'skills.side.white' : 'skills.side.black')
+								})}
+							</p>
+							{#if solveStatus === 'wrong'}
+								<p class="puzzle-msg warn" role="status">{t('drill.tryAgain')}</p>
+							{:else if solveStatus === 'good'}
+								<p class="puzzle-msg info" role="status">{t('library.solveKeepGoing')}</p>
+							{:else if solveStatus === 'solved'}
+								<p class="puzzle-msg ok" role="status">{t('library.solveDone')}</p>
+							{/if}
+							<div class="puzzle-actions">
+								{#if solveStatus === 'solved'}
+									{#if neighbour(1)}
+										<!-- eslint-disable svelte/no-navigation-without-resolve -->
+										<a
+											class="btn btn-primary"
+											data-testid="library-puzzle-next"
+											href={neighbour(1)}
+										>
+											<span>{t('library.nextPuzzle')}</span>
+											<Icon name="arrow-right" size={15} />
+										</a>
+										<!-- eslint-enable svelte/no-navigation-without-resolve -->
+									{/if}
+									<button type="button" class="btn" onclick={retryPuzzle}>
+										{t('library.solveAgain')}
+									</button>
+								{:else}
+									<button
+										type="button"
+										class="btn"
+										data-testid="library-puzzle-hint"
+										onclick={askSolveHint}
+									>
+										<Icon name="hint" size={14} />
+										<span>{t('drill.hint')}</span>
+									</button>
+									<button
+										type="button"
+										class="btn"
+										data-testid="library-puzzle-solution"
+										onclick={toggleSolveMode}
+									>
+										<Icon name="eye" size={14} />
+										<span>{t('library.showSolution')}</span>
+									</button>
+								{/if}
+							</div>
+						</section>
+					{/if}
+					{#if !solving && variations.length}
 						<div class="vars" data-testid="library-variations">
 							<span class="vars-label">{t('library.variations')}</span>
 							{#each variations as v (v.i)}
@@ -449,53 +688,58 @@
 							onclear={() => editNotes((s) => clearNotes(s, noteKey))}
 						/>
 					{/if}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-					<ol
-						class="moves"
-						bind:this={movesEl}
-						data-testid="library-moves"
-						tabindex={rows.length ? 0 : undefined}
-						aria-label={t('play.moves')}
-						onkeydown={onMovesKey}
-					>
-						{#each rows as row (row.n + ':' + (row.w?.label ?? '') + (row.b?.label ?? ''))}
-							<li class="move-row">
-								<span class="move-num">{row.n}.</span>
-								{#each ['w', 'b'] as side (side)}
-									{@const cell = side === 'w' ? row.w : row.b}
-									<span class="move-cell">
-										{#if cell}
-											<button
-												type="button"
-												class={['move-btn', { active: formatPath(cell.path) === formatPath(path) }]}
-												data-testid={'library-move-' + formatPath(cell.path)}
-												onclick={() => setPath(cell.path)}
-											>
-												{cell.label}{#if cell.comment}<span class="c-dot" aria-hidden="true"
-													></span>{/if}
-											</button>
-										{/if}
-									</span>
-								{/each}
-							</li>
-							{#each row.vars as v, vi (vi)}
-								<li class="var-row" data-testid="library-var-row">
-									<span class="var-arrow">↳</span>
-									{#each v.moves as m (formatPath(m.path))}
-										<button
-											type="button"
-											class="var-chip"
-											data-testid={'library-alt-' + formatPath(m.path)}
-											onclick={() => setPath(m.path)}
-										>
-											{m.n}{m.side === 'b' ? '…' : '.'}
-											{m.label}
-										</button>
+					{#if !solving}
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+						<ol
+							class="moves"
+							bind:this={movesEl}
+							data-testid="library-moves"
+							tabindex={rows.length ? 0 : undefined}
+							aria-label={t('play.moves')}
+							onkeydown={onMovesKey}
+						>
+							{#each rows as row (row.n + ':' + (row.w?.label ?? '') + (row.b?.label ?? ''))}
+								<li class="move-row">
+									<span class="move-num">{row.n}.</span>
+									{#each ['w', 'b'] as side (side)}
+										{@const cell = side === 'w' ? row.w : row.b}
+										<span class="move-cell">
+											{#if cell}
+												<button
+													type="button"
+													class={[
+														'move-btn',
+														{ active: formatPath(cell.path) === formatPath(path) }
+													]}
+													data-testid={'library-move-' + formatPath(cell.path)}
+													onclick={() => setPath(cell.path)}
+												>
+													{cell.label}{#if cell.comment}<span class="c-dot" aria-hidden="true"
+														></span>{/if}
+												</button>
+											{/if}
+										</span>
 									{/each}
 								</li>
+								{#each row.vars as v, vi (vi)}
+									<li class="var-row" data-testid="library-var-row">
+										<span class="var-arrow">↳</span>
+										{#each v.moves as m (formatPath(m.path))}
+											<button
+												type="button"
+												class="var-chip"
+												data-testid={'library-alt-' + formatPath(m.path)}
+												onclick={() => setPath(m.path)}
+											>
+												{m.n}{m.side === 'b' ? '…' : '.'}
+												{m.label}
+											</button>
+										{/each}
+									</li>
+								{/each}
 							{/each}
-						{/each}
-					</ol>
+						</ol>
+					{/if}
 					<section class="comment" data-testid="library-comment" aria-label={t('library.comment')}>
 						<h2>{t('library.comment')}</h2>
 						<p data-testid="library-comment-text">{comment || t('library.noComment')}</p>
@@ -515,6 +759,62 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+	}
+	.puzzle-box {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+	}
+	.puzzle-prompt {
+		margin: 0;
+		font-size: 13.5px;
+		font-weight: 800;
+		line-height: 1.4;
+	}
+	.puzzle-msg {
+		margin: 0;
+		padding: 7px 10px;
+		border-radius: 6px;
+		font-size: 13px;
+		font-weight: 800;
+	}
+	.puzzle-msg.ok {
+		background: rgba(21, 128, 61, 0.14);
+		color: #14532d;
+	}
+	.puzzle-msg.warn {
+		background: rgba(220, 38, 38, 0.12);
+		color: #7f1d1d;
+	}
+	.puzzle-msg.info {
+		background: rgba(29, 78, 216, 0.1);
+		color: #1e3a8a;
+	}
+	:global(html[data-resolved-mode='dark']) .puzzle-msg.ok {
+		background: rgba(74, 222, 128, 0.16);
+		color: #86efac;
+	}
+	:global(html[data-resolved-mode='dark']) .puzzle-msg.warn {
+		background: rgba(248, 113, 113, 0.16);
+		color: #fca5a5;
+	}
+	:global(html[data-resolved-mode='dark']) .puzzle-msg.info {
+		background: rgba(147, 197, 253, 0.14);
+		color: #bfdbfe;
+	}
+	.puzzle-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.puzzle-actions .btn {
+		flex: 1 1 110px;
+		justify-content: center;
+		text-decoration: none;
 	}
 	.btn {
 		display: inline-flex;

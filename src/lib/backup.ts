@@ -1,4 +1,4 @@
-import { db, type OngoingGame } from '#lib/db.js';
+import { db, type DrillProgress, type OngoingGame } from '#lib/db.js';
 import { MOVE_QUALITIES } from '#lib/analytics/analytics.js';
 import { isPieceStyleId } from '#lib/board/pieces.js';
 import { isXiangqiBoardStyleId, isXiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
@@ -23,6 +23,8 @@ export interface Backup {
 	gameRecords?: GameRecord[];
 	tags?: Tag[];
 	bookMarks?: BookMark[];
+	/** Spaced-repetition mistake drill progress. Optional so older backups still import. */
+	drillProgress?: DrillProgress[];
 }
 
 export interface MergeSummary {
@@ -48,14 +50,17 @@ export class BackupError extends Error {
 }
 
 export async function exportBackup(): Promise<Backup> {
-	const [profiles, games, ongoing, gameRecords, tags, bookMarks] = await Promise.all([
-		db.profiles.toArray(),
-		db.games.toArray(),
-		db.ongoing.toArray(),
-		db.gameRecords.toArray(),
-		db.tags.toArray(),
-		db.bookMarks.toArray()
-	]);
+	const [profiles, games, ongoing, gameRecords, tags, bookMarks, drillProgress] = await Promise.all(
+		[
+			db.profiles.toArray(),
+			db.games.toArray(),
+			db.ongoing.toArray(),
+			db.gameRecords.toArray(),
+			db.tags.toArray(),
+			db.bookMarks.toArray(),
+			db.drillProgress.toArray()
+		]
+	);
 	return {
 		format: BACKUP_FORMAT,
 		version: BACKUP_VERSION,
@@ -65,7 +70,8 @@ export async function exportBackup(): Promise<Backup> {
 		ongoing,
 		gameRecords,
 		tags,
-		bookMarks
+		bookMarks,
+		drillProgress
 	};
 }
 
@@ -178,11 +184,13 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 	const gameRecords = list(d.gameRecords).filter(isGameRecord);
 	const tags = list(d.tags).filter(isTag);
 	const bookMarks = list(d.bookMarks).filter(isBookMark);
+	const drillProgress = list(d.drillProgress).filter(isDrillProgress);
 	const skipped =
 		list(d.gameRecords).length -
 		gameRecords.length +
 		(list(d.tags).length - tags.length) +
 		(list(d.bookMarks).length - bookMarks.length) +
+		(list(d.drillProgress).length - drillProgress.length) +
 		d.profiles.length -
 		profiles.length +
 		(d.games.length - games.length) +
@@ -201,7 +209,8 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 			ongoing,
 			gameRecords,
 			tags,
-			bookMarks
+			bookMarks,
+			drillProgress
 		},
 		skipped
 	};
@@ -258,6 +267,16 @@ function isGameRecord(v: unknown): v is GameRecord {
 const isTag = (v: unknown): v is Tag => isOwned(v) && isString(v.id) && isString(v.name);
 const isBookMark = (v: unknown): v is BookMark =>
 	isOwned(v) && isString(v.bookId) && typeof v.favorite === 'boolean';
+const isDrillProgress = (v: unknown): v is DrillProgress =>
+	isOwned(v) &&
+	isString(v.id) &&
+	isString(v.gameId) &&
+	isGameType(v.gameType) &&
+	Number.isInteger(v.ply) &&
+	typeof v.box === 'number' &&
+	typeof v.attempts === 'number' &&
+	typeof v.streak === 'number' &&
+	typeof v.nextDueAt === 'number';
 
 function newer(a: string, b: string): boolean {
 	return Date.parse(a) > Date.parse(b);
@@ -279,7 +298,15 @@ export async function importBackup(text: string): Promise<MergeSummary> {
 		skipped
 	};
 
-	const tables = [db.profiles, db.games, db.ongoing, db.gameRecords, db.tags, db.bookMarks];
+	const tables = [
+		db.profiles,
+		db.games,
+		db.ongoing,
+		db.gameRecords,
+		db.tags,
+		db.bookMarks,
+		db.drillProgress
+	];
 	await db.transaction('rw', tables, async () => {
 		for (const r of backup.gameRecords ?? []) {
 			const local = await db.gameRecords.get([r.profileId, r.bookId, r.gameIndex]);
@@ -292,6 +319,10 @@ export async function importBackup(text: string): Promise<MergeSummary> {
 		for (const mark of backup.bookMarks ?? []) {
 			const local = await db.bookMarks.get([mark.profileId, mark.bookId]);
 			if (!local || mark.updatedAt > local.updatedAt) await db.bookMarks.put(mark);
+		}
+		for (const drill of backup.drillProgress ?? []) {
+			const local = await db.drillProgress.get(drill.id);
+			if (!local || drill.updatedAt > local.updatedAt) await db.drillProgress.put(drill);
 		}
 		for (const incoming of backup.profiles) {
 			const local = await db.profiles.get(incoming.id);

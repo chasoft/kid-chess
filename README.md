@@ -66,13 +66,15 @@ The library ships empty. Books live in `static/books/` and are listed in `static
 			"game": "chess",
 			"shelf": "opening",
 			"title": "My book",
-			"file": "my-book.pgn"
+			"file": "my-book.pgn",
+			"kind": "puzzle",
+			"topics": ["missedMate", "backRank"]
 		}
 	]
 }
 ```
 
-`shelf` is one of `opening`, `middle`, `endgame`, `selected`. `author` and `level` (`beginner`, `improver`, `advanced`) are optional. `npm run dev` and `npm run build` write the search index and game counts from these files. A book is downloaded only when it is opened, then stays readable offline.
+`shelf` is one of `opening`, `middle`, `endgame`, `selected`. `author`, `level` (`beginner`, `improver`, `advanced`), `kind` (`book` or `puzzle` — puzzle packs open in interactive solve mode by default), and `topics` (weakness tags such as `missedMate`, `hangingPiece`, `backRank`, `rookEndgame`, `pawnEndgame`, `endgameSlip`, `missedTactic`, `kingSafety`, `openingSlip`, `conversionSlip` used to recommend Library packs on the Progress page) are optional. `npm run dev` and `npm run build` write the search index and game counts from these files. A book is downloaded only when it is opened, then stays readable offline.
 
 ## Themes
 

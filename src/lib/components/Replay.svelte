@@ -51,6 +51,7 @@
 		notes: savedNotes = undefined,
 		setup = undefined,
 		result = undefined,
+		initialPly = 0,
 		onclose,
 		closeLabel = undefined
 	}: {
@@ -69,14 +70,16 @@
 		setup?: unknown;
 		/** How the game ended for the kid; a steady win is only praised when it is a win. */
 		result?: Game['result'];
+		/** Starting ply to jump directly to a specific mistake or turning point. */
+		initialPly?: number;
 		onclose: () => void;
 		closeLabel?: string;
 	} = $props();
 
 	const built = $derived(replayFrames(gameType, moves, setup));
 	const lastPly = $derived(built.frames.length - 1);
-	let ply = $state(0);
-	const at = $derived(Math.min(ply, lastPly));
+	let manualPly = $state<number | null>(null);
+	const at = $derived(Math.max(0, Math.min(lastPly, manualPly ?? initialPly)));
 	const frame = $derived(built.frames[at]);
 	const point = $derived(evals.find((e) => e.ply === at));
 
@@ -98,7 +101,7 @@
 	}));
 
 	function go(next: number) {
-		ply = Math.max(0, Math.min(lastPly, next));
+		manualPly = Math.max(0, Math.min(lastPly, next));
 	}
 
 	let replayEl = $state<HTMLDivElement | null>(null);

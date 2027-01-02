@@ -3,13 +3,15 @@ import type { PieceStyleId } from '#lib/board/pieces.js';
 import type { XiangqiBoardStyleId, XiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
 import type { ColorMode } from '#lib/color-mode.js';
 import type { Locale } from '#lib/i18n/types.js';
+import { PALETTE_IDS } from '#lib/theme-palettes.js';
 
 export const THEME_IDS = [
 	'classic-wood',
 	'sunny-meadow',
 	'ocean-splash',
 	'space-explorer',
-	'dark-neon'
+	'dark-neon',
+	...PALETTE_IDS
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 

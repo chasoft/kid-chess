@@ -88,7 +88,7 @@
 			</div>
 		{/if}
 		<div class="style-scroll">
-			<StyleChoices {game} />
+			<StyleChoices {game} onleave={onclose} />
 		</div>
 		{#if !phone}
 			<div class="style-foot">

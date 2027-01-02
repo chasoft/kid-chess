@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	CLASSIC_THEMES,
+	THEME_IDS,
+	filterThemes,
 	DEFAULT_THEME,
 	THEMES,
 	THEME_KEY,
@@ -10,14 +14,34 @@ import {
 } from '#lib/themes.js';
 
 describe('themes', () => {
-	it('offers five distinct themes', () => {
-		expect(THEMES.map((t) => t.id)).toEqual([
+	it('offers the five classic themes first', () => {
+		expect(CLASSIC_THEMES.map((t) => t.id)).toEqual([
 			'classic-wood',
 			'sunny-meadow',
 			'ocean-splash',
 			'space-explorer',
 			'dark-neon'
 		]);
+		expect(THEMES.slice(0, 5)).toEqual(CLASSIC_THEMES);
+	});
+
+	it('lists every theme id once, with styles and a pre-paint entry', () => {
+		expect(THEMES.map((t) => t.id)).toEqual([...THEME_IDS]);
+		expect(new Set(THEME_IDS).size).toBe(THEME_IDS.length);
+		const css = readFileSync('src/routes/themes.css', 'utf8');
+		const html = readFileSync('src/app.html', 'utf8');
+		for (const { id } of THEMES.slice(CLASSIC_THEMES.length)) {
+			expect(css).toContain(`html[data-theme='${id}'][data-resolved-mode='light']`);
+			expect(css).toContain(`html[data-theme='${id}'][data-resolved-mode='dark']`);
+			expect(html).toContain(`'${id}'`);
+		}
+	});
+
+	it('searches by name without accents and filters by mode', () => {
+		expect(filterThemes(THEMES, 'rose pine', 'all').map((t) => t.id)).toContain('rose-pine');
+		expect(filterThemes(THEMES, 'han tu', 'all').map((t) => t.id)).toEqual(['han-tu']);
+		expect(filterThemes(THEMES, 'dracula', 'light')).toEqual([]);
+		expect(filterThemes(THEMES, 'dracula', 'dark')).toHaveLength(1);
 	});
 
 	it('validates and normalizes theme ids', () => {

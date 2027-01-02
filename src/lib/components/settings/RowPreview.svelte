@@ -4,7 +4,8 @@
 	import type { SectionId } from './sections.js';
 	import { config } from '#lib/url-config.svelte.js';
 	import { GAMES, settingApplies, type SettingId } from '#lib/game/catalog.js';
-	import { THEMES } from '#lib/themes.js';
+	import { themeName } from '#lib/appearance.js';
+	import { themeInfo } from '#lib/themes.js';
 	import { pieceSvg } from '#lib/board/piece-art.js';
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import { pwa } from '#lib/pwa.svelte.js';
@@ -62,11 +63,11 @@
 {:else if id === 'theme'}
 	<span class="preview drawing">
 		<span class="colors" aria-hidden="true">
-			{#each THEMES.find((theme) => theme.id === config.theme)?.swatches as color (color)}
+			{#each themeInfo(config.theme).swatches as color, i (i)}
 				<span style:background={color}></span>
 			{/each}
 		</span>
-		<span class="name">{tDynamic('theme.' + config.theme + '.name')}</span>
+		<span class="name">{themeName(themeInfo(config.theme))}</span>
 	</span>
 {:else if id === 'chess'}
 	<span class="preview drawing">

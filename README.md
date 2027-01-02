@@ -74,6 +74,10 @@ The library ships empty. Books live in `static/books/` and are listed in `static
 
 `shelf` is one of `opening`, `middle`, `endgame`, `selected`. A book is downloaded only when it is opened, then stays readable offline.
 
+## Themes
+
+Besides the five classic themes, the colour palettes in `scripts/theme-palettes.json` (copied from [han-tu](https://github.com/chasoft/han-tu)) become themes. After changing that file run `node scripts/build-themes.mjs`.
+
 ## Check
 
 ```sh

@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { app } from '#lib/app.svelte.js';
-	import { chooseAppearance } from '#lib/appearance.js';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { chooseAppearance, chooseTheme, themeName } from '#lib/appearance.js';
 	import { config } from '#lib/url-config.svelte.js';
+	import { withParams } from '#lib/url-config.js';
 	import { PIECE_STYLES } from '#lib/board/pieces.js';
 	import { pieceSvg } from '#lib/board/piece-art.js';
 	import {
@@ -11,11 +15,11 @@
 	} from '#lib/board/xiangqi-styles.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
-	import { THEMES } from '#lib/themes.js';
+	import { CLASSIC_THEMES, isClassicTheme, themeInfo } from '#lib/themes.js';
 	import { t, tDynamic } from '#lib/i18n/index.svelte.js';
 	import type { GameType } from '#lib/types.js';
 
-	let { game }: { game: GameType } = $props();
+	let { game, onleave }: { game: GameType; onleave: () => void } = $props();
 
 	const xiangqiLike = $derived(game === 'xiangqi' || game === 'jieqi');
 	const previewPieces = [
@@ -24,6 +28,17 @@
 		['b', 'n'],
 		['b', 'r']
 	] as const;
+
+	// The full list lives in Settings; keep this popover short.
+	const quickThemes = $derived(
+		isClassicTheme(config.theme) ? CLASSIC_THEMES : [...CLASSIC_THEMES, themeInfo(config.theme)]
+	);
+
+	const moreHref = $derived.by(() => {
+		const params = new SvelteURLSearchParams(page.url.searchParams.toString());
+		params.set('tab', 'theme');
+		return withParams('/settings', params);
+	});
 </script>
 
 {#if game === 'chess'}
@@ -122,26 +137,33 @@
 <section class="style-group" data-testid="quick-theme">
 	<h3>{t('settings.theme')}</h3>
 	<div class="tile-grid">
-		{#each THEMES as theme (theme.id)}
+		{#each quickThemes as theme (theme.id)}
 			<button
 				type="button"
 				class="tile"
 				aria-pressed={config.theme === theme.id}
 				data-testid="quick-theme-{theme.id}"
-				onclick={() =>
-					chooseAppearance({ theme: theme.id }, (id) => app.update(id, { theme: theme.id }))}
+				onclick={() => chooseTheme(theme)}
 			>
 				<span class="swatches" aria-hidden="true">
-					{#each theme.swatches as color (color)}
+					{#each theme.swatches as color, i (i)}
 						<span style="background: {color}"></span>
 					{/each}
 				</span>
 				<span class="tile-name">
-					{tDynamic('theme.' + theme.id + '.name')}
+					{themeName(theme)}
 					{#if config.theme === theme.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
 				</span>
 			</button>
 		{/each}
+		<a
+			class="tile more"
+			href={resolve(moreHref as '/')}
+			data-testid="quick-theme-more"
+			onclick={onleave}
+		>
+			{t('settings.themeMore')}
+		</a>
 	</div>
 </section>
 
@@ -258,5 +280,15 @@
 		background: var(--xq-board, #f2dcb2);
 		color: var(--xq-line, #3e2513);
 		overflow: hidden;
+	}
+	.tile.more {
+		align-items: center;
+		justify-content: center;
+		border-style: dashed;
+		color: var(--accent);
+		font-size: 12px;
+		font-weight: 700;
+		text-align: center;
+		text-decoration: none;
 	}
 </style>

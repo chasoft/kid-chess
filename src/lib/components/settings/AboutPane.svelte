@@ -13,11 +13,36 @@
 
 	// Some of these licenses require naming the artist; see each module in board/piece-sets.
 	const PIECE_ART = [
-		{ set: 'cburnett', by: 'Colin M.L. Burnett', license: 'GPLv2+' },
-		{ set: 'Merida', by: 'Armando Hernandez Marroquin', license: 'GPLv2+' },
-		{ set: 'Chessnut', by: 'Alexis Luengas', license: 'Apache 2.0' },
-		{ set: 'Totoy', by: 'Kosal Sen', license: 'CC BY 4.0' },
-		{ set: 'Fantasy', by: 'Maurizio Monge', license: 'MIT' }
+		{
+			set: 'cburnett',
+			by: 'Colin M.L. Burnett',
+			license: 'GPLv2+',
+			url: 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.html'
+		},
+		{
+			set: 'Merida',
+			by: 'Armando Hernandez Marroquin',
+			license: 'GPLv2+',
+			url: 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.html'
+		},
+		{
+			set: 'Chessnut',
+			by: 'Alexis Luengas',
+			license: 'Apache 2.0',
+			url: 'https://www.apache.org/licenses/LICENSE-2.0'
+		},
+		{
+			set: 'Totoy',
+			by: 'Kosal Sen',
+			license: 'CC BY 4.0',
+			url: 'https://creativecommons.org/licenses/by/4.0/'
+		},
+		{
+			set: 'Fantasy',
+			by: 'Maurizio Monge',
+			license: 'MIT',
+			url: 'https://github.com/maurimo/chess-art/blob/main/LICENSE'
+		}
 	];
 </script>
 
@@ -54,7 +79,7 @@
 	</div>
 	<div class="s-row">
 		<span class="s-label">{t('about.license')}</span>
-		<span class="s-value">MIT</span>
+		<span class="s-value">AGPL-3.0-or-later</span>
 	</div>
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external site -->
 	<a class="s-row" href={SOURCE} target="_blank" rel="noreferrer">
@@ -71,19 +96,27 @@
 		<span class="s-label">{t('about.engines')}</span>
 		<Icon name="chevron-right" size={16} />
 	</a>
+	<!-- A static text file, so it opens in its own tab and works offline. -->
+	<a class="s-row" href="/third-party-licenses.txt" target="_blank" data-testid="about-third-party">
+		<span class="s-label">{t('about.thirdParty')}</span>
+		<Icon name="arrow-right" size={14} />
+	</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 </SettingsGroup>
 
-<SettingsGroup title={t('about.pieces')} testid="about-credits">
+<SettingsGroup title={t('about.pieces')} footnote={t('about.piecesNote')} testid="about-credits">
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- external sites -->
 	{#each PIECE_ART as art (art.set)}
-		<div class="s-row">
+		<a class="s-row" href={art.url} target="_blank" rel="noreferrer">
 			<span class="s-label">
 				{art.set}
 				<span class="s-sub">{art.by}</span>
 			</span>
 			<span class="s-value">{art.license}</span>
-		</div>
+			<Icon name="arrow-right" size={14} />
+		</a>
 	{/each}
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 </SettingsGroup>
 
 <style>

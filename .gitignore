@@ -25,3 +25,5 @@ vite.config.ts.timestamp-*
 
 # Engine binaries fetched by scripts/fetch-engines.mjs
 /static/engines/
+# Written by scripts/third-party-licenses.mjs
+/static/third-party-licenses.txt

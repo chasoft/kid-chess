@@ -103,4 +103,8 @@ The app version is `YYYY.MM.N-HH:MM`, where `N` counts that month's commits, so 
 
 ## License
 
-The aChess source code is [MIT](LICENSE). Engines, libraries and piece art keep their own licenses, including GPL and AGPL ones. The app lists engine licenses under Settings → Engines and piece art credits under Settings → About.
+Copyright (C) 2026 Brian Cao
+
+aChess is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, either version 3 of the License, or (at your option) any later version. It comes with no warranty. The full text is in [LICENSE](LICENSE). Versions published before this change remain available under the MIT license.
+
+Engines, libraries and piece art keep their own copyright and licenses. `scripts/third-party-licenses.mjs` collects their notices into `third-party-licenses.txt`, which the app links from Settings → About. The Pikafish xiangqi network is [free for non-commercial use only](licenses/pikafish-network.txt).

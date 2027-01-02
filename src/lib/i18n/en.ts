@@ -140,6 +140,8 @@ export const en = {
 	'engine.notSaved': 'Not saved yet',
 	'engine.license': 'License',
 	'engine.source': 'Source code',
+	'engine.note.pikafishNet':
+		'The xiangqi network is free for non-commercial use only. Commercial use needs permission from the Pikafish team.',
 	'engine.download': 'Downloading the engine: {loaded} of {total} MB',
 	'engine.starting': 'Starting the engine…',
 	'engine.basic': 'Using the simple engine. The strong one did not start.',
@@ -454,6 +456,8 @@ export const en = {
 	'about.source': 'Source code',
 	'about.engines': 'Engines and their licenses',
 	'about.pieces': 'Chess piece art',
+	'about.piecesNote': 'Changed for aChess: a colour setting was added to each drawing.',
+	'about.thirdParty': 'Third-party licenses',
 	'settings.language': 'Language',
 	'settings.appearance': 'Appearance',
 	'settings.light': 'Light',

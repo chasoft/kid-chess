@@ -202,6 +202,9 @@
 					</dd>
 				</div>
 			</dl>
+			{#if engine.note}
+				<p class="note">{t(engine.note)}</p>
+			{/if}
 
 			<div
 				class="result"
@@ -298,6 +301,12 @@
 	}
 	details[open] .chevron {
 		transform: rotate(90deg);
+	}
+	.note {
+		margin: 8px 0 0;
+		padding-inline: 12px;
+		color: var(--muted);
+		font-size: 12px;
 	}
 	dl,
 	.result,

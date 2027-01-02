@@ -1,3 +1,4 @@
+import type { MessageKey } from '#lib/i18n/index.svelte.js';
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
 import { jieqiPack, katagoPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
@@ -14,6 +15,8 @@ export interface EngineInfoCard {
 	files: string[];
 	license: string;
 	source: string;
+	/** A license condition worth showing with the engine. */
+	note?: MessageKey;
 	/** A second project this game's engine relies on. */
 	also?: { name: string; source: string };
 }
@@ -37,7 +40,8 @@ export function engineCards(): EngineInfoCard[] {
 			mode: threads ? 'threads' : 'single',
 			files: chess.files.map((f) => f.url),
 			license: 'GPL-3.0',
-			source: 'https://github.com/official-stockfish/Stockfish'
+			source: 'https://github.com/nmrugg/stockfish.js/tree/v' + __ENGINE_VERSIONS__.stockfish,
+			also: { name: 'Stockfish', source: 'https://github.com/official-stockfish/Stockfish' }
 		},
 		{
 			game: 'xiangqi',
@@ -47,8 +51,13 @@ export function engineCards(): EngineInfoCard[] {
 			bytes: NETWORK_BYTES + 659630,
 			mode: threads ? 'threads' : isolated ? 'single' : 'basic',
 			files: [xiangqi + '.js', xiangqi + '.wasm', PIKAFISH + 'pikafish-w256.nnue'],
-			license: 'AGPL-3.0',
-			source: 'https://github.com/official-pikafish/Pikafish'
+			license: 'GPL-3.0',
+			source: 'https://github.com/official-pikafish/Pikafish',
+			also: {
+				name: 'pikafish-js (AGPL-3.0)',
+				source: 'https://github.com/Maicarons/pikafish-js/tree/v' + __ENGINE_VERSIONS__.pikafish
+			},
+			note: 'engine.note.pikafishNet'
 		},
 		{
 			game: 'jieqi',
@@ -59,7 +68,7 @@ export function engineCards(): EngineInfoCard[] {
 			mode: 'threads',
 			files: jieqiPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
-			source: 'https://github.com/brianhliou/pikafish-jieqi-wasm'
+			source: 'https://github.com/brianhliou/pikafish-jieqi-wasm/tree/mistboard-2026-09-20'
 		},
 		{
 			game: 'gomoku',

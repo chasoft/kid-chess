@@ -142,6 +142,8 @@ export const vi: Record<MessageKey, string> = {
 	'engine.notSaved': 'Chưa lưu',
 	'engine.license': 'Giấy phép',
 	'engine.source': 'Mã nguồn',
+	'engine.note.pikafishNet':
+		'Mạng cờ tướng chỉ được dùng miễn phí cho mục đích phi thương mại. Dùng cho mục đích thương mại cần được nhóm Pikafish cho phép.',
 	'engine.download': 'Đang tải máy cờ: {loaded}/{total} MB',
 	'engine.starting': 'Đang khởi động máy cờ…',
 	'engine.basic': 'Đang dùng máy cờ đơn giản. Máy mạnh chưa chạy được.',
@@ -455,6 +457,8 @@ export const vi: Record<MessageKey, string> = {
 	'about.source': 'Mã nguồn',
 	'about.engines': 'Máy cờ và giấy phép',
 	'about.pieces': 'Hình quân Cờ Vua',
+	'about.piecesNote': 'Đã chỉnh cho aChess: mỗi hình được thêm một thiết lập màu.',
+	'about.thirdParty': 'Giấy phép của bên thứ ba',
 	'settings.language': 'Ngôn ngữ',
 	'settings.appearance': 'Giao diện',
 	'settings.light': 'Sáng',

@@ -14,6 +14,76 @@ import type { GoSize } from '#lib/game/go.js';
 
 export type PlayMode = 'bot' | 'local';
 export type PlaySide = 'w' | 'b';
+export type ShogiHandsLayout = 'sides' | 'bars';
+export type BackgammonCheckerStyle = '2d' | '3d';
+export type BackgammonDiceSpeed = 'slow' | 'normal' | 'fast';
+
+const SHOGI_HANDS_KEY = 'kid-chess-shogi-hands';
+const BG_CHECKERS_KEY = 'kid-chess-bg-checkers';
+const BG_DICE_KEY = 'kid-chess-bg-dice';
+
+export function isShogiHandsLayout(v: unknown): v is ShogiHandsLayout {
+	return v === 'sides' || v === 'bars';
+}
+
+export function isBackgammonCheckerStyle(v: unknown): v is BackgammonCheckerStyle {
+	return v === '2d' || v === '3d';
+}
+
+export function isBackgammonDiceSpeed(v: unknown): v is BackgammonDiceSpeed {
+	return v === 'slow' || v === 'normal' || v === 'fast';
+}
+
+export function storedBackgammonDiceSpeed(): BackgammonDiceSpeed {
+	try {
+		const raw = localStorage.getItem(BG_DICE_KEY);
+		return isBackgammonDiceSpeed(raw) ? raw : 'normal';
+	} catch {
+		return 'normal';
+	}
+}
+
+export function storeBackgammonDiceSpeed(speed: BackgammonDiceSpeed) {
+	try {
+		localStorage.setItem(BG_DICE_KEY, speed);
+	} catch {
+		// ignore
+	}
+}
+
+export function storedBackgammonCheckers(): BackgammonCheckerStyle {
+	try {
+		const raw = localStorage.getItem(BG_CHECKERS_KEY);
+		return isBackgammonCheckerStyle(raw) ? raw : '2d';
+	} catch {
+		return '2d';
+	}
+}
+
+export function storeBackgammonCheckers(style: BackgammonCheckerStyle) {
+	try {
+		localStorage.setItem(BG_CHECKERS_KEY, style);
+	} catch {
+		// ignore
+	}
+}
+
+export function storedShogiHands(): ShogiHandsLayout {
+	try {
+		const raw = localStorage.getItem(SHOGI_HANDS_KEY);
+		return isShogiHandsLayout(raw) ? raw : 'sides';
+	} catch {
+		return 'sides';
+	}
+}
+
+export function storeShogiHands(layout: ShogiHandsLayout) {
+	try {
+		localStorage.setItem(SHOGI_HANDS_KEY, layout);
+	} catch {
+		// ignore
+	}
+}
 
 /** Every configurable value, resolved (URL param if valid, otherwise the stored/profile fallback). */
 export interface Config {
@@ -43,6 +113,12 @@ export interface Config {
 	coords: boolean;
 	/** Shogi pieces show kanji instead of how they move. */
 	kanji: boolean;
+	/** Shogi captured-piece trays: beside the board (sides) or above/below (bars). */
+	hands: ShogiHandsLayout;
+	/** Backgammon checkers style: flat 2D (default) or shaded 3D. */
+	bgcheckers: BackgammonCheckerStyle;
+	/** Backgammon 3D dice throw speed. */
+	bgdice: BackgammonDiceSpeed;
 	boardbg: boolean;
 	evalbar: boolean;
 }
@@ -73,6 +149,9 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'size',
 	'coords',
 	'kanji',
+	'hands',
+	'bgcheckers',
+	'bgdice',
 	'boardbg',
 	'evalbar'
 ];
@@ -113,6 +192,9 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	size: (raw) => (raw === '9' || raw === '13' ? (Number(raw) as GoSize) : undefined),
 	coords: bool,
 	kanji: bool,
+	hands: pick(isShogiHandsLayout),
+	bgcheckers: pick(isBackgammonCheckerStyle),
+	bgdice: pick(isBackgammonDiceSpeed),
 	boardbg: bool,
 	evalbar: bool
 };

@@ -24,7 +24,12 @@ import { storedEvalbar } from '#lib/eval-bar.js';
 import { readStoredLocale } from '#lib/i18n/index.svelte.js';
 import { readStoredColorMode, watchSystemColorMode, currentColorMode } from '#lib/color-mode.js';
 import type { GameType, Profile } from '#lib/types.js';
-import type { Config } from '#lib/url-config.js';
+import {
+	storedBackgammonCheckers,
+	storedBackgammonDiceSpeed,
+	storedShogiHands,
+	type Config
+} from '#lib/url-config.js';
 import { normalizeTheme } from '#lib/themes.js';
 import { guestGames } from '#lib/guest-games.js';
 
@@ -140,6 +145,9 @@ class AppState {
 			talk: true,
 			coords: false,
 			kanji: false,
+			hands: storedShogiHands(),
+			bgcheckers: storedBackgammonCheckers(),
+			bgdice: storedBackgammonDiceSpeed(),
 			boardbg: true,
 			evalbar: storedEvalbar(),
 			think: true,

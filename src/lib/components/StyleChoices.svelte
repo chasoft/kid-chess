@@ -5,7 +5,12 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { chooseAppearance, chooseTheme, themeName } from '#lib/appearance.js';
 	import { config } from '#lib/url-config.svelte.js';
-	import { withParams } from '#lib/url-config.js';
+	import {
+		storeBackgammonCheckers,
+		storeBackgammonDiceSpeed,
+		storeShogiHands,
+		withParams
+	} from '#lib/url-config.js';
 	import { PIECE_STYLES } from '#lib/board/pieces.js';
 	import { pieceSvg } from '#lib/board/piece-art.js';
 	import {
@@ -99,6 +104,137 @@
 					<span class="tile-name">
 						{t(kanji ? 'shogi.style.kanji' : 'shogi.style.moves')}
 						{#if config.kanji === kanji}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+	<section class="style-group" data-testid="quick-shogi-hands">
+		<h3>{t('settings.shogiHands')}</h3>
+		<div class="tile-grid">
+			{#each ['sides', 'bars'] as const as hands (hands)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.hands === hands}
+					data-testid="quick-shogi-hands-{hands}"
+					onclick={() => {
+						void setConfig({ hands });
+						storeShogiHands(hands);
+					}}
+				>
+					<span class="hands-preview" data-layout={hands} aria-hidden="true">
+						<span class="hp-tray"></span>
+						<span class="hp-board"></span>
+						<span class="hp-tray"></span>
+					</span>
+					<span class="tile-name">
+						{t(`shogi.hands.${hands}`)}
+						{#if config.hands === hands}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if game === 'backgammon'}
+	<section class="style-group" data-testid="quick-backgammon-checkers">
+		<h3>{t('settings.backgammonCheckers')}</h3>
+		<div class="tile-grid">
+			{#each ['2d', '3d'] as const as style (style)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.bgcheckers === style}
+					data-testid="quick-bg-checkers-{style}"
+					onclick={() => {
+						void setConfig({ bgcheckers: style });
+						storeBackgammonCheckers(style);
+					}}
+				>
+					<span class="bg-checker-preview" aria-hidden="true">
+						<svg viewBox="0 0 64 32" width="64" height="32">
+							{#if style === '3d'}
+								<defs>
+									<radialGradient id="sc-bg-w" cx="34%" cy="28%" r="68%">
+										<stop offset="0%" stop-color="#ffffff" />
+										<stop offset="55%" stop-color="#f2e6d0" />
+										<stop offset="100%" stop-color="#b49b76" />
+									</radialGradient>
+									<radialGradient id="sc-bg-b" cx="32%" cy="26%" r="68%">
+										<stop offset="0%" stop-color="#615247" />
+										<stop offset="50%" stop-color="#2e241e" />
+										<stop offset="100%" stop-color="#0d0a08" />
+									</radialGradient>
+								</defs>
+								<circle cx="20.5" cy="18" r="11" fill="rgba(22,11,4,0.3)" />
+								<circle
+									cx="19"
+									cy="16"
+									r="11"
+									fill="url(#sc-bg-w)"
+									stroke="#9c8360"
+									stroke-width="1"
+								/>
+								<circle
+									cx="19"
+									cy="16"
+									r="7"
+									fill="none"
+									stroke="rgba(130,104,70,0.35)"
+									stroke-width="1"
+								/>
+								<circle cx="46.5" cy="18" r="11" fill="rgba(22,11,4,0.3)" />
+								<circle
+									cx="45"
+									cy="16"
+									r="11"
+									fill="url(#sc-bg-b)"
+									stroke="#4a3d34"
+									stroke-width="1"
+								/>
+								<circle
+									cx="45"
+									cy="16"
+									r="7"
+									fill="none"
+									stroke="rgba(255,235,210,0.14)"
+									stroke-width="1"
+								/>
+							{:else}
+								<circle cx="19" cy="16" r="11" fill="#fbf7ee" stroke="#a69175" stroke-width="1.5" />
+								<circle cx="19" cy="16" r="7.5" fill="none" stroke="#e3d5be" stroke-width="1.2" />
+								<circle cx="45" cy="16" r="11" fill="#2a231e" stroke="#6b5b4e" stroke-width="1.5" />
+								<circle cx="45" cy="16" r="7.5" fill="none" stroke="#433830" stroke-width="1.2" />
+							{/if}
+						</svg>
+					</span>
+					<span class="tile-name">
+						{t(`backgammon.checkers.${style}`)}
+						{#if config.bgcheckers === style}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+	<section class="style-group" data-testid="quick-backgammon-dice">
+		<h3>{t('settings.backgammonDice')}</h3>
+		<div class="tile-grid">
+			{#each ['slow', 'normal', 'fast'] as const as speed (speed)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.bgdice === speed}
+					data-testid="quick-bg-dice-{speed}"
+					onclick={() => {
+						void setConfig({ bgdice: speed });
+						storeBackgammonDiceSpeed(speed);
+					}}
+				>
+					<span class="tile-name">
+						{t(`backgammon.dice.${speed}`)}
+						{#if config.bgdice === speed}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
 					</span>
 				</button>
 			{/each}
@@ -216,6 +352,55 @@
 	.shogi-preview img {
 		width: 22px;
 		height: 22px;
+	}
+	.bg-checker-preview {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		border-radius: 4px;
+		border: 1px solid var(--border);
+		background: #e7d4b1;
+	}
+	.hands-preview {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+		height: 36px;
+		padding: 3px;
+		border-radius: 4px;
+		border: 1px solid var(--border);
+		background: var(--bg);
+	}
+	.hands-preview[data-layout='bars'] {
+		flex-direction: column;
+		gap: 2px;
+	}
+	.hp-board {
+		width: 24px;
+		height: 24px;
+		border-radius: 2px;
+		background: #e9c583;
+		border: 1px solid #9a7438;
+		flex-shrink: 0;
+	}
+	.hands-preview[data-layout='bars'] .hp-board {
+		width: 16px;
+		height: 16px;
+	}
+	.hp-tray {
+		border-radius: 2px;
+		border: 1px dashed var(--accent);
+		background: var(--accent-soft);
+	}
+	.hands-preview[data-layout='sides'] .hp-tray {
+		width: 9px;
+		height: 24px;
+	}
+	.hands-preview[data-layout='bars'] .hp-tray {
+		width: 26px;
+		height: 5px;
 	}
 	.tile-grid {
 		display: grid;

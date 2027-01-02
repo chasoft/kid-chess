@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { BackgammonBoardState } from '#lib/game/backgammon.js';
 	import type { MoveOption, Side } from '#lib/game/types.js';
+	import type { BackgammonCheckerStyle, BackgammonDiceSpeed } from '#lib/url-config.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 	import BackgammonDice3D from './BackgammonDice3D.svelte';
 
@@ -13,6 +14,8 @@
 		flipped = false,
 		interactive = true,
 		animateDice = true,
+		diceSpeed = 'normal',
+		checkerStyle = '2d',
 		sound = false,
 		onselect = () => {},
 		onresize = () => {}
@@ -25,10 +28,14 @@
 		flipped?: boolean;
 		interactive?: boolean;
 		animateDice?: boolean;
+		diceSpeed?: BackgammonDiceSpeed;
+		checkerStyle?: BackgammonCheckerStyle;
 		sound?: boolean;
 		onselect?: (square: string) => void;
 		onresize?: (size: { width: number; height: number }) => void;
 	} = $props();
+
+	const is3dCheckers = $derived(checkerStyle === '3d');
 
 	let wrapEl = $state<HTMLDivElement | null>(null);
 
@@ -127,6 +134,15 @@
 		}
 	}
 
+	function checkerFill(side: Side) {
+		return side === 'w' ? '#fbf7ee' : '#2a231e';
+	}
+	function checkerStroke(side: Side) {
+		return side === 'w' ? '#a69175' : '#6b5b4e';
+	}
+	function checkerRing(side: Side) {
+		return side === 'w' ? '#e3d5be' : '#433830';
+	}
 	function badgeFill(side: Side) {
 		return side === 'w' ? '#2c2119' : '#f7efe1';
 	}
@@ -142,6 +158,7 @@
 	data-testid="board-canvas"
 	data-game="backgammon"
 	data-flipped={flipped}
+	data-checkers={checkerStyle}
 >
 	<svg class="bg-svg" viewBox={`0 0 ${W} ${H}`} role="region" aria-label={t('game.backgammon')}>
 		<defs>
@@ -410,54 +427,70 @@
 					{@const shown = Math.min(absCount, 5)}
 					{#each Array.from({ length: shown }, (_, i) => i) as idx (idx)}
 						{@const isTop = idx === shown - 1}
-						{@const lift = isSel && isTop ? 3 : 0}
+						{@const lift = is3dCheckers && isSel && isTop ? 3 : 0}
 						{@const cy = TOP_Y + CHECKER_R + 4 + idx * STEP_Y + lift}
-						<!-- Soft cast shadow -->
-						<circle
-							cx={cx + (isSel && isTop ? 4 : 2.2)}
-							cy={cy + (isSel && isTop ? 5.5 : 3.2)}
-							r={CHECKER_R}
-							fill="rgba(22,11,4,0.34)"
-						/>
-						<!-- Selection / Hint / Last-move aura on top checker -->
+						{#if is3dCheckers}
+							<circle
+								cx={cx + (isSel && isTop ? 4 : 2.2)}
+								cy={cy + (isSel && isTop ? 5.5 : 3.2)}
+								r={CHECKER_R}
+								fill="rgba(22,11,4,0.34)"
+							/>
+						{/if}
 						{#if isTop && (isSel || isHintFrom || isLastTo)}
 							<circle
 								{cx}
 								{cy}
-								r={CHECKER_R + 4}
+								r={CHECKER_R + 3.5}
 								fill="none"
 								stroke={isSel ? '#f59e0b' : isHintFrom ? '#22c55e' : '#eab308'}
 								stroke-width={isSel ? 3.5 : 2.5}
 								opacity={isLastTo && !isSel && !isHintFrom ? 0.72 : 0.95}
 							/>
 						{/if}
-						<!-- Turned checker body -->
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R}
-							fill={side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
-							stroke={side === 'w' ? '#9c8360' : '#4a3d34'}
-							stroke-width="1.2"
-						/>
-						<!-- Concave thumb-dish center -->
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R * 0.68}
-							fill={side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
-							stroke={side === 'w' ? 'rgba(130,104,70,0.32)' : 'rgba(255,235,210,0.1)'}
-							stroke-width="1"
-						/>
-						<!-- Inner turned ring -->
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R * 0.44}
-							fill="none"
-							stroke={side === 'w' ? 'rgba(130,104,70,0.22)' : 'rgba(255,235,210,0.08)'}
-							stroke-width="1"
-						/>
+						{#if is3dCheckers}
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R}
+								fill={side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
+								stroke={side === 'w' ? '#9c8360' : '#4a3d34'}
+								stroke-width="1.2"
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.68}
+								fill={side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
+								stroke={side === 'w' ? 'rgba(130,104,70,0.32)' : 'rgba(255,235,210,0.1)'}
+								stroke-width="1"
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.44}
+								fill="none"
+								stroke={side === 'w' ? 'rgba(130,104,70,0.22)' : 'rgba(255,235,210,0.08)'}
+								stroke-width="1"
+							/>
+						{:else}
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R}
+								fill={checkerFill(side)}
+								stroke={isSel && isTop ? '#f59e0b' : checkerStroke(side)}
+								stroke-width={isSel && isTop ? 3 : 2}
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.72}
+								fill="none"
+								stroke={checkerRing(side)}
+								stroke-width="1.5"
+							/>
+						{/if}
 						{#if isTop && absCount > 5}
 							<text x={cx} y={cy + 5.5} class="stack-num" fill={badgeFill(side)}>{absCount}</text>
 						{/if}
@@ -534,49 +567,70 @@
 					{@const shown = Math.min(absCount, 5)}
 					{#each Array.from({ length: shown }, (_, i) => i) as idx (idx)}
 						{@const isTop = idx === shown - 1}
-						{@const lift = isSel && isTop ? -3 : 0}
+						{@const lift = is3dCheckers && isSel && isTop ? -3 : 0}
 						{@const cy = BOT_Y - CHECKER_R - 4 - idx * STEP_Y + lift}
-						<circle
-							cx={cx + (isSel && isTop ? 4 : 2.2)}
-							cy={cy + (isSel && isTop ? 5.5 : 3.2)}
-							r={CHECKER_R}
-							fill="rgba(22,11,4,0.34)"
-						/>
+						{#if is3dCheckers}
+							<circle
+								cx={cx + (isSel && isTop ? 4 : 2.2)}
+								cy={cy + (isSel && isTop ? 5.5 : 3.2)}
+								r={CHECKER_R}
+								fill="rgba(22,11,4,0.34)"
+							/>
+						{/if}
 						{#if isTop && (isSel || isHintFrom || isLastTo)}
 							<circle
 								{cx}
 								{cy}
-								r={CHECKER_R + 4}
+								r={CHECKER_R + 3.5}
 								fill="none"
 								stroke={isSel ? '#f59e0b' : isHintFrom ? '#22c55e' : '#eab308'}
 								stroke-width={isSel ? 3.5 : 2.5}
 								opacity={isLastTo && !isSel && !isHintFrom ? 0.72 : 0.95}
 							/>
 						{/if}
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R}
-							fill={side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
-							stroke={side === 'w' ? '#9c8360' : '#4a3d34'}
-							stroke-width="1.2"
-						/>
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R * 0.68}
-							fill={side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
-							stroke={side === 'w' ? 'rgba(130,104,70,0.32)' : 'rgba(255,235,210,0.1)'}
-							stroke-width="1"
-						/>
-						<circle
-							{cx}
-							{cy}
-							r={CHECKER_R * 0.44}
-							fill="none"
-							stroke={side === 'w' ? 'rgba(130,104,70,0.22)' : 'rgba(255,235,210,0.08)'}
-							stroke-width="1"
-						/>
+						{#if is3dCheckers}
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R}
+								fill={side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
+								stroke={side === 'w' ? '#9c8360' : '#4a3d34'}
+								stroke-width="1.2"
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.68}
+								fill={side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
+								stroke={side === 'w' ? 'rgba(130,104,70,0.32)' : 'rgba(255,235,210,0.1)'}
+								stroke-width="1"
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.44}
+								fill="none"
+								stroke={side === 'w' ? 'rgba(130,104,70,0.22)' : 'rgba(255,235,210,0.08)'}
+								stroke-width="1"
+							/>
+						{:else}
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R}
+								fill={checkerFill(side)}
+								stroke={isSel && isTop ? '#f59e0b' : checkerStroke(side)}
+								stroke-width={isSel && isTop ? 3 : 2}
+							/>
+							<circle
+								{cx}
+								{cy}
+								r={CHECKER_R * 0.72}
+								fill="none"
+								stroke={checkerRing(side)}
+								stroke-width="1.5"
+							/>
+						{/if}
 						{#if isTop && absCount > 5}
 							<text x={cx} y={cy + 5.5} class="stack-num" fill={badgeFill(side)}>{absCount}</text>
 						{/if}
@@ -625,31 +679,50 @@
 				onkeydown={(e) => canPick && keyPoint(e, 'bar')}
 			>
 				{#if count > 0}
-					<circle cx={bx + 2} cy={slot.y + 3.5} r={CHECKER_R * 0.9} fill="rgba(0,0,0,0.42)" />
-					{#if isSel}
+					{#if is3dCheckers}
+						<circle cx={bx + 2} cy={slot.y + 3.5} r={CHECKER_R * 0.9} fill="rgba(0,0,0,0.42)" />
+						{#if isSel}
+							<circle
+								cx={bx}
+								cy={slot.y}
+								r={CHECKER_R * 0.9 + 3.5}
+								fill="none"
+								stroke="#f59e0b"
+								stroke-width="3.5"
+							/>
+						{/if}
 						<circle
 							cx={bx}
 							cy={slot.y}
-							r={CHECKER_R * 0.9 + 3.5}
+							r={CHECKER_R * 0.9}
+							fill={slot.side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
+							stroke={slot.side === 'w' ? '#9c8360' : '#4a3d34'}
+							stroke-width="1.2"
+						/>
+						<circle
+							cx={bx}
+							cy={slot.y}
+							r={CHECKER_R * 0.6}
+							fill={slot.side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
+						/>
+					{:else}
+						<circle
+							cx={bx}
+							cy={slot.y}
+							r={CHECKER_R * 0.9}
+							fill={checkerFill(slot.side)}
+							stroke={isSel ? '#f59e0b' : checkerStroke(slot.side)}
+							stroke-width={isSel ? 3.5 : 2}
+						/>
+						<circle
+							cx={bx}
+							cy={slot.y}
+							r={CHECKER_R * 0.65}
 							fill="none"
-							stroke="#f59e0b"
-							stroke-width="3.5"
+							stroke={checkerRing(slot.side)}
+							stroke-width="1.5"
 						/>
 					{/if}
-					<circle
-						cx={bx}
-						cy={slot.y}
-						r={CHECKER_R * 0.9}
-						fill={slot.side === 'w' ? 'url(#bg-chk-w)' : 'url(#bg-chk-b)'}
-						stroke={slot.side === 'w' ? '#9c8360' : '#4a3d34'}
-						stroke-width="1.2"
-					/>
-					<circle
-						cx={bx}
-						cy={slot.y}
-						r={CHECKER_R * 0.6}
-						fill={slot.side === 'w' ? 'url(#bg-chk-w-dish)' : 'url(#bg-chk-b-dish)'}
-					/>
 					<text x={bx} y={slot.y + 5.5} class="stack-num" fill={badgeFill(slot.side)}>
 						{count}
 					</text>
@@ -691,21 +764,26 @@
 						y={chipY}
 						width={OFF_W - 24}
 						height={chipH}
-						rx="3"
-						fill={tray.side === 'w' ? '#efe2ca' : '#2c231e'}
-						stroke={tray.side === 'w' ? '#a58d6b' : '#52443b'}
+						rx={is3dCheckers ? 3 : 2.5}
+						fill={is3dCheckers
+							? tray.side === 'w'
+								? '#efe2ca'
+								: '#2c231e'
+							: checkerFill(tray.side)}
+						stroke={checkerStroke(tray.side)}
 						stroke-width="1"
 					/>
-					<!-- Edge specular highlight on stacked chip -->
-					<line
-						x1={OFF_X + 16}
-						y1={chipY + 2.5}
-						x2={OFF_X + OFF_W - 16}
-						y2={chipY + 2.5}
-						stroke={tray.side === 'w' ? 'rgba(255,255,255,0.75)' : 'rgba(255,235,210,0.16)'}
-						stroke-width="1.5"
-						stroke-linecap="round"
-					/>
+					{#if is3dCheckers}
+						<line
+							x1={OFF_X + 16}
+							y1={chipY + 2.5}
+							x2={OFF_X + OFF_W - 16}
+							y2={chipY + 2.5}
+							stroke={tray.side === 'w' ? 'rgba(255,255,255,0.75)' : 'rgba(255,235,210,0.16)'}
+							stroke-width="1.5"
+							stroke-linecap="round"
+						/>
+					{/if}
 				{/each}
 				{#if offCount > 0}
 					<text
@@ -728,6 +806,7 @@
 		turnIndex={board.turnIndex}
 		sideOnRight={diceOnRight}
 		animate={animateDice}
+		speed={diceSpeed}
 		{sound}
 	/>
 </div>

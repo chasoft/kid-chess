@@ -361,6 +361,8 @@
 	const othello = $derived(game.gameType === 'othello');
 	const stones = $derived(gomoku || go || othello);
 	const shogi = $derived(game.gameType === 'shogi');
+	const shogiSides = $derived(shogi && config.hands === 'sides');
+	const shogiBars = $derived(shogi && config.hands === 'bars');
 	const backgammon = $derived(game.gameType === 'backgammon');
 	const bgBoard = $derived.by(() => {
 		void version;
@@ -1485,7 +1487,13 @@
 			}
 			// Edax replies at once, so its discs would flip while the player's still do.
 			if (game.gameType === 'othello') minMs = OTHELLO_REPLY_MS;
-			else if (game.gameType === 'backgammon') minMs = 420;
+			else if (game instanceof BackgammonGame) {
+				const d = game.dice();
+				const fullCount = d.roll[0] === d.roll[1] ? 4 : 2;
+				const rollMs = config.bgdice === 'slow' ? 2250 : config.bgdice === 'fast' ? 820 : 1450;
+				// Let the 3D dice finish tumbling & landing before the bot moves its first checker.
+				minMs = d.remaining.length === fullCount ? rollMs : 420;
+			}
 			const wait = minMs - (performance.now() - startedAt);
 			if (wait > 0) {
 				await new Promise((r) => setTimeout(r, wait));
@@ -2108,7 +2116,9 @@
 	const whiteAhead = $derived(evalPct >= 50);
 
 	const stripWidthStyle = $derived(
-		boardSize.width > 0 ? Math.max(boardSize.width + (showEvalBar ? 34 : 0), 340) + 'px' : undefined
+		boardSize.width > 0
+			? Math.max(boardSize.width + (showEvalBar ? 34 : 0) + (shogiSides ? 152 : 0), 340) + 'px'
+			: undefined
 	);
 
 	let historyEl = $state<HTMLOListElement | null>(null);
@@ -2342,9 +2352,16 @@
 				{/if}
 			</div>
 
-			{#if shogi}{@render shogiHand(topSide)}{/if}
+			{#if shogiBars}
+				<div class="shogi-bar-shell" style:width={stripWidthStyle}>
+					{@render shogiHand(topSide, 'bars', 'top')}
+				</div>
+			{/if}
 
-			<div class={['stage-row', { 'no-evalbar': !showEvalBar }]} data-testid="board-stage">
+			<div
+				class={['stage-row', { 'no-evalbar': !showEvalBar, 'shogi-sides': shogiSides }]}
+				data-testid="board-stage"
+			>
 				{#if showEvalBar}<div
 						class="evalbar"
 						style:height={boardSize.height ? boardSize.height + 'px' : undefined}
@@ -2361,6 +2378,7 @@
 							{formatScore(evalScore)}
 						</span>
 					</div>{/if}
+				{#if shogiSides}{@render shogiHand(topSide, 'sides', 'top')}{/if}
 				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live-region">
 					{liveText}
 				</div>
@@ -2400,6 +2418,8 @@
 								{flipped}
 								interactive={!displayStatus.over && !botTurn && (viewingHistory || !thinking)}
 								animateDice={!viewingHistory}
+								diceSpeed={config.bgdice}
+								checkerStyle={config.bgcheckers}
 								sound={soundOn}
 								onselect={onTap}
 								onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
@@ -2429,9 +2449,14 @@
 						/>
 					{/if}
 				</div>
+				{#if shogiSides}{@render shogiHand(bottomSide, 'sides', 'bottom')}{/if}
 			</div>
 
-			{#if shogi}{@render shogiHand(bottomSide)}{/if}
+			{#if shogiBars}
+				<div class="shogi-bar-shell" style:width={stripWidthStyle}>
+					{@render shogiHand(bottomSide, 'bars', 'bottom')}
+				</div>
+			{/if}
 
 			<div class="player-strip-shell" style:width={stripWidthStyle}>
 				<!-- The button underneath is the keyboard control; clicks anywhere on the strip reach it. -->
@@ -3108,7 +3133,7 @@
 	/>
 {/if}
 
-{#snippet shogiHand(side: Side)}
+{#snippet shogiHand(side: Side, layout: 'sides' | 'bars', align: 'top' | 'bottom')}
 	<ShogiHand
 		{side}
 		sideName={sideName(side)}
@@ -3116,6 +3141,9 @@
 		kanji={config.kanji}
 		{selected}
 		enabled={side === displayTurn && !displayStatus.over && !botTurn && !thinking}
+		{layout}
+		{align}
+		height={layout === 'sides' && boardSize.height ? boardSize.height + 'px' : undefined}
 		onpick={pickHand}
 	/>
 {/snippet}
@@ -3706,8 +3734,15 @@
 	}
 
 	/* ---------- Board + Eval Bar Row ---------- */
+	.shogi-bar-shell {
+		width: 100%;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
 	.stage-row {
 		--eval-gutter: 34px;
+		--hand-gutter: 0px;
 		container-type: size;
 		flex: 1;
 		min-height: 0;
@@ -3721,6 +3756,10 @@
 
 	.stage-row.no-evalbar {
 		--eval-gutter: 0px;
+	}
+
+	.stage-row.shogi-sides {
+		--hand-gutter: 152px;
 	}
 
 	.evalbar {
@@ -3776,8 +3815,8 @@
 	.board-wrap {
 		position: relative;
 		flex: 0 0 auto;
-		width: min(calc(100cqw - var(--eval-gutter)), 100cqh);
-		height: min(calc(100cqw - var(--eval-gutter)), 100cqh);
+		width: min(calc(100cqw - var(--eval-gutter) - var(--hand-gutter)), 100cqh);
+		height: min(calc(100cqw - var(--eval-gutter) - var(--hand-gutter)), 100cqh);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -4452,6 +4491,10 @@
 		.stage-row {
 			--eval-gutter: 28px;
 		}
+		.stage-row.shogi-sides {
+			--hand-gutter: 112px;
+			gap: 6px;
+		}
 		.evalbar {
 			width: 20px;
 		}
@@ -4489,6 +4532,9 @@
 	.play-layout.focus .stage-row {
 		--eval-gutter: 0px;
 		gap: 0;
+	}
+	.play-layout.focus .stage-row.shogi-sides {
+		gap: 8px;
 	}
 	/* Annotating in focus mode keeps only the drawing tools, beside the board. */
 	.play-layout.focus:has(.play-panel.annotating) {

@@ -24,6 +24,9 @@ const fallback: Config = {
 	talk: true,
 	coords: false,
 	kanji: false,
+	hands: 'sides',
+	bgcheckers: '2d',
+	bgdice: 'normal',
 	boardbg: true,
 	evalbar: false,
 	think: true,
@@ -62,6 +65,9 @@ describe('url config', () => {
 		expect(readParam(p, 'lang')).toBe('en');
 		expect(readParam(new URLSearchParams('level=9'), 'level')).toBeUndefined();
 		expect(readParam(new URLSearchParams(''), 'scheme')).toBeUndefined();
+		expect(readParam(new URLSearchParams('hands=bars'), 'hands')).toBe('bars');
+		expect(readParam(new URLSearchParams('hands=sides'), 'hands')).toBe('sides');
+		expect(readParam(new URLSearchParams('hands=bogus'), 'hands')).toBeUndefined();
 	});
 
 	it('lets a valid URL param win and falls back otherwise', () => {

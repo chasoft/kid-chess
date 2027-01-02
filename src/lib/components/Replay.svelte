@@ -235,6 +235,7 @@
 					{flipped}
 					interactive={false}
 					animateDice={false}
+					checkerStyle={config.bgcheckers}
 				/>
 			</div>
 		{:else}

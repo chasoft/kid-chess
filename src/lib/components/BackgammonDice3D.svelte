@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Side } from '#lib/game/types.js';
+	import type { BackgammonDiceSpeed } from '#lib/url-config.js';
 	import { playSound } from '#lib/sound.js';
 
 	let {
@@ -9,6 +11,7 @@
 		turnIndex,
 		sideOnRight = true,
 		animate = true,
+		speed = 'normal',
 		sound = false
 	}: {
 		roll: [number, number];
@@ -17,8 +20,18 @@
 		turnIndex: number;
 		sideOnRight?: boolean;
 		animate?: boolean;
+		speed?: BackgammonDiceSpeed;
 		sound?: boolean;
 	} = $props();
+
+	const SPEED_TIMING: Record<
+		BackgammonDiceSpeed,
+		{ base: number; extra: number; stagger: number }
+	> = {
+		slow: { base: 2000, extra: 180, stagger: 160 },
+		normal: { base: 1300, extra: 110, stagger: 110 },
+		fast: { base: 700, extra: 70, stagger: 55 }
+	};
 
 	/** Target (rotateX, rotateY) in degrees to bring face 1..6 to the front (+Z). */
 	const FACE_ROT: Record<number, [number, number]> = {
@@ -43,18 +56,22 @@
 	const CELLS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 	const isDoubles = $derived(roll[0] === roll[1]);
+	const d1 = $derived(roll[0]);
+	const d2 = $derived(roll[1]);
+	/** Primitive key that ONLY changes when a genuinely new roll occurs (never on checker moves). */
+	const rollKey = $derived(`${turnIndex}:${d1}-${d2}:${turn}`);
 
 	/** For each of the 2 physical dice: how many total uses (1, or 2 for doubles) and how many remain. */
 	const dieMeta = $derived.by(() => {
 		if (isDoubles) {
 			const left = remaining.length; // 0..4
 			return [
-				{ val: roll[0], usesTotal: 2, usesLeft: Math.min(2, Math.max(0, left - 2)) },
-				{ val: roll[1], usesTotal: 2, usesLeft: Math.min(2, left) }
+				{ val: d1, usesTotal: 2, usesLeft: Math.min(2, Math.max(0, left - 2)) },
+				{ val: d2, usesTotal: 2, usesLeft: Math.min(2, left) }
 			];
 		}
 		const rem = [...remaining];
-		const meta = roll.map((val) => {
+		return [d1, d2].map((val) => {
 			const i = rem.indexOf(val);
 			if (i !== -1) {
 				rem.splice(i, 1);
@@ -62,7 +79,6 @@
 			}
 			return { val, usesTotal: 1, usesLeft: 0 };
 		});
-		return meta;
 	});
 
 	interface DieFrame {
@@ -91,7 +107,7 @@
 
 	function restFrame(val: number, seed: number, idx: number): DieFrame {
 		const [rx, ry] = FACE_ROT[val] ?? [0, 0];
-		const rz = seededUnit(seed, idx, 1) * 11;
+		const rz = seededUnit(seed, idx, 1) * 10;
 		const offsetY = seededUnit(seed, idx, 2) * 5;
 		return {
 			x: 0,
@@ -108,39 +124,45 @@
 	}
 
 	let frames = $state<[DieFrame, DieFrame]>([restFrame(1, 0, 0), restFrame(2, 0, 1)]);
-
-	let lastRollKey = '';
+	let rolling = $state(false);
+	let lastAnimatedKey = '';
 
 	$effect(() => {
-		const key = `${turnIndex}:${roll[0]}-${roll[1]}:${turn}`;
-		const vals: [number, number] = [roll[0], roll[1]];
+		// Track ONLY primitive roll identity and animate flag so moving checkers never interrupts a throw.
+		const key = rollKey;
+		const vals: [number, number] = [d1, d2];
 		const tIdx = turnIndex;
-		const shouldAnimate =
-			animate &&
-			typeof window !== 'undefined' &&
-			!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const canAnimate = animate;
 
-		if (!shouldAnimate || key === lastRollKey) {
-			lastRollKey = key;
+		const reduced =
+			typeof window !== 'undefined' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+		if (!canAnimate || reduced || key === lastAnimatedKey) {
+			lastAnimatedKey = key;
+			rolling = false;
 			frames = [restFrame(vals[0], tIdx, 0), restFrame(vals[1], tIdx, 1)];
 			return;
 		}
-		lastRollKey = key;
+		lastAnimatedKey = key;
 
-		if (sound) playSound('dice', true);
+		const onRight = untrack(() => sideOnRight);
+		const playSfx = untrack(() => sound);
+		const timing = SPEED_TIMING[untrack(() => speed)];
+		if (playSfx) playSound('dice', true);
 
-		const throwDirX = sideOnRight ? 1 : -1;
+		const throwDirX = onRight ? 1 : -1;
 		const specs = vals.map((val, idx) => {
 			const [endRx, endRy] = FACE_ROT[val] ?? [0, 0];
 			const rest = restFrame(val, tIdx, idx);
-			const spinsX = (idx === 0 ? 2 : -2) + (seededUnit(tIdx, idx, 3) > 0 ? 1 : -1);
-			const spinsY = (idx === 0 ? -2 : 2) + (seededUnit(tIdx, idx, 4) > 0 ? 1 : -1);
-			const startX = throwDirX * (105 + idx * 24) + seededUnit(tIdx, idx, 5) * 18;
-			const startY = (idx === 0 ? -55 : 48) + seededUnit(tIdx, idx, 6) * 18;
-			const startRz = rest.rz + (idx === 0 ? -220 : 250) + seededUnit(tIdx, idx, 7) * 60;
+			const spinsX = (idx === 0 ? 3 : -3) + (seededUnit(tIdx, idx, 3) > 0 ? 1 : -1);
+			const spinsY = (idx === 0 ? -3 : 3) + (seededUnit(tIdx, idx, 4) > 0 ? 1 : -1);
+			const startX = throwDirX * (190 + idx * 36) + seededUnit(tIdx, idx, 5) * 24;
+			const startY = (idx === 0 ? -85 : 75) + seededUnit(tIdx, idx, 6) * 22;
+			const startRz = rest.rz + (idx === 0 ? -300 : 340) + seededUnit(tIdx, idx, 7) * 70;
 			return {
-				delay: idx * 55,
-				duration: 640 + idx * 40,
+				delay: idx * timing.stagger,
+				duration: timing.base + idx * timing.extra,
 				startX,
 				startY,
 				endY: rest.y,
@@ -150,10 +172,11 @@
 				endRy,
 				startRz,
 				endRz: rest.rz,
-				peakZ: 108 + idx * 14
+				peakZ: 165 + idx * 18
 			};
 		});
 
+		rolling = true;
 		let raf = 0;
 		const t0 = performance.now();
 
@@ -168,23 +191,23 @@
 				if (raw < 1) allDone = false;
 				const p = Math.max(0, Math.min(1, raw));
 
-				// Horizontal glide eases out smoothly
-				const easePos = 1 - Math.pow(1 - p, 2.8);
+				// Smooth horizontal throw glide across the felt
+				const easePos = 1 - Math.pow(1 - p, 2.3);
 				const x = s.startX * (1 - easePos);
 				const y = s.startY + (s.endY - s.startY) * easePos;
 
-				// 3-arc gravity bounce in Z (toward viewer)
+				// 3-bounce gravity arc in Z (toward viewer)
 				let z = 0;
-				if (p > 0 && p < 0.54) {
-					z = Math.sin((p / 0.54) * Math.PI) * s.peakZ;
-				} else if (p >= 0.54 && p < 0.82) {
-					z = Math.sin(((p - 0.54) / 0.28) * Math.PI) * (s.peakZ * 0.34);
-				} else if (p >= 0.82 && p < 1) {
-					z = Math.sin(((p - 0.82) / 0.18) * Math.PI) * (s.peakZ * 0.09);
+				if (p > 0 && p < 0.52) {
+					z = Math.sin((p / 0.52) * Math.PI) * s.peakZ;
+				} else if (p >= 0.52 && p < 0.8) {
+					z = Math.sin(((p - 0.52) / 0.28) * Math.PI) * (s.peakZ * 0.36);
+				} else if (p >= 0.8 && p < 1) {
+					z = Math.sin(((p - 0.8) / 0.2) * Math.PI) * (s.peakZ * 0.11);
 				}
 
-				// 3D tumble slows down strongly after the first bounce
-				const easeRot = 1 - Math.pow(1 - p, 3.3);
+				// Continuous 3D tumble visible throughout flight and bounces
+				const easeRot = 1 - Math.pow(1 - p, 2.15);
 				const rx = s.startRx + (s.endRx - s.startRx) * easeRot;
 				const ry = s.startRy + (s.endRy - s.startRy) * easeRot;
 				const rz = s.startRz + (s.endRz - s.startRz) * easeRot;
@@ -196,19 +219,23 @@
 					rx,
 					ry,
 					rz,
-					sx: x + 4 + z * 0.15,
-					sy: y + 6 + z * 0.2,
-					sScale: 1 + z * 0.004,
-					sOpacity: Math.max(0.12, 0.42 - z * 0.0024)
+					sx: x + 4 + z * 0.16,
+					sy: y + 6 + z * 0.22,
+					sScale: 1 + z * 0.0045,
+					sOpacity: Math.max(0.1, 0.44 - z * 0.002)
 				});
 			}
 
 			frames = [next[0], next[1]];
 			if (!allDone) {
 				raf = requestAnimationFrame(step);
+			} else {
+				rolling = false;
 			}
 		}
 
+		// Paint the initial airborne frame immediately so the result never flashes before the throw
+		step(t0);
 		raf = requestAnimationFrame(step);
 		return () => cancelAnimationFrame(raf);
 	});
@@ -218,11 +245,13 @@
 	class={['dice-tray', sideOnRight ? 'right' : 'left']}
 	data-testid="bg-dice"
 	data-side={turn}
+	data-rolling={rolling}
+	data-speed={speed}
 	aria-label={`Dice ${roll[0]} and ${roll[1]}`}
 >
 	{#each dieMeta as die, idx (idx)}
 		{@const f = frames[idx]}
-		{@const used = die.usesLeft === 0}
+		{@const used = !rolling && die.usesLeft === 0}
 		<div class={['die-slot', { used }]}>
 			<!-- Ground shadow cast onto the felt -->
 			<div
@@ -256,7 +285,7 @@
 				{/each}
 			</div>
 
-			{#if isDoubles}
+			{#if isDoubles && !rolling}
 				<div class="doubles-pips" aria-hidden="true">
 					<span class={['use-dot', { active: die.usesLeft >= 1 }]}></span>
 					<span class={['use-dot', { active: die.usesLeft >= 2 }]}></span>
@@ -268,16 +297,14 @@
 
 <style>
 	.dice-tray {
-		--s: clamp(32px, 5.4cqw, 52px);
+		--s: clamp(34px, 5.5cqw, 54px);
 		--half: calc(var(--s) / 2);
 		position: absolute;
 		top: 50%;
-		transform: translateY(-50%);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: clamp(14px, 2.4cqw, 26px);
-		perspective: 760px;
+		gap: clamp(16px, 2.6cqw, 28px);
 		pointer-events: none;
 		z-index: 4;
 	}
@@ -297,7 +324,7 @@
 		position: relative;
 		width: var(--s);
 		height: var(--s);
-		transform-style: preserve-3d;
+		perspective: 680px;
 		transition: opacity 220ms ease;
 	}
 

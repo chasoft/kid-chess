@@ -1,8 +1,14 @@
 <script lang="ts">
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SwitchRow from './SwitchRow.svelte';
+	import ChoiceRow from './ChoiceRow.svelte';
 	import { settingApplies } from '#lib/game/catalog.js';
 	import { config, setConfig } from '#lib/url-config.svelte.js';
+	import {
+		storeBackgammonCheckers,
+		storeBackgammonDiceSpeed,
+		storeShogiHands
+	} from '#lib/url-config.js';
 	import { storeEvalbar } from '#lib/eval-bar.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 </script>
@@ -69,3 +75,51 @@
 		/>
 	{/if}
 </SettingsGroup>
+
+{#if settingApplies('shogiHands')}
+	<SettingsGroup title={t('settings.shogiHands')} testid="shogi-hands-setting">
+		{#each ['sides', 'bars'] as const as hands (hands)}
+			<ChoiceRow
+				label={t(`shogi.hands.${hands}`)}
+				testid="shogi-hands-{hands}"
+				selected={config.hands === hands}
+				onclick={() => {
+					void setConfig({ hands });
+					storeShogiHands(hands);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}
+
+{#if settingApplies('backgammonCheckers')}
+	<SettingsGroup title={t('settings.backgammonCheckers')} testid="backgammon-checkers-setting">
+		{#each ['2d', '3d'] as const as style (style)}
+			<ChoiceRow
+				label={t(`backgammon.checkers.${style}`)}
+				testid="bg-checkers-{style}"
+				selected={config.bgcheckers === style}
+				onclick={() => {
+					void setConfig({ bgcheckers: style });
+					storeBackgammonCheckers(style);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}
+
+{#if settingApplies('backgammonDice')}
+	<SettingsGroup title={t('settings.backgammonDice')} testid="backgammon-dice-setting">
+		{#each ['slow', 'normal', 'fast'] as const as speed (speed)}
+			<ChoiceRow
+				label={t(`backgammon.dice.${speed}`)}
+				testid="bg-dice-{speed}"
+				selected={config.bgdice === speed}
+				onclick={() => {
+					void setConfig({ bgdice: speed });
+					storeBackgammonDiceSpeed(speed);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}

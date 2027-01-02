@@ -83,6 +83,15 @@ export const config: Config = {
 	get kanji() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).kanji;
 	},
+	get hands() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).hands;
+	},
+	get bgcheckers() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).bgcheckers;
+	},
+	get bgdice() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).bgdice;
+	},
 	get coords() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
 	},

@@ -15,19 +15,27 @@ import type { GoSize } from '#lib/game/go.js';
 export type PlayMode = 'bot' | 'local';
 export type PlaySide = 'w' | 'b';
 export type ShogiHandsLayout = 'sides' | 'bars';
-export type BackgammonCheckerStyle = '2d' | '3d';
+export type DiscStyle = '2d' | '3d';
+export type BackgammonCheckerStyle = DiscStyle;
 export type BackgammonDiceSpeed = 'slow' | 'normal' | 'fast';
 
 const SHOGI_HANDS_KEY = 'kid-chess-shogi-hands';
 const BG_CHECKERS_KEY = 'kid-chess-bg-checkers';
 const BG_DICE_KEY = 'kid-chess-bg-dice';
+const OTHELLO_DISCS_KEY = 'kid-chess-othello-discs';
+const CHECKERS_PIECES_KEY = 'kid-chess-checkers-pieces';
+const GO_STONES_KEY = 'kid-chess-go-stones';
 
 export function isShogiHandsLayout(v: unknown): v is ShogiHandsLayout {
 	return v === 'sides' || v === 'bars';
 }
 
-export function isBackgammonCheckerStyle(v: unknown): v is BackgammonCheckerStyle {
+export function isDiscStyle(v: unknown): v is DiscStyle {
 	return v === '2d' || v === '3d';
+}
+
+export function isBackgammonCheckerStyle(v: unknown): v is BackgammonCheckerStyle {
+	return isDiscStyle(v);
 }
 
 export function isBackgammonDiceSpeed(v: unknown): v is BackgammonDiceSpeed {
@@ -63,6 +71,57 @@ export function storedBackgammonCheckers(): BackgammonCheckerStyle {
 export function storeBackgammonCheckers(style: BackgammonCheckerStyle) {
 	try {
 		localStorage.setItem(BG_CHECKERS_KEY, style);
+	} catch {
+		// ignore
+	}
+}
+
+export function storedOthelloDiscs(): DiscStyle {
+	try {
+		const raw = localStorage.getItem(OTHELLO_DISCS_KEY);
+		return isDiscStyle(raw) ? raw : '2d';
+	} catch {
+		return '2d';
+	}
+}
+
+export function storeOthelloDiscs(style: DiscStyle) {
+	try {
+		localStorage.setItem(OTHELLO_DISCS_KEY, style);
+	} catch {
+		// ignore
+	}
+}
+
+export function storedCheckersPieces(): DiscStyle {
+	try {
+		const raw = localStorage.getItem(CHECKERS_PIECES_KEY);
+		return isDiscStyle(raw) ? raw : '2d';
+	} catch {
+		return '2d';
+	}
+}
+
+export function storeCheckersPieces(style: DiscStyle) {
+	try {
+		localStorage.setItem(CHECKERS_PIECES_KEY, style);
+	} catch {
+		// ignore
+	}
+}
+
+export function storedGoStones(): DiscStyle {
+	try {
+		const raw = localStorage.getItem(GO_STONES_KEY);
+		return isDiscStyle(raw) ? raw : '2d';
+	} catch {
+		return '2d';
+	}
+}
+
+export function storeGoStones(style: DiscStyle) {
+	try {
+		localStorage.setItem(GO_STONES_KEY, style);
 	} catch {
 		// ignore
 	}
@@ -119,6 +178,12 @@ export interface Config {
 	bgcheckers: BackgammonCheckerStyle;
 	/** Backgammon 3D dice throw speed. */
 	bgdice: BackgammonDiceSpeed;
+	/** Reversi disc style: flat 2D (default) or shaded 3D. */
+	othellodiscs: DiscStyle;
+	/** Checkers piece style: flat 2D (default) or shaded 3D. */
+	checkerspieces: DiscStyle;
+	/** Go stone style: flat 2D (default) or shaded 3D. */
+	gostones: DiscStyle;
 	boardbg: boolean;
 	evalbar: boolean;
 }
@@ -152,6 +217,9 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'hands',
 	'bgcheckers',
 	'bgdice',
+	'othellodiscs',
+	'checkerspieces',
+	'gostones',
 	'boardbg',
 	'evalbar'
 ];
@@ -195,6 +263,9 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	hands: pick(isShogiHandsLayout),
 	bgcheckers: pick(isBackgammonCheckerStyle),
 	bgdice: pick(isBackgammonDiceSpeed),
+	othellodiscs: pick(isDiscStyle),
+	checkerspieces: pick(isDiscStyle),
+	gostones: pick(isDiscStyle),
 	boardbg: bool,
 	evalbar: bool
 };

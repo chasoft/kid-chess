@@ -48,7 +48,10 @@
 		mirrored: config.mirror,
 		showCoords: config.coords,
 		kanji: config.kanji,
-		boardBackground: config.boardbg
+		boardBackground: config.boardbg,
+		othelloDiscStyle: config.othellodiscs,
+		checkersPieceStyle: config.checkerspieces,
+		goStoneStyle: config.gostones
 	});
 	const reverseFiles = $derived(view.flipped !== view.mirrored);
 

@@ -7,6 +7,9 @@
 	import {
 		storeBackgammonCheckers,
 		storeBackgammonDiceSpeed,
+		storeCheckersPieces,
+		storeGoStones,
+		storeOthelloDiscs,
 		storeShogiHands
 	} from '#lib/url-config.js';
 	import { storeEvalbar } from '#lib/eval-bar.js';
@@ -118,6 +121,54 @@
 				onclick={() => {
 					void setConfig({ bgdice: speed });
 					storeBackgammonDiceSpeed(speed);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}
+
+{#if settingApplies('othelloDiscs')}
+	<SettingsGroup title={t('settings.othelloDiscs')} testid="othello-discs-setting">
+		{#each ['2d', '3d'] as const as style (style)}
+			<ChoiceRow
+				label={t(`othello.discs.${style}`)}
+				testid="othello-discs-{style}"
+				selected={config.othellodiscs === style}
+				onclick={() => {
+					void setConfig({ othellodiscs: style });
+					storeOthelloDiscs(style);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}
+
+{#if settingApplies('checkersPieces')}
+	<SettingsGroup title={t('settings.checkersPieces')} testid="checkers-pieces-setting">
+		{#each ['2d', '3d'] as const as style (style)}
+			<ChoiceRow
+				label={t(`checkers.pieces.${style}`)}
+				testid="checkers-pieces-{style}"
+				selected={config.checkerspieces === style}
+				onclick={() => {
+					void setConfig({ checkerspieces: style });
+					storeCheckersPieces(style);
+				}}
+			/>
+		{/each}
+	</SettingsGroup>
+{/if}
+
+{#if settingApplies('goStones')}
+	<SettingsGroup title={t('settings.goStones')} testid="go-stones-setting">
+		{#each ['2d', '3d'] as const as style (style)}
+			<ChoiceRow
+				label={t(`go.stones.${style}`)}
+				testid="go-stones-{style}"
+				selected={config.gostones === style}
+				onclick={() => {
+					void setConfig({ gostones: style });
+					storeGoStones(style);
 				}}
 			/>
 		{/each}

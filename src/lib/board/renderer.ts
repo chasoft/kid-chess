@@ -25,6 +25,7 @@ import { shogiPieceCanvas } from './shogi-pieces.js';
 import { gomokuLabel } from '#lib/game/gomoku.js';
 import { goLabel } from '#lib/game/go.js';
 import { checkersDarkFirst, checkersRulesOf } from '#lib/game/checkers.js';
+import type { DiscStyle } from '#lib/url-config.js';
 
 /** Gomoku and Go draw stones on line intersections. */
 const stoneGame = (gameType: string | undefined) => gameType === 'gomoku' || gameType === 'go';
@@ -84,6 +85,12 @@ export interface BoardState {
 	showCoords?: boolean;
 	/** Draw the board surface; false leaves a transparent grid. Defaults to true. */
 	boardBackground?: boolean;
+	/** Reversi disc style: flat 2D or shaded 3D. */
+	othelloDiscStyle?: DiscStyle;
+	/** Checkers piece style: flat 2D or shaded 3D. */
+	checkersPieceStyle?: DiscStyle;
+	/** Go stone style: flat 2D or shaded 3D. */
+	goStoneStyle?: DiscStyle;
 	/** Live Gomoku play; read-only boards leave this unset. */
 	liveStones?: { preview: Side | null };
 }
@@ -1164,22 +1171,191 @@ export class BoardRenderer {
 	}
 
 	private dragArt(piece: PieceView): Container {
-		if (this.state?.gameType === 'checkers' || othelloGame(this.state?.gameType))
-			return this.checkersPiece(piece);
+		if (othelloGame(this.state?.gameType)) return this.othelloPiece(piece);
+		if (this.state?.gameType === 'checkers') return this.checkersPiece(piece);
 		if (this.state?.gameType === 'shogi') return this.shogiPiece(piece);
 		return this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
 	}
 
+	/** Reversi disc: black for the first player (side 'w'), white for the other. */
+	private othelloPiece(piece: PieceView): Container {
+		const darkSide = piece.side === 'w';
+		if (this.state?.othelloDiscStyle === '3d') {
+			const tex = this.getOthelloDiscTexture(darkSide);
+			if (tex) {
+				const c = new Container();
+				const sp = new Sprite(tex);
+				sp.anchor.set(0.5);
+				const size = this.cell * 0.96;
+				sp.width = size;
+				sp.height = size;
+				c.addChild(sp);
+				return c;
+			}
+		}
+		const c = new Container();
+		const g = new Graphics();
+		const r = this.cell * 0.39;
+		const face = darkSide ? '#1f2428' : '#f8f6f0';
+		const edge = darkSide ? '#0b0d10' : '#b5afa2';
+		const ring = darkSide ? '#3e464f' : '#ded8cb';
+		g.circle(r * 0.04, r * 0.09, r).fill({ color: '#000000', alpha: 0.22 });
+		g.circle(0, 0, r).fill(face);
+		g.circle(0, 0, r).stroke({ color: edge, width: Math.max(1, this.cell * 0.025) });
+		g.circle(0, 0, r * 0.72).stroke({ color: ring, width: Math.max(1, this.cell * 0.028) });
+		c.addChild(g);
+		return c;
+	}
+
+	private getOthelloDiscTexture(darkSide: boolean): Texture | null {
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const logicalSize = this.cell * 0.96;
+		const px = Math.max(48, Math.round((logicalSize * dpr) / 8) * 8);
+		const cacheKey = `othello:3d:${darkSide ? 'b' : 'w'}@${px}`;
+		const cached = this.textureCache.get(cacheKey);
+		if (cached) return cached;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = px;
+		canvas.height = px;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		const cx = px / 2;
+		const cy = px * 0.475;
+		const r = px * 0.405;
+		const depth = r * 0.14;
+
+		// 1. Soft cast shadow on the felt
+		ctx.save();
+		ctx.shadowColor = 'rgba(4, 18, 10, 0.45)';
+		ctx.shadowBlur = r * 0.22;
+		ctx.shadowOffsetX = r * 0.04;
+		ctx.shadowOffsetY = r * 0.14;
+		ctx.beginPath();
+		ctx.arc(cx, cy + depth * 0.7, r * 0.98, 0, Math.PI * 2);
+		ctx.fillStyle = '#090d0b';
+		ctx.fill();
+		ctx.restore();
+
+		// 2. Opposite-face underside lip (signature two-sided Reversi disc)
+		const lipGrad = ctx.createLinearGradient(cx - r, cy, cx + r, cy + r);
+		if (darkSide) {
+			lipGrad.addColorStop(0, '#e5e0d4');
+			lipGrad.addColorStop(0.55, '#c7c1b3');
+			lipGrad.addColorStop(1, '#928c7e');
+		} else {
+			lipGrad.addColorStop(0, '#454c54');
+			lipGrad.addColorStop(0.55, '#23282e');
+			lipGrad.addColorStop(1, '#0d1013');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy + depth, r, 0, Math.PI * 2);
+		ctx.fillStyle = lipGrad;
+		ctx.fill();
+
+		// 3. Upper half of cylinder edge (current face colour)
+		const rimGrad = ctx.createLinearGradient(cx - r, cy - r * 0.2, cx + r, cy + r);
+		if (darkSide) {
+			rimGrad.addColorStop(0, '#3e454e');
+			rimGrad.addColorStop(0.5, '#1d2227');
+			rimGrad.addColorStop(1, '#0a0c0f');
+		} else {
+			rimGrad.addColorStop(0, '#ffffff');
+			rimGrad.addColorStop(0.5, '#ded8cb');
+			rimGrad.addColorStop(1, '#aba496');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy + depth * 0.45, r, 0, Math.PI * 2);
+		ctx.fillStyle = rimGrad;
+		ctx.fill();
+
+		// 4. Sculpted top face with top-left key light
+		const faceGrad = ctx.createRadialGradient(
+			cx - r * 0.3,
+			cy - r * 0.34,
+			r * 0.06,
+			cx,
+			cy,
+			r * 1.05
+		);
+		if (darkSide) {
+			faceGrad.addColorStop(0, '#5a636e');
+			faceGrad.addColorStop(0.32, '#2d333a');
+			faceGrad.addColorStop(0.75, '#171b1f');
+			faceGrad.addColorStop(1, '#0b0e11');
+		} else {
+			faceGrad.addColorStop(0, '#ffffff');
+			faceGrad.addColorStop(0.45, '#f6f3ec');
+			faceGrad.addColorStop(0.82, '#ded8cb');
+			faceGrad.addColorStop(1, '#bbb4a6');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = faceGrad;
+		ctx.fill();
+
+		// 5. Subtle recessed inner dish
+		const dishR = r * 0.72;
+		const dishGrad = ctx.createRadialGradient(
+			cx + r * 0.16,
+			cy + r * 0.18,
+			r * 0.05,
+			cx,
+			cy,
+			dishR
+		);
+		if (darkSide) {
+			dishGrad.addColorStop(0, '#2c3239');
+			dishGrad.addColorStop(0.7, '#1b2025');
+			dishGrad.addColorStop(1, '#101317');
+		} else {
+			dishGrad.addColorStop(0, '#fcfaf5');
+			dishGrad.addColorStop(0.7, '#ebe6dc');
+			dishGrad.addColorStop(1, '#d3ccbe');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy, dishR, 0, Math.PI * 2);
+		ctx.fillStyle = dishGrad;
+		ctx.fill();
+		ctx.strokeStyle = darkSide ? 'rgba(255, 255, 255, 0.14)' : 'rgba(90, 82, 68, 0.24)';
+		ctx.lineWidth = Math.max(1, r * 0.035);
+		ctx.stroke();
+
+		// 6. Specular highlight arc along upper-left bevel
+		ctx.beginPath();
+		ctx.arc(cx, cy, r * 0.9, Math.PI * 1.1, Math.PI * 1.72);
+		ctx.strokeStyle = darkSide ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.85)';
+		ctx.lineWidth = Math.max(1.2, r * 0.045);
+		ctx.lineCap = 'round';
+		ctx.stroke();
+
+		const tex = Texture.from(canvas);
+		this.textureCache.set(cacheKey, tex);
+		return tex;
+	}
+
 	/** Checkers disc: dark for the first player, light for the other; kings wear a crown. */
 	private checkersPiece(piece: PieceView): Container {
+		const darkSide = checkersDarkFirst(checkersRulesOf(this.state?.setup))
+			? piece.side === 'w'
+			: piece.side === 'b';
+		if (this.state?.checkersPieceStyle === '3d') {
+			const tex = this.getCheckersPieceTexture(darkSide, piece.role === 'king');
+			if (tex) {
+				const c = new Container();
+				const sp = new Sprite(tex);
+				sp.anchor.set(0.5);
+				const size = this.cell * 0.96;
+				sp.width = size;
+				sp.height = size;
+				c.addChild(sp);
+				return c;
+			}
+		}
 		const c = new Container();
 		const g = new Graphics();
 		const r = this.cell * 0.38;
-		const darkSide = othelloGame(this.state?.gameType)
-			? piece.side === 'w'
-			: checkersDarkFirst(checkersRulesOf(this.state?.setup))
-				? piece.side === 'w'
-				: piece.side === 'b';
 		const face = darkSide ? '#3b2a22' : '#f6efe2';
 		const edge = darkSide ? '#1c120d' : '#b9a98f';
 		const ring = darkSide ? '#6b4c3b' : '#d8cbb4';
@@ -1225,6 +1401,167 @@ export class BoardRenderer {
 		}
 		c.addChild(g);
 		return c;
+	}
+
+	private getCheckersPieceTexture(darkSide: boolean, isKing: boolean): Texture | null {
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const logicalSize = this.cell * 0.96;
+		const px = Math.max(48, Math.round((logicalSize * dpr) / 8) * 8);
+		const cacheKey = `checkers:3d:${darkSide ? 'd' : 'l'}:${isKing ? 'k' : 'm'}@${px}`;
+		const cached = this.textureCache.get(cacheKey);
+		if (cached) return cached;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = px;
+		canvas.height = px;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		const cx = px / 2;
+		const cy = px * (isKing ? 0.455 : 0.475);
+		const r = px * 0.4;
+		const depth = r * (isKing ? 0.19 : 0.13);
+
+		// 1. Soft drop shadow
+		ctx.save();
+		ctx.shadowColor = 'rgba(18, 9, 3, 0.42)';
+		ctx.shadowBlur = r * 0.22;
+		ctx.shadowOffsetX = r * 0.05;
+		ctx.shadowOffsetY = r * 0.14;
+		ctx.beginPath();
+		ctx.arc(cx, cy + depth * 0.8, r * 0.98, 0, Math.PI * 2);
+		ctx.fillStyle = darkSide ? '#120a06' : '#6c5a43';
+		ctx.fill();
+		ctx.restore();
+
+		// 2. Extruded 3D wooden side wall
+		const wallGrad = ctx.createLinearGradient(cx - r, cy, cx + r, cy + r);
+		if (darkSide) {
+			wallGrad.addColorStop(0, '#5a3f30');
+			wallGrad.addColorStop(0.5, '#2b1c14');
+			wallGrad.addColorStop(1, '#120b07');
+		} else {
+			wallGrad.addColorStop(0, '#e8dbc2');
+			wallGrad.addColorStop(0.5, '#bda784');
+			wallGrad.addColorStop(1, '#856e4d');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy + depth, r, 0, Math.PI * 2);
+		ctx.fillStyle = wallGrad;
+		ctx.fill();
+
+		// King stacked mid-seam
+		if (isKing) {
+			ctx.beginPath();
+			ctx.arc(cx, cy + depth * 0.52, r * 0.99, Math.PI * 0.08, Math.PI * 0.92);
+			ctx.strokeStyle = darkSide ? 'rgba(0, 0, 0, 0.45)' : 'rgba(98, 78, 48, 0.4)';
+			ctx.lineWidth = Math.max(1.2, r * 0.04);
+			ctx.stroke();
+		}
+
+		// 3. Top beveled rim & dome
+		const topGrad = ctx.createRadialGradient(
+			cx - r * 0.3,
+			cy - r * 0.32,
+			r * 0.08,
+			cx,
+			cy,
+			r * 1.05
+		);
+		if (darkSide) {
+			topGrad.addColorStop(0, '#785846');
+			topGrad.addColorStop(0.42, '#432e23');
+			topGrad.addColorStop(0.82, '#241711');
+			topGrad.addColorStop(1, '#140c08');
+		} else {
+			topGrad.addColorStop(0, '#ffffff');
+			topGrad.addColorStop(0.48, '#f5ead6');
+			topGrad.addColorStop(0.84, '#d9c4a3');
+			topGrad.addColorStop(1, '#b39973');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = topGrad;
+		ctx.fill();
+
+		// 4. Turned-wood concentric dish & rings
+		const dishR = r * 0.72;
+		const dishGrad = ctx.createRadialGradient(
+			cx + r * 0.16,
+			cy + r * 0.18,
+			r * 0.06,
+			cx,
+			cy,
+			dishR
+		);
+		if (darkSide) {
+			dishGrad.addColorStop(0, '#4d3629');
+			dishGrad.addColorStop(0.7, '#2d1e16');
+			dishGrad.addColorStop(1, '#1a100b');
+		} else {
+			dishGrad.addColorStop(0, '#fbf6eb');
+			dishGrad.addColorStop(0.7, '#e7d6b8');
+			dishGrad.addColorStop(1, '#cbb48e');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy, dishR, 0, Math.PI * 2);
+		ctx.fillStyle = dishGrad;
+		ctx.fill();
+		ctx.strokeStyle = darkSide ? 'rgba(255, 224, 194, 0.18)' : 'rgba(120, 94, 58, 0.34)';
+		ctx.lineWidth = Math.max(1.2, r * 0.042);
+		ctx.stroke();
+
+		ctx.beginPath();
+		ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+		ctx.strokeStyle = darkSide ? 'rgba(255, 224, 194, 0.12)' : 'rgba(120, 94, 58, 0.22)';
+		ctx.lineWidth = Math.max(1, r * 0.03);
+		ctx.stroke();
+
+		// 5. Upper-left rim highlight
+		ctx.beginPath();
+		ctx.arc(cx, cy, r * 0.9, Math.PI * 1.1, Math.PI * 1.75);
+		ctx.strokeStyle = darkSide ? 'rgba(255, 232, 208, 0.24)' : 'rgba(255, 255, 255, 0.8)';
+		ctx.lineWidth = Math.max(1.2, r * 0.045);
+		ctx.lineCap = 'round';
+		ctx.stroke();
+
+		// 6. Embossed metallic gold crown for kings
+		if (isKing) {
+			const k = r * 0.44;
+			const drawCrownPath = () => {
+				ctx.beginPath();
+				ctx.moveTo(cx - k, cy + k * 0.54);
+				ctx.lineTo(cx - k, cy - k * 0.34);
+				ctx.lineTo(cx - k * 0.48, cy + k * 0.04);
+				ctx.lineTo(cx, cy - k * 0.58);
+				ctx.lineTo(cx + k * 0.48, cy + k * 0.04);
+				ctx.lineTo(cx + k, cy - k * 0.34);
+				ctx.lineTo(cx + k, cy + k * 0.54);
+				ctx.closePath();
+			};
+			ctx.save();
+			ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+			ctx.shadowBlur = r * 0.1;
+			ctx.shadowOffsetY = r * 0.06;
+			const goldGrad = ctx.createLinearGradient(cx - k, cy - k * 0.6, cx + k, cy + k * 0.6);
+			goldGrad.addColorStop(0, '#fff2ad');
+			goldGrad.addColorStop(0.45, '#f4ba36');
+			goldGrad.addColorStop(1, '#b87408');
+			drawCrownPath();
+			ctx.fillStyle = goldGrad;
+			ctx.fill();
+			ctx.restore();
+
+			drawCrownPath();
+			ctx.strokeStyle = '#7c4c06';
+			ctx.lineWidth = Math.max(1, r * 0.045);
+			ctx.lineJoin = 'round';
+			ctx.stroke();
+		}
+
+		const tex = Texture.from(canvas);
+		this.textureCache.set(cacheKey, tex);
+		return tex;
 	}
 
 	private clearStoneLabels(): void {
@@ -1545,6 +1882,138 @@ export class BoardRenderer {
 		});
 		c.addChild(g);
 		return c;
+	}
+
+	/** Go stone: flat 2D diagram style or shaded 3D slate & clamshell style. */
+	private goStone(piece: PieceView): Container {
+		const black = piece.side === 'w';
+		const darkPage = this.state?.boardBackground === false && isDarkColor(this.theme.pageBg);
+		if (this.state?.goStoneStyle === '3d') {
+			const tex = this.getGoStoneTexture(black, darkPage);
+			if (tex) {
+				const c = new Container();
+				const sp = new Sprite(tex);
+				sp.anchor.set(0.5);
+				const size = this.cell * 1.04;
+				sp.width = size;
+				sp.height = size;
+				c.addChild(sp);
+				return c;
+			}
+		}
+		const c = new Container();
+		const g = new Graphics();
+		const r = this.cell * 0.44;
+		g.circle(r * 0.04, r * 0.07, r).fill({ color: '#000000', alpha: 0.16 });
+		g.circle(0, 0, r).fill(black ? '#1f2328' : '#fbfaf7');
+		g.circle(0, 0, r).stroke({
+			color: black ? (darkPage ? '#9ca3af' : '#0b0d10') : '#b8b2a6',
+			width: Math.max(1, this.cell * 0.028)
+		});
+		c.addChild(g);
+		return c;
+	}
+
+	private getGoStoneTexture(black: boolean, darkPage: boolean): Texture | null {
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const logicalSize = this.cell * 1.04;
+		const px = Math.max(48, Math.round((logicalSize * dpr) / 8) * 8);
+		const cacheKey = `go:3d:${black ? 'b' : 'w'}:${darkPage ? 'd' : 'l'}@${px}`;
+		const cached = this.textureCache.get(cacheKey);
+		if (cached) return cached;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = px;
+		canvas.height = px;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+
+		const cx = px / 2;
+		const cy = px / 2;
+		const r = px * 0.425;
+
+		// 1. Soft directional cast shadow on the goban
+		ctx.save();
+		ctx.shadowColor = 'rgba(20, 12, 4, 0.42)';
+		ctx.shadowBlur = r * 0.24;
+		ctx.shadowOffsetX = r * 0.08;
+		ctx.shadowOffsetY = r * 0.14;
+		ctx.beginPath();
+		ctx.arc(cx, cy, r * 0.97, 0, Math.PI * 2);
+		ctx.fillStyle = '#0e0b08';
+		ctx.fill();
+		ctx.restore();
+
+		// 2. Convex stone body (Nachi-guro slate vs Hamaguri clamshell)
+		const grad = ctx.createRadialGradient(
+			cx - r * 0.34,
+			cy - r * 0.36,
+			r * 0.05,
+			cx + r * 0.05,
+			cy + r * 0.05,
+			r * 1.15
+		);
+		if (black) {
+			grad.addColorStop(0, '#636c77');
+			grad.addColorStop(0.24, '#323840');
+			grad.addColorStop(0.65, '#16191d');
+			grad.addColorStop(1, '#07080a');
+		} else {
+			grad.addColorStop(0, '#ffffff');
+			grad.addColorStop(0.38, '#f8f5ee');
+			grad.addColorStop(0.76, '#ddd7ca');
+			grad.addColorStop(1, '#ada698');
+		}
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = grad;
+		ctx.fill();
+
+		// 3. Delicate clamshell grain arcs on white stone
+		if (!black) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2);
+			ctx.clip();
+			ctx.strokeStyle = 'rgba(170, 160, 142, 0.18)';
+			ctx.lineWidth = Math.max(0.8, r * 0.028);
+			for (let i = -3; i <= 3; i++) {
+				ctx.beginPath();
+				ctx.arc(cx - r * 0.65, cy + r * 0.45, r * (1.1 + i * 0.13), -0.9, 0.6);
+				ctx.stroke();
+			}
+			ctx.restore();
+		}
+
+		// 4. Soft specular highlight & rim definition
+		const spec = ctx.createRadialGradient(
+			cx - r * 0.36,
+			cy - r * 0.38,
+			0,
+			cx - r * 0.36,
+			cy - r * 0.38,
+			r * 0.38
+		);
+		spec.addColorStop(0, black ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.92)');
+		spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = spec;
+		ctx.fill();
+
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0, Math.PI * 2);
+		ctx.strokeStyle = black
+			? darkPage
+				? 'rgba(156, 163, 175, 0.6)'
+				: 'rgba(0, 0, 0, 0.45)'
+			: 'rgba(130, 122, 108, 0.42)';
+		ctx.lineWidth = Math.max(0.8, r * 0.03);
+		ctx.stroke();
+
+		const tex = Texture.from(canvas);
+		this.textureCache.set(cacheKey, tex);
+		return tex;
 	}
 
 	private drawCornerBrackets(
@@ -1956,6 +2425,13 @@ export class BoardRenderer {
 			this.xqPieceStyle,
 			this.theme.id,
 			s.gameType === 'shogi' ? `${s.flipped}:${!!s.kanji}` : '',
+			othelloGame(s.gameType)
+				? (s.othelloDiscStyle ?? '2d')
+				: s.gameType === 'checkers'
+					? (s.checkersPieceStyle ?? '2d')
+					: s.gameType === 'go'
+						? (s.goStoneStyle ?? '2d')
+						: '',
 			this.state?.boardBackground === false && isDarkColor(this.theme.pageBg),
 			...s.pieces.map((p) => p.square + p.side + p.role)
 		].join('|');
@@ -1968,16 +2444,19 @@ export class BoardRenderer {
 		this.sprites.clear();
 		this.pieceLayer.removeChildren();
 		for (const piece of s.pieces) {
-			const node =
-				s.gameType === 'checkers' || othelloGame(s.gameType)
+			const node = othelloGame(s.gameType)
+				? this.othelloPiece(piece)
+				: s.gameType === 'checkers'
 					? this.checkersPiece(piece)
 					: s.gameType === 'shogi'
 						? this.shogiPiece(piece)
-						: stoneGame(s.gameType)
-							? this.gomokuStone(piece)
-							: s.intersections
-								? this.xiangqiPiece(piece)
-								: this.chessPiece(piece);
+						: s.gameType === 'go'
+							? this.goStone(piece)
+							: stoneGame(s.gameType)
+								? this.gomokuStone(piece)
+								: s.intersections
+									? this.xiangqiPiece(piece)
+									: this.chessPiece(piece);
 			this.sprites.set(piece.square, node);
 			this.pieceLayer.addChild(node);
 		}

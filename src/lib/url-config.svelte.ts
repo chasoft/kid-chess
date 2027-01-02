@@ -92,6 +92,15 @@ export const config: Config = {
 	get bgdice() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).bgdice;
 	},
+	get othellodiscs() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).othellodiscs;
+	},
+	get checkerspieces() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).checkerspieces;
+	},
+	get gostones() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).gostones;
+	},
 	get coords() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
 	},

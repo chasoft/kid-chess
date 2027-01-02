@@ -8,6 +8,9 @@
 	import {
 		storeBackgammonCheckers,
 		storeBackgammonDiceSpeed,
+		storeCheckersPieces,
+		storeGoStones,
+		storeOthelloDiscs,
 		storeShogiHands,
 		withParams
 	} from '#lib/url-config.js';
@@ -242,6 +245,293 @@
 	</section>
 {/if}
 
+{#if game === 'othello'}
+	<section class="style-group" data-testid="quick-othello-discs">
+		<h3>{t('settings.othelloDiscs')}</h3>
+		<div class="tile-grid">
+			{#each ['2d', '3d'] as const as style (style)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.othellodiscs === style}
+					data-testid="quick-othello-discs-{style}"
+					onclick={() => {
+						void setConfig({ othellodiscs: style });
+						storeOthelloDiscs(style);
+					}}
+				>
+					<span class="disc-preview othello-preview" aria-hidden="true">
+						<svg viewBox="0 0 64 32" width="64" height="32">
+							{#if style === '3d'}
+								<defs>
+									<radialGradient id="sc-oth-b" cx="32%" cy="28%" r="70%">
+										<stop offset="0%" stop-color="#5a636e" />
+										<stop offset="45%" stop-color="#22272c" />
+										<stop offset="100%" stop-color="#0b0e11" />
+									</radialGradient>
+									<radialGradient id="sc-oth-w" cx="32%" cy="28%" r="70%">
+										<stop offset="0%" stop-color="#ffffff" />
+										<stop offset="55%" stop-color="#f2eee6" />
+										<stop offset="100%" stop-color="#b8b1a3" />
+									</radialGradient>
+								</defs>
+								<circle cx="20.5" cy="18.5" r="10.5" fill="rgba(4,18,10,0.4)" />
+								<circle cx="19" cy="17.2" r="10.5" fill="#d5cfc2" />
+								<circle cx="19" cy="15.5" r="10.5" fill="url(#sc-oth-b)" />
+								<circle
+									cx="19"
+									cy="15.5"
+									r="7.4"
+									fill="none"
+									stroke="rgba(255,255,255,0.16)"
+									stroke-width="0.9"
+								/>
+								<circle cx="46.5" cy="18.5" r="10.5" fill="rgba(4,18,10,0.4)" />
+								<circle cx="45" cy="17.2" r="10.5" fill="#23282e" />
+								<circle cx="45" cy="15.5" r="10.5" fill="url(#sc-oth-w)" />
+								<circle
+									cx="45"
+									cy="15.5"
+									r="7.4"
+									fill="none"
+									stroke="rgba(90,82,68,0.25)"
+									stroke-width="0.9"
+								/>
+							{:else}
+								<circle
+									cx="19"
+									cy="16"
+									r="10.5"
+									fill="#1f2428"
+									stroke="#0b0d10"
+									stroke-width="1.2"
+								/>
+								<circle cx="19" cy="16" r="7.5" fill="none" stroke="#3e464f" stroke-width="1" />
+								<circle
+									cx="45"
+									cy="16"
+									r="10.5"
+									fill="#f8f6f0"
+									stroke="#b5afa2"
+									stroke-width="1.2"
+								/>
+								<circle cx="45" cy="16" r="7.5" fill="none" stroke="#ded8cb" stroke-width="1" />
+							{/if}
+						</svg>
+					</span>
+					<span class="tile-name">
+						{t(`othello.discs.${style}`)}
+						{#if config.othellodiscs === style}<Icon
+								name="check"
+								size={13}
+								strokeWidth={2.8}
+							/>{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if game === 'checkers'}
+	<section class="style-group" data-testid="quick-checkers-pieces">
+		<h3>{t('settings.checkersPieces')}</h3>
+		<div class="tile-grid">
+			{#each ['2d', '3d'] as const as style (style)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.checkerspieces === style}
+					data-testid="quick-checkers-pieces-{style}"
+					onclick={() => {
+						void setConfig({ checkerspieces: style });
+						storeCheckersPieces(style);
+					}}
+				>
+					<span class="disc-preview checkers-preview" aria-hidden="true">
+						<svg viewBox="0 0 64 32" width="64" height="32">
+							{#if style === '3d'}
+								<defs>
+									<radialGradient id="sc-chk-d" cx="32%" cy="28%" r="70%">
+										<stop offset="0%" stop-color="#785846" />
+										<stop offset="48%" stop-color="#432e23" />
+										<stop offset="100%" stop-color="#140c08" />
+									</radialGradient>
+									<radialGradient id="sc-chk-l" cx="32%" cy="28%" r="70%">
+										<stop offset="0%" stop-color="#ffffff" />
+										<stop offset="52%" stop-color="#f5ead6" />
+										<stop offset="100%" stop-color="#b39973" />
+									</radialGradient>
+								</defs>
+								<circle cx="20.5" cy="18.5" r="10.5" fill="rgba(18,9,3,0.38)" />
+								<circle cx="19" cy="17.2" r="10.5" fill="#23160f" />
+								<circle cx="19" cy="15.5" r="10.5" fill="url(#sc-chk-d)" />
+								<circle
+									cx="19"
+									cy="15.5"
+									r="7.4"
+									fill="none"
+									stroke="rgba(255,224,194,0.2)"
+									stroke-width="1"
+								/>
+								<circle cx="46.5" cy="18.5" r="10.5" fill="rgba(18,9,3,0.38)" />
+								<circle cx="45" cy="17.4" r="10.5" fill="#a8906d" />
+								<circle cx="45" cy="15.3" r="10.5" fill="url(#sc-chk-l)" />
+								<circle
+									cx="45"
+									cy="15.3"
+									r="7.4"
+									fill="none"
+									stroke="rgba(120,94,58,0.32)"
+									stroke-width="1"
+								/>
+								<polygon
+									points="40.5,17.8 40.5,13.6 42.8,15.5 45,12.4 47.2,15.5 49.5,13.6 49.5,17.8"
+									fill="#f4ba36"
+									stroke="#7c4c06"
+									stroke-width="0.9"
+									stroke-linejoin="round"
+								/>
+							{:else}
+								<circle
+									cx="19"
+									cy="16"
+									r="10.5"
+									fill="#3b2a22"
+									stroke="#1c120d"
+									stroke-width="1.2"
+								/>
+								<circle cx="19" cy="16" r="7.4" fill="none" stroke="#6b4c3b" stroke-width="1.1" />
+								<circle
+									cx="45"
+									cy="16"
+									r="10.5"
+									fill="#f6efe2"
+									stroke="#b9a98f"
+									stroke-width="1.2"
+								/>
+								<circle cx="45" cy="16" r="7.4" fill="none" stroke="#d8cbb4" stroke-width="1.1" />
+								<polygon
+									points="40.5,18.4 40.5,14.2 42.8,16.1 45,13 47.2,16.1 49.5,14.2 49.5,18.4"
+									fill="#f2b632"
+									stroke="#9a6a0a"
+									stroke-width="0.8"
+								/>
+							{/if}
+						</svg>
+					</span>
+					<span class="tile-name">
+						{t(`checkers.pieces.${style}`)}
+						{#if config.checkerspieces === style}<Icon
+								name="check"
+								size={13}
+								strokeWidth={2.8}
+							/>{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if game === 'go'}
+	<section class="style-group" data-testid="quick-go-stones">
+		<h3>{t('settings.goStones')}</h3>
+		<div class="tile-grid">
+			{#each ['2d', '3d'] as const as style (style)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.gostones === style}
+					data-testid="quick-go-stones-{style}"
+					onclick={() => {
+						void setConfig({ gostones: style });
+						storeGoStones(style);
+					}}
+				>
+					<span class="disc-preview go-preview" aria-hidden="true">
+						<svg viewBox="0 0 64 32" width="64" height="32">
+							<line
+								x1="0"
+								y1="16"
+								x2="64"
+								y2="16"
+								stroke="#6b4d24"
+								stroke-width="1"
+								opacity="0.6"
+							/>
+							<line
+								x1="19"
+								y1="0"
+								x2="19"
+								y2="32"
+								stroke="#6b4d24"
+								stroke-width="1"
+								opacity="0.6"
+							/>
+							<line
+								x1="45"
+								y1="0"
+								x2="45"
+								y2="32"
+								stroke="#6b4d24"
+								stroke-width="1"
+								opacity="0.6"
+							/>
+							{#if style === '3d'}
+								<defs>
+									<radialGradient id="sc-go-b" cx="32%" cy="28%" r="72%">
+										<stop offset="0%" stop-color="#636c77" />
+										<stop offset="35%" stop-color="#2b3037" />
+										<stop offset="100%" stop-color="#07080a" />
+									</radialGradient>
+									<radialGradient id="sc-go-w" cx="32%" cy="28%" r="72%">
+										<stop offset="0%" stop-color="#ffffff" />
+										<stop offset="52%" stop-color="#f5f2eb" />
+										<stop offset="100%" stop-color="#b0a99b" />
+									</radialGradient>
+								</defs>
+								<circle cx="20.6" cy="18" r="10.5" fill="rgba(20,12,4,0.38)" />
+								<circle cx="19" cy="16" r="10.5" fill="url(#sc-go-b)" />
+								<circle cx="46.6" cy="18" r="10.5" fill="rgba(20,12,4,0.36)" />
+								<circle
+									cx="45"
+									cy="16"
+									r="10.5"
+									fill="url(#sc-go-w)"
+									stroke="rgba(130,122,108,0.45)"
+									stroke-width="0.7"
+								/>
+							{:else}
+								<circle
+									cx="19"
+									cy="16"
+									r="10.5"
+									fill="#1f2328"
+									stroke="#0b0d10"
+									stroke-width="1.1"
+								/>
+								<circle
+									cx="45"
+									cy="16"
+									r="10.5"
+									fill="#fbfaf7"
+									stroke="#b8b2a6"
+									stroke-width="1.1"
+								/>
+							{/if}
+						</svg>
+					</span>
+					<span class="tile-name">
+						{t(`go.stones.${style}`)}
+						{#if config.gostones === style}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
 {#if xiangqiLike}
 	<section class="style-group" data-testid="quick-xiangqi-pieces">
 		<h3>{t('settings.xiangqiPieces')}</h3>
@@ -353,7 +643,8 @@
 		width: 22px;
 		height: 22px;
 	}
-	.bg-checker-preview {
+	.bg-checker-preview,
+	.disc-preview {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -361,6 +652,19 @@
 		border-radius: 4px;
 		border: 1px solid var(--border);
 		background: #e7d4b1;
+	}
+	.othello-preview {
+		background: #236b3c;
+	}
+	.checkers-preview {
+		background: linear-gradient(
+			90deg,
+			var(--board-dark, #b58863) 50%,
+			var(--board-light, #f0d9b5) 50%
+		);
+	}
+	.go-preview {
+		background: #e5be7a;
 	}
 	.hands-preview {
 		display: flex;

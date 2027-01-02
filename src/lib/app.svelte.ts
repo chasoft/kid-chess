@@ -27,6 +27,9 @@ import type { GameType, Profile } from '#lib/types.js';
 import {
 	storedBackgammonCheckers,
 	storedBackgammonDiceSpeed,
+	storedCheckersPieces,
+	storedGoStones,
+	storedOthelloDiscs,
 	storedShogiHands,
 	type Config
 } from '#lib/url-config.js';
@@ -148,6 +151,9 @@ class AppState {
 			hands: storedShogiHands(),
 			bgcheckers: storedBackgammonCheckers(),
 			bgdice: storedBackgammonDiceSpeed(),
+			othellodiscs: storedOthelloDiscs(),
+			checkerspieces: storedCheckersPieces(),
+			gostones: storedGoStones(),
 			boardbg: true,
 			evalbar: storedEvalbar(),
 			think: true,

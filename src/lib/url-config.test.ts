@@ -27,6 +27,9 @@ const fallback: Config = {
 	hands: 'sides',
 	bgcheckers: '2d',
 	bgdice: 'normal',
+	othellodiscs: '2d',
+	checkerspieces: '2d',
+	gostones: '2d',
 	boardbg: true,
 	evalbar: false,
 	think: true,
@@ -68,6 +71,13 @@ describe('url config', () => {
 		expect(readParam(new URLSearchParams('hands=bars'), 'hands')).toBe('bars');
 		expect(readParam(new URLSearchParams('hands=sides'), 'hands')).toBe('sides');
 		expect(readParam(new URLSearchParams('hands=bogus'), 'hands')).toBeUndefined();
+		expect(readParam(new URLSearchParams('othellodiscs=3d'), 'othellodiscs')).toBe('3d');
+		expect(readParam(new URLSearchParams('othellodiscs=2d'), 'othellodiscs')).toBe('2d');
+		expect(readParam(new URLSearchParams('othellodiscs=bad'), 'othellodiscs')).toBeUndefined();
+		expect(readParam(new URLSearchParams('checkerspieces=3d'), 'checkerspieces')).toBe('3d');
+		expect(readParam(new URLSearchParams('checkerspieces=bad'), 'checkerspieces')).toBeUndefined();
+		expect(readParam(new URLSearchParams('gostones=3d'), 'gostones')).toBe('3d');
+		expect(readParam(new URLSearchParams('gostones=bad'), 'gostones')).toBeUndefined();
 	});
 
 	it('lets a valid URL param win and falls back otherwise', () => {

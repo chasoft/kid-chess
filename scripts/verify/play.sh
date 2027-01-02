@@ -223,7 +223,7 @@ NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && documen
 	ab click "[data-testid=mobile-game-toggle]" >/dev/null 2>&1
 	ab wait "[data-testid=game-picker]" >/dev/null 2>&1
 	sleep 0.5
-	expect "phone game picker opens full screen with every game tile" "(() => { const p=document.querySelector('[data-testid=game-picker]'); if (!p) return false; const r=p.getBoundingClientRect(); const tiles=[...p.querySelectorAll('.tile')]; return p.classList.contains('sheet') && Math.abs(r.left) <= 1 && Math.abs(r.top) <= 1 && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - window.innerHeight) <= 1 && tiles.map(t => t.dataset.testid).join(',') === 'game-chess,game-xiangqi,game-jieqi,game-gomoku,game-checkers,game-go' && tiles.every(t => t.getClientRects().length > 0); })()"
+	expect "phone game picker opens full screen with every game tile" "(() => { const p=document.querySelector('[data-testid=game-picker]'); if (!p) return false; const r=p.getBoundingClientRect(); const tiles=[...p.querySelectorAll('.tile')]; return p.classList.contains('sheet') && Math.abs(r.left) <= 1 && Math.abs(r.top) <= 1 && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - window.innerHeight) <= 1 && tiles.map(t => t.dataset.testid).join(',') === 'game-chess,game-xiangqi,game-jieqi,game-gomoku,game-checkers,game-go,game-othello' && tiles.every(t => t.getClientRects().length > 0); })()"
 	ab click "[data-testid=game-xiangqi]" >/dev/null 2>&1
 	sleep 0.9
 	expect "picking a tile in the phone picker switches the game" "document.querySelector('[data-testid=board-canvas]').dataset.game === 'xiangqi' && !document.querySelector('[data-testid=game-picker]')"

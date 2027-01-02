@@ -7,6 +7,7 @@ import { XiangqiGame } from './xiangqi.js';
 import { GomokuGame } from './gomoku.js';
 import { CheckersGame, checkersRulesOf, parseCheckersFen } from './checkers.js';
 import { GoGame, goSizeOf, parseGoFen } from './go.js';
+import { othelloFromFen } from './othello.js';
 
 export function createGame(type: GameType, fen?: string, setup?: unknown): GameAdapter {
 	if (type === 'jieqi') return new JieqiAdapter(isJieqiSetup(setup) ? setup : undefined);
@@ -17,6 +18,7 @@ export function createGame(type: GameType, fen?: string, setup?: unknown): GameA
 		for (const m of parsed.moves) g.play(m);
 		return g;
 	}
+	if (type === 'othello') return othelloFromFen(fen);
 	if (type === 'checkers') {
 		const parsed = parseCheckersFen(fen);
 		const rules = fen ? parsed.rules : checkersRulesOf(setup);

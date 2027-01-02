@@ -175,7 +175,8 @@ export function levelsBeaten(games: readonly Game[]): Record<GameType, number> {
 		jieqi: 0,
 		gomoku: 0,
 		checkers: 0,
-		go: 0
+		go: 0,
+		othello: 0
 	};
 	for (const g of games) {
 		if (g.mode === 'bot' && g.result === 'win' && g.botLevel) {

@@ -15,6 +15,7 @@ const jieqiOut = join(root, 'static/engines/jieqi');
 const gomokuOut = join(root, 'static/engines/gomoku');
 const checkersOut = join(root, 'static/engines/checkers');
 const goOut = join(root, 'static/engines/go');
+const othelloOut = join(root, 'static/engines/othello');
 
 const RELEASE = 'https://github.com/Maicarons/pikafish-js/releases/download/v1.0.0/';
 const NETWORKS = 'https://github.com/Maicarons/pikafish-js/releases/download/networks/';
@@ -242,6 +243,37 @@ for (const [name, url, hash] of GO) {
 	const data = Buffer.from(await res.arrayBuffer());
 	if (sha256(data) !== hash) throw new Error('Checksum mismatch for ' + name);
 	await writeFile(path, data);
+}
+
+// Edax (GPL-3.0) for Cờ Lật, our own WebAssembly build (see vendor/edax), from this repo's release asset.
+const EDAX_URL =
+	'https://github.com/chasoft/kid-chess/releases/download/edax-wasm-0be7e9b/edax-wasm.tar.gz';
+const EDAX_TGZ_SHA = '3884d89f41bad3eb5e95c8d16b6adea5c70ceb12ae52c255c31d1c9b0786ff89';
+const EDAX = {
+	'edax.mjs': '0541ebd27f19027d6a6028e3bdb54852f27ad48e73dcbdae2407fed99772e5db',
+	'edax.wasm': '8ec6a53780b19cb27e4121ab0e125f4924f7a42ec48ff7d65401ea6e4ecb3352',
+	'eval.dat': 'f8b2299612d9fa4414157e70e932636e33111c2602d0c2fc382a7d90ef21b792'
+};
+
+async function edaxReady() {
+	for (const [name, hash] of Object.entries(EDAX))
+		if (!(await matches(join(othelloOut, name), hash))) return false;
+	return true;
+}
+
+if (!(await edaxReady())) {
+	await mkdir(othelloOut, { recursive: true });
+	const res = await fetch(EDAX_URL);
+	if (!res.ok) throw new Error('Could not download Edax (' + res.status + ')');
+	const tgz = Buffer.from(await res.arrayBuffer());
+	if (sha256(tgz) !== EDAX_TGZ_SHA) throw new Error('Checksum mismatch for the Edax package');
+	const archive = join(othelloOut, 'edax.tgz');
+	await writeFile(archive, tgz);
+	const { execFileSync } = await import('node:child_process');
+	execFileSync('tar', ['-xzf', archive, '-C', othelloOut, ...Object.keys(EDAX)]);
+	const { rm } = await import('node:fs/promises');
+	await rm(archive);
+	if (!(await edaxReady())) throw new Error('Edax files do not match their checksums');
 }
 
 console.log('engine assets ready in static/engines');

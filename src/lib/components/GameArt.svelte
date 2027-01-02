@@ -50,6 +50,14 @@
 		{ side: 'w', x: 68.75, y: 56.25 },
 		{ side: 'b', x: 31.25, y: 56.25 }
 	];
+	const otDiscs = [
+		{ side: 'b', x: 37.5, y: 37.5 },
+		{ side: 'w', x: 62.5, y: 37.5 },
+		{ side: 'w', x: 37.5, y: 62.5 },
+		{ side: 'b', x: 62.5, y: 62.5 },
+		{ side: 'b', x: 62.5, y: 12.5 },
+		{ side: 'w', x: 12.5, y: 62.5 }
+	];
 	const gmStones = [
 		{ side: 'b', x: 20, y: 20, win: true },
 		{ side: 'w', x: 35, y: 20 },
@@ -93,6 +101,12 @@
 		<span class="board go-board">
 			{#each goStones as s, i (i)}
 				<span class={['stone', 'go-stone', s.side]} style="left:{s.x}%;top:{s.y}%"></span>
+			{/each}
+		</span>
+	{:else if game === 'othello'}
+		<span class="board ot-board">
+			{#each otDiscs as d, i (i)}
+				<span class={['disc', d.side]} style="left:{d.x}%;top:{d.y}%"></span>
 			{/each}
 		</span>
 	{:else if game === 'checkers'}
@@ -222,6 +236,26 @@
 	}
 	.go-stone {
 		width: 11%;
+	}
+	.ot-board {
+		background-color: #2f8f4e;
+		background-image:
+			linear-gradient(to right, rgba(10, 50, 25, 0.7) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(10, 50, 25, 0.7) 1px, transparent 1px);
+		background-size: 25% 25%;
+	}
+	.ot-board .disc {
+		position: absolute;
+		width: 20%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		transform: translate(-50%, -50%);
+	}
+	.ot-board .disc.b {
+		background: #1c1f22;
+	}
+	.ot-board .disc.w {
+		background: #f4f1ea;
 	}
 	.gm-board {
 		background-color: #e9c285;

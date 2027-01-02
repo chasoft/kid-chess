@@ -25,7 +25,9 @@ const ENGINES = `Engines and networks
 - Marcher (checkers), MIT: https://github.com/Stermere/Checkers-Engine
 - KataGo (go) and its b6c96 network, MIT: https://github.com/lightvector/KataGo
   Browser build by web-katrain: https://github.com/Sir-Teo/web-katrain
-  Includes Eigen, MPL 2.0.`;
+  Includes Eigen, MPL 2.0.
+- Edax (Reversi), GPL-3.0: https://github.com/othelloclub/edax-reversi-OC
+  Build script and patch: https://github.com/chasoft/kid-chess/tree/main/vendor/edax`;
 
 const ART = `Chess piece art, from https://github.com/lichess-org/lila (public/piece)
 Changed for aChess: each SVG is embedded in the app with a "color-scheme" style added.

@@ -48,7 +48,10 @@
 	});
 
 	const gomoku = $derived(
-		gameType === 'gomoku' || gameType === 'go' || (gameType === 'checkers' && darkFirst !== false)
+		gameType === 'gomoku' ||
+			gameType === 'go' ||
+			gameType === 'othello' ||
+			(gameType === 'checkers' && darkFirst !== false)
 	);
 	const firstSideName = $derived(
 		gomoku

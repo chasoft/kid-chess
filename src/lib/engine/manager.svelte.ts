@@ -1,7 +1,15 @@
 import type { GameType } from '#lib/types.js';
 import type { EngineController } from './types.js';
 import { failure, type EngineStatus } from './status.js';
-import { devicePack, jieqiPack, katagoPack, rapfiPack, storeIds, type Pack } from './packs.js';
+import {
+	devicePack,
+	edaxPack,
+	jieqiPack,
+	katagoPack,
+	rapfiPack,
+	storeIds,
+	type Pack
+} from './packs.js';
 
 /** Engines the manager owns. `jieqi` (Cờ Úp) is not a chooser game yet, so it is not in GAMES. */
 export type EngineId = GameType;
@@ -83,7 +91,8 @@ class EngineManager {
 		jieqi: blank(),
 		gomoku: blank(),
 		checkers: blank(),
-		go: blank()
+		go: blank(),
+		othello: blank()
 	});
 	private running: Partial<Record<EngineId, Running>> = {};
 	private listeners = new Set<Listener>();
@@ -103,6 +112,7 @@ class EngineManager {
 		if (game === 'jieqi') return jieqiPack();
 		if (game === 'gomoku') return rapfiPack();
 		if (game === 'go') return katagoPack();
+		if (game === 'othello') return edaxPack();
 		if (game === 'checkers')
 			return { game: 'checkers', id: 'rapid-draughts', version: '2.0.1', files: [] };
 		return devicePack(game);
@@ -171,6 +181,7 @@ class EngineManager {
 
 	private async create(game: EngineId, onStatus: (status: EngineStatus) => void) {
 		if (game === 'go') return new (await import('./katago.js')).KatagoEngine(onStatus);
+		if (game === 'othello') return new (await import('./edax.js')).EdaxEngine(onStatus);
 		if (game === 'checkers') return new (await import('./draughts.js')).DraughtsEngine(onStatus);
 		if (game === 'gomoku') return new (await import('./rapfi.js')).RapfiEngine(onStatus);
 		if (game === 'jieqi') return new (await import('./jieqi.js')).JieqiEngine(onStatus);

@@ -56,6 +56,7 @@
 	import { CheckersGame, checkersDarkFirst, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
 	import { GoGame, goLabel, GO_PASS, GO_RESIGN } from '#lib/game/go.js';
+	import { OthelloGame, OTHELLO_PASS } from '#lib/game/othello.js';
 	import type { GoScore } from '#lib/game/go.js';
 	import type { KatagoEngine } from '#lib/engine/katago.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
@@ -352,7 +353,16 @@
 	const gomoku = $derived(game.gameType === 'gomoku');
 	const checkers = $derived(game.gameType === 'checkers');
 	const go = $derived(game.gameType === 'go');
-	const stones = $derived(gomoku || go);
+	const othello = $derived(game.gameType === 'othello');
+	const stones = $derived(gomoku || go || othello);
+	const othelloCounts = $derived.by(() => {
+		void version;
+		return displayGame instanceof OthelloGame ? displayGame.counts() : { black: 0, white: 0 };
+	});
+	const othelloPassed = $derived.by((): Side | null => {
+		void version;
+		return game instanceof OthelloGame && !game.status().over ? game.passedLast() : null;
+	});
 	/** Games whose first player `w` is drawn dark: Gomoku and Checkers. */
 	const darkFirst = $derived(
 		stones || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
@@ -816,6 +826,7 @@
 		'no-moves': 'reason.noMoves',
 		'checkers-draw': 'reason.checkersDraw',
 		'go-score': 'reason.goScore',
+		discs: 'reason.discs',
 		resign: 'reason.resign'
 	};
 
@@ -851,9 +862,10 @@
 
 	const banner = $derived.by(() => {
 		if (!status.over) {
-			return (
-				t('turn.side', { side: sideName(turn) }) + (status.check ? ' · ' + t('turn.check') : '')
-			);
+			const turnText = t('turn.side', { side: sideName(turn) });
+			if (othelloPassed)
+				return t('othello.passed', { side: sideName(othelloPassed) }) + ' · ' + turnText;
+			return turnText + (status.check ? ' · ' + t('turn.check') : '');
 		}
 		const why = status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : '';
 		if (status.winner === 'draw' || status.winner === null)
@@ -990,7 +1002,15 @@
 			intersections: g.intersections,
 			pieces: g.pieces(),
 			selected,
-			targets,
+			targets:
+				g instanceof OthelloGame &&
+				!viewingHistory &&
+				!st.over &&
+				!(mode === 'bot' && g.turn() !== kidSide)
+					? g.mustPass()
+						? []
+						: g.legalMoves().map((m) => ({ to: m.to, capture: false }))
+					: targets,
 			// Stone games mark every forbidden point; piece games those of the picked piece.
 			banned: banned.filter((m) => stones || m.from === selected).map((m) => m.to),
 			mustCapture: g instanceof CheckersGame ? g.mustCapture() : [],
@@ -1166,7 +1186,8 @@
 		announce(played);
 		const kidMove = mode === 'bot' && mover === kidSide;
 		if (mode === 'bot') botTalkAfterMove(played);
-		if (mode === 'hotseat' || kidMove) void reviewMove(beforeFen, played, mover);
+		if ((mode === 'hotseat' || kidMove) && uci !== OTHELLO_PASS)
+			void reviewMove(beforeFen, played, mover);
 		else void refreshEval();
 		void saveIfOver();
 		void maybeBotMove();
@@ -1328,7 +1349,7 @@
 	}
 
 	async function maybeBotMove() {
-		if (mode !== 'bot' || game.status().over || game.turn() === kidSide) return;
+		if (mode !== 'bot' || game.status().over || game.turn() === kidSide || forcedPass()) return;
 		const mine = epoch;
 		const fen = game.fen();
 		thinking = true;
@@ -1429,6 +1450,20 @@
 			}
 		}
 	}
+
+	/** Reversi: the side to move can only pass. */
+	const forcedPass = () => game instanceof OthelloGame && game.mustPass();
+
+	// Reversi: pass for the side that cannot place a disc, after a moment to see the board.
+	$effect(() => {
+		void version;
+		if (!restored || !chosen || viewingHistory || !forcedPass()) return;
+		const target = game;
+		const timer = setTimeout(() => {
+			if (game === target && forcedPass()) commit(OTHELLO_PASS);
+		}, 900);
+		return () => clearTimeout(timer);
+	});
 
 	async function showHint() {
 		if (displayStatus.over || botTurn) return;
@@ -1626,13 +1661,20 @@
 		thinkingArrow = null;
 		if (mode === 'bot') {
 			let undone = false;
-			while (game.history().length && (game.status().over || game.turn() !== kidSide || !undone)) {
+			while (
+				game.history().length &&
+				(game.status().over || game.turn() !== kidSide || forcedPass() || !undone)
+			) {
 				if (!game.undo()) break;
 				undone = true;
-				if (game.turn() === kidSide && !game.status().over) break;
+				if (game.turn() === kidSide && !game.status().over && !forcedPass()) break;
 			}
 			if (!undone) return;
-		} else if (!game.undo()) return;
+		} else {
+			if (!game.undo()) return;
+			// Do not stop on a forced pass: it would be made again at once.
+			while (forcedPass() && game.undo());
+		}
 		selected = null;
 		hintArrow = null;
 		hintTip = null;
@@ -1799,9 +1841,12 @@
 		const winner = status.winner;
 		return winner && winner !== 'draw' ? t('result.sideWins', { side: sideName(winner) }) : banner;
 	});
-	const resultReason = $derived(
-		status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : ''
-	);
+	const resultReason = $derived.by(() => {
+		const why = status.reason && REASONS[status.reason] ? t(REASONS[status.reason]) : '';
+		if (!othello) return why;
+		const discs = t('othello.discs', { black: othelloCounts.black, white: othelloCounts.white });
+		return why ? discs + ' · ' + why : discs;
+	});
 	let resultTalk = $state<string | null>(null);
 
 	// Celebrate a win once per finished game: the kid's win vs the computer, or either winner in 2 Players.
@@ -2067,6 +2112,12 @@
 									<span class="thinking-pill warn">{t('play.engineFailed')}</span>
 								{/if}
 								<div class="strip-caps" data-testid="captured">
+									{#if othello}<span class="go-caps" data-testid="othello-count-top">
+											{t('othello.discs', {
+												black: othelloCounts.black,
+												white: othelloCounts.white
+											})}
+										</span>{/if}
 									{#if go}<span class="go-caps" data-testid="go-captures-top">
 											{t('go.captures', { n: topCaptured.length })}
 										</span>{/if}

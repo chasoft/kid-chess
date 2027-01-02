@@ -73,7 +73,15 @@ describe('stats aggregation', () => {
 			game({ gameType: 'xiangqi', botLevel: 6, result: 'win' }),
 			game({ gameType: 'xiangqi', mode: 'local', botLevel: null, result: 'win' })
 		]);
-		expect(beaten).toEqual({ chess: 3, xiangqi: 6, jieqi: 0, gomoku: 0, checkers: 0, go: 0 });
+		expect(beaten).toEqual({
+			chess: 3,
+			xiangqi: 6,
+			jieqi: 0,
+			gomoku: 0,
+			checkers: 0,
+			go: 0,
+			othello: 0
+		});
 	});
 
 	it('builds an accuracy trend oldest first', () => {

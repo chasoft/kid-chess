@@ -208,7 +208,7 @@ browser_start settings
 	ab open "$BASE/settings?lang=en&tab=board" >/dev/null 2>&1
 	ab wait "[data-testid=applies-coords]" >/dev/null 2>&1
 	sleep 0.4
-	expect "board options list their games as plain text" "document.querySelector('[data-testid=applies-coords]').textContent === 'Gomoku · Go' && !document.querySelector('.game-chip')"
+	expect "board options list their games as plain text" "document.querySelector('[data-testid=applies-coords]').textContent === 'Gomoku · Go · Reversi' && !document.querySelector('.game-chip')"
 
 	axe_pages "settings|/settings?lang=vi" "settings-board|/settings?lang=vi&tab=board" "settings-theme|/settings?lang=vi&tab=theme" "settings-chess|/settings?lang=en&tab=chess" "settings-app|/settings?lang=vi&tab=app&scheme=dark"
 	ab set viewport 390 844 >/dev/null 2>&1

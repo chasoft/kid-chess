@@ -68,6 +68,7 @@ export function storeIds(game: Pack['game']): string[] {
 	if (game === 'jieqi') return ['pikajieqi'];
 	if (game === 'gomoku') return ['rapfi'];
 	if (game === 'go') return ['katago'];
+	if (game === 'othello') return ['edax'];
 	return [];
 }
 
@@ -134,4 +135,10 @@ export function katagoPack(): Pack {
 		base + 'katago-relaxed.wasm',
 		base + 'model.bin.gz'
 	]);
+}
+
+/** Edax (GPL-3.0) for Cờ Lật, built to WebAssembly, with its evaluation file. */
+export function edaxPack(): Pack {
+	const base = '/engines/othello/';
+	return pack('othello', 'edax', [base + 'edax.mjs', base + 'edax.wasm', base + 'eval.dat']);
 }

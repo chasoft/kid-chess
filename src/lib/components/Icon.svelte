@@ -7,6 +7,7 @@
 		| 'gomoku'
 		| 'checkers'
 		| 'go'
+		| 'othello'
 		| 'chart'
 		| 'users'
 		| 'switch-user'
@@ -120,6 +121,12 @@
 		<circle cx="9.3" cy="9.3" r="2.4" fill="currentColor" />
 		<circle cx="14.7" cy="14.7" r="2.4" />
 		<circle cx="14.7" cy="9.3" r="2.4" fill="currentColor" />
+	{:else if name === 'othello'}
+		<rect x="3.5" y="3.5" width="17" height="17" rx="2" />
+		<circle cx="9" cy="9" r="3" fill="currentColor" />
+		<circle cx="15" cy="15" r="3" fill="currentColor" />
+		<circle cx="15" cy="9" r="3" />
+		<circle cx="9" cy="15" r="3" />
 	{:else if name === 'checkers'}
 		<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
 		<path

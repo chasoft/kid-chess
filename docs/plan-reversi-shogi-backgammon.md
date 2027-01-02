@@ -15,7 +15,7 @@ Each step ships on its own. Steps 2 and 3 are two PRs each.
 
 ## Step 1: Reversi (Cờ Lật)
 
-**Status (2027-01-02):** done in [PR #140](https://github.com/chasoft/kid-chess/pull/140), waiting for a squash merge. Not yet tried on a real phone or iPad. The notes below describe the branch as it was before that work.
+**Status (2027-01-02):** done in [PR #140](https://github.com/chasoft/kid-chess/pull/140). Not yet tried on a real phone or iPad. The notes below describe the branch as it was before that work.
 
 Already on `feat/othello` (pushed, no PR): rules and tests, Edax engine with six levels, legal-move dots, disc counts, pass notice, catalog entry, `scripts/verify/othello.sh`. The last commit says the local game-over check still fails.
 

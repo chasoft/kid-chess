@@ -1,7 +1,5 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
-	import Board from '#lib/board/Board.svelte';
-	import type { BoardState } from '#lib/board/renderer.js';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
 	import { trapDialog } from '#lib/dialog.js';
 	import { t } from '#lib/i18n/index.svelte.js';
@@ -10,14 +8,12 @@
 	let {
 		anchor,
 		moves,
-		board,
 		mascot: mascotId = null,
 		oncontinue,
 		onnew
 	}: {
 		anchor?: HTMLElement;
 		moves: number;
-		board: BoardState;
 		mascot?: string | null;
 		oncontinue: () => void;
 		onnew: () => void;
@@ -42,18 +38,6 @@
 			after: detail.slice(match.index + match[0].length)
 		};
 	});
-	const thumbnail = $derived<BoardState>({
-		...board,
-		selected: null,
-		targets: [],
-		mustCapture: [],
-		victims: [],
-		hintArrow: null,
-		thinkingArrow: null,
-		threats: [],
-		liveStones: undefined
-	});
-
 	let stage: HTMLDivElement | undefined = $state();
 	let card: HTMLDivElement | undefined = $state();
 	let box = $state<{ left: number; top: number; scale: number } | null>(null);
@@ -139,17 +123,12 @@
 		>
 			<div class="ask-content">
 				<strong class="ask-title">{title}</strong>
-				<div class="ask-summary">
-					<div class="ask-board" data-testid="new-game-board" inert>
-						<Board board={thumbnail} ontap={() => {}} ondrop={() => {}} />
-					</div>
-					<p class="ask-detail">
-						{detailParts.before}{#if detailParts.count}<MoveBadge
-								move={{ label: detailParts.count }}
-								accent
-							/>{/if}{detailParts.after}
-					</p>
-				</div>
+				<p class="ask-detail">
+					{detailParts.before}{#if detailParts.count}<MoveBadge
+							move={{ label: detailParts.count }}
+							accent
+						/>{/if}{detailParts.after}
+				</p>
 			</div>
 			<div class="ask-actions">
 				<button type="button" class="btn" data-testid="confirm-new-cancel" onclick={oncontinue}>
@@ -229,21 +208,6 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 10px;
-	}
-	.ask-summary {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		width: 100%;
-		text-align: left;
-	}
-	.ask-board {
-		flex: none;
-		width: 100px;
-		height: 100px;
-	}
-	.ask-board :global(canvas) {
-		box-shadow: none;
 	}
 	.ask-actions {
 		margin-top: auto;

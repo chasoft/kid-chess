@@ -2702,21 +2702,6 @@
 	<NewGameDialog
 		anchor={boardWrap}
 		moves={history.length}
-		board={{
-			gameType: game.gameType,
-			files: game.files,
-			ranks: game.ranks,
-			intersections: game.intersections,
-			pieces: game.pieces(),
-			selected: null,
-			targets: [],
-			lastMove: game.lastMove(),
-			checkedKing: game.checkedKing(),
-			flipped,
-			setup: game instanceof CheckersGame ? game.rules : undefined,
-			ply: history.length,
-			over: false
-		}}
 		mascot={page.url.searchParams.get('mascot')}
 		oncontinue={() => (confirmNew = false)}
 		onnew={confirmStart}

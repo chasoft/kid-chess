@@ -56,7 +56,8 @@
 	import { CheckersGame, checkersDarkFirst, parseCheckersFen } from '#lib/game/checkers.js';
 	import { gomokuLabel } from '#lib/game/gomoku.js';
 	import { GoGame, goLabel, GO_PASS, GO_RESIGN } from '#lib/game/go.js';
-	import { OthelloGame, OTHELLO_PASS } from '#lib/game/othello.js';
+	import { OthelloGame, OTHELLO_PASS, othelloFromFen } from '#lib/game/othello.js';
+	import { saveDefaultGame } from '#lib/default-game.js';
 	import type { GoScore } from '#lib/game/go.js';
 	import type { KatagoEngine } from '#lib/engine/katago.js';
 	import GamePicker from '#lib/components/GamePicker.svelte';
@@ -1019,6 +1020,7 @@
 			setup: g instanceof CheckersGame ? g.rules : undefined,
 			victims: g instanceof CheckersGame && selected ? g.captureVictims(selected) : [],
 			lastMove: g.lastMove(),
+			playerSide: mode === 'bot' ? kidSide : undefined,
 			checkedKing: g.checkedKing(),
 			flipped,
 			hintArrow,
@@ -1257,9 +1259,16 @@
 		evals = next;
 	}
 
+	function trackPending(p: Promise<unknown>) {
+		const tracked = p.finally(() => {
+			pending = pending.filter((x) => x !== tracked);
+		});
+		pending.push(tracked);
+	}
+
 	function refreshEval() {
 		if (plain) return;
-		pending.push(runRefreshEval());
+		trackPending(runRefreshEval());
 	}
 
 	async function runRefreshEval() {
@@ -1292,7 +1301,7 @@
 
 	function reviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
 		if (plain) return;
-		pending.push(runReviewMove(beforeFen, played, mover));
+		trackPending(runReviewMove(beforeFen, played, mover));
 	}
 
 	async function runReviewMove(beforeFen: string, played: PlayedMove, mover: Side) {
@@ -1305,10 +1314,22 @@
 			const terminal = terminalScore(mover);
 			let afterMover: Score | null = terminal;
 			if (!terminal) {
-				const after = await engine.analyze(afterFen, 10);
-				afterMover = after.score ? { type: after.score.type, value: -after.score.value } : null;
+				// Reversi: when the opponent must pass, evaluate after the pass from the same mover's turn.
+				let evalFen = afterFen;
+				let sameTurn = false;
+				if (game.gameType === 'othello') {
+					const afterGame = othelloFromFen(afterFen);
+					if (afterGame.mustPass() && afterGame.play(OTHELLO_PASS)) {
+						evalFen = afterGame.fen();
+						sameTurn = true;
+					}
+				}
+				const after = await engine.analyze(evalFen, 10);
+				afterMover = after.score
+					? { type: after.score.type, value: sameTurn ? after.score.value : -after.score.value }
+					: null;
 				if (mine === epoch && game.fen() === afterFen && after.score) {
-					evalScore = toFirstPov(after.score, game.turn());
+					evalScore = toFirstPov(after.score, sameTurn ? mover : game.turn());
 				}
 			} else if (mine === epoch) {
 				evalScore = toFirstPov(terminal, mover);
@@ -1347,6 +1368,9 @@
 			if (mine === epoch) engineNote = true;
 		}
 	}
+
+	/** Reversi: the shortest time before the computer places its disc. */
+	const OTHELLO_REPLY_MS = 1000;
 
 	async function maybeBotMove() {
 		if (mode !== 'bot' || game.status().over || game.turn() === kidSide || forcedPass()) return;
@@ -1421,15 +1445,17 @@
 					legal.find((m) => m.uci.slice(0, 4) === uci?.slice(0, 4))?.uci ?? legal[0]?.uci ?? null;
 			}
 			if (!uci) return;
+			let minMs = 0;
 			if (showThinkingArrow && uci.length >= 4) {
-				if (!thinkingArrow) {
-					thinkingArrow = { from: uci.slice(0, 2), to: uci.slice(2, 4) };
-				}
-				const elapsed = performance.now() - startedAt;
-				if (elapsed < 280) {
-					await new Promise((r) => setTimeout(r, 280 - elapsed));
-					if (mine !== epoch || game.fen() !== fen) return;
-				}
+				thinkingArrow ??= { from: uci.slice(0, 2), to: uci.slice(2, 4) };
+				minMs = 280;
+			}
+			// Edax replies at once, so its discs would flip while the player's still do.
+			if (game.gameType === 'othello') minMs = OTHELLO_REPLY_MS;
+			const wait = minMs - (performance.now() - startedAt);
+			if (wait > 0) {
+				await new Promise((r) => setTimeout(r, wait));
+				if (mine !== epoch || game.fen() !== fen) return;
 			}
 			const played = game.play(uci);
 			if (!played) return;
@@ -1494,7 +1520,7 @@
 				return;
 			}
 			hintArrow =
-				targetType === 'gomoku' || targetType === 'go'
+				targetType === 'gomoku' || targetType === 'go' || targetType === 'othello'
 					? { from: a.bestMove, to: a.bestMove }
 					: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
 			const pvSteps =
@@ -1726,6 +1752,7 @@
 	}
 
 	async function choose(next: GameType) {
+		if (!app.guest) saveDefaultGame(next, app.activeId);
 		await setGame(next);
 		await app.setPreferredGame(next);
 	}
@@ -1765,46 +1792,82 @@
 		version++;
 	}
 
+	let savingEpoch = -1;
+
 	async function saveIfOver() {
 		if (game instanceof GoGame && game.awaitingScore()) {
 			await scoreGo();
 			if (game.awaitingScore()) return;
 		}
 		const s = game.status();
-		if (!s.over || finished) return;
+		if (!s.over || finished || savingEpoch === epoch) return;
 		const mine = epoch;
-		await Promise.allSettled(pending);
-		if (mine !== epoch || !game.status().over || finished) return;
+		savingEpoch = mine;
+		const activeProfileId = app.active?.id ?? null;
 		const view: Side = mode === 'bot' ? kidSide : 'w';
 		const result =
 			s.winner === 'draw' || s.winner === null ? 'draw' : s.winner === view ? 'win' : 'loss';
-		const judged = judgedPoints();
+		const gameTypeSnap = game.gameType;
+		const movesSnap = game
+			.history()
+			.map((m) => m.uci)
+			.join(' ');
+		const modeSnap = mode === 'bot' ? ('bot' as const) : ('local' as const);
+		const levelSnap = mode === 'bot' ? level : null;
+		const setupSnap = gameSetupOf(game);
 		const stamp = new Date().toISOString();
-		const record: Game = {
-			id: crypto.randomUUID(),
-			profileId: app.active?.id ?? '',
-			gameType: game.gameType,
-			result,
-			moves: game
-				.history()
-				.map((m) => m.uci)
-				.join(' '),
-			accuracy: averageAccuracy(judged),
-			mode: mode === 'bot' ? 'bot' : 'local',
-			botLevel: mode === 'bot' ? level : null,
-			playerSide: view,
-			evals: $state.snapshot(evals).filter((e): e is EvalPoint => !!e),
-			moveCounts: judged.length ? countQualities(judged) : emptyCounts(),
-			createdAt: stamp,
-			updatedAt: stamp,
-			notes: storeNotes(noteState.book),
-			setup: gameSetupOf(game)
+		const id = crypto.randomUUID();
+
+		const snapshotRecord = (): Game => {
+			const judged = judgedPoints();
+			return {
+				id,
+				profileId: activeProfileId ?? '',
+				gameType: gameTypeSnap,
+				result,
+				moves: movesSnap,
+				accuracy: averageAccuracy(judged),
+				mode: modeSnap,
+				botLevel: levelSnap,
+				playerSide: view,
+				evals: $state.snapshot(evals).filter((e): e is EvalPoint => !!e),
+				moveCounts: judged.length ? countQualities(judged) : emptyCounts(),
+				createdAt: stamp,
+				updatedAt: new Date().toISOString(),
+				notes: storeNotes(noteState.book),
+				setup: setupSnap
+			};
 		};
-		if (app.active) {
-			await db.games.add(record);
-			savedId = record.id;
+
+		// Save the finished game right away so navigating away, reloading, or a slow review queue cannot lose it.
+		if (activeProfileId) {
+			await db.games.add(snapshotRecord());
+			if (mine !== epoch || !game.status().over) {
+				await db.games.delete(id);
+				return;
+			}
+			savedId = id;
+		}
+
+		// Let in-flight move reviews settle (bounded so a busy engine never blocks the result dialog).
+		const settle = Promise.allSettled([...pending]);
+		await Promise.race([settle, new Promise((r) => setTimeout(r, 2000))]);
+		if (mine !== epoch || !game.status().over || finished) return;
+
+		const record = snapshotRecord();
+		if (activeProfileId && savedId === id) {
+			await db.games.put(record);
 		}
 		finished = record;
+
+		// If late analyses finish after the 2s cap, refresh the saved record with final accuracy and evals.
+		void settle.then(async () => {
+			if (mine !== epoch || savedId !== id) return;
+			const finalRecord = snapshotRecord();
+			if (activeProfileId) await db.games.put(finalRecord);
+			if (finished?.id === id) finished = finalRecord;
+		});
+
 		resultTalk = null;
 		if (record.mode === 'bot' && config.talk && !gomoku && record.result !== 'draw') {
 			if (bubble && (bubble.event === 'botWins' || bubble.event === 'botLoses')) {

@@ -17,7 +17,9 @@
 	const tone = $derived(text === '0.0' ? 'even' : text.startsWith('-') ? 'behind' : 'ahead');
 	const label = $derived(t('play.evaluation') + ': ' + text);
 	const unit = $derived(
-		game === 'go' || game === 'xiangqi' || game === 'checkers' ? game : 'chess'
+		game === 'go' || game === 'xiangqi' || game === 'checkers' || game === 'othello'
+			? game
+			: 'chess'
 	);
 	const meaning = $derived.by(() => {
 		const info = explainScore(score, over);

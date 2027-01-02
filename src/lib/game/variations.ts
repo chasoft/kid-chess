@@ -59,7 +59,7 @@ export function formatPvFromMoves(
 	const limit = Math.min(pvUci.length, maxPlies);
 	for (let i = 0; i < limit; i++) {
 		const uci = pvUci[i];
-		if (!uci || uci.length < 4) break;
+		if (!uci) break;
 		const played = g.play(uci);
 		if (!played) break;
 		out.push({

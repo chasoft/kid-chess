@@ -36,8 +36,22 @@ expect "Black moves first" "document.querySelector('[data-testid=turn]')?.textCo
 expect "disc counter shows 2 and 2" "document.querySelector('[data-testid=othello-count-top]')?.textContent.includes('2')"
 
 tap_point d3
+expect "Edax waits before replying" "$PLIES === 1 && $CANVAS?.dataset.lastMoveBy === 'player'"
 wait_plies 2
 expect "a disc gets an Edax reply" "$PLIES === 2"
+expect "the reply is marked as the computer's" "$CANVAS?.dataset.lastMoveBy === 'engine'"
+
+# The inspector board follows the chosen engine variation.
+PREVIEW="document.querySelectorAll('[data-testid=board-canvas]')[1]?.dataset"
+ab click "[data-testid=inspect-move-2]" >/dev/null 2>&1
+ab wait "[data-testid=variant-line-0]" >/dev/null 2>&1
+sleep 1
+expect "the inspector rings the best move" "$PREVIEW.pieces === '5' && $PREVIEW.hint.length === 4"
+ab click "[data-testid=variant-line-0]" >/dev/null 2>&1
+sleep 0.8
+expect "choosing a variation plays it on the inspector board" "+$PREVIEW.pieces === 6"
+ab press Escape >/dev/null 2>&1
+sleep 0.5
 
 ab click "[data-testid=undo]" >/dev/null 2>&1
 sleep 0.6
@@ -81,4 +95,48 @@ for sq in f5 d6 c5 f4 e3 f6 g5 e6 e7; do tap_point "$sq"; done
 sleep 1.5
 expect "a local game reaches the game-over dialog" "!!document.querySelector('[role=dialog]')"
 expect "the game-over dialog shows the final disc count" "/Black 13 · White 0/.test(document.querySelector('[role=dialog]')?.textContent ?? '')"
+ab click "[data-testid=post-game-hide]" >/dev/null 2>&1
+sleep 0.3
+
+# Opponent modal shows Black and White (not two Blacks) for Reversi.
+ab click "[data-testid=choose-opponent]" >/dev/null 2>&1
+ab wait "[data-testid=modal-tab-bot]" >/dev/null 2>&1
+ab click "[data-testid=modal-tab-bot]" >/dev/null 2>&1
+ab wait "[data-testid=modal-side-w]" >/dev/null 2>&1
+expect "opponent modal lists Black and White for Reversi" "document.querySelector('[data-testid=modal-side-w]')?.textContent.includes('Black') && document.querySelector('[data-testid=modal-side-b]')?.textContent.includes('White')"
+ab press Escape >/dev/null 2>&1
+sleep 0.4
+
+# With an active profile, a finished Reversi game is saved and reviewable in Progress.
+ab click ".rail a[href='/profiles'], .rail a[href^='/profiles?']" >/dev/null 2>&1
+ab wait "[data-testid=new-profile]" >/dev/null 2>&1
+ab click "[data-testid=new-profile]" >/dev/null 2>&1
+ab fill "[data-testid=profile-name]" "Alex" >/dev/null 2>&1
+ab click "[data-testid=save-profile]" >/dev/null 2>&1
+ab wait "[data-testid=profile-Alex]" >/dev/null 2>&1
+
+ab open "$BASE/?game=othello&play=local&lang=en" >/dev/null 2>&1
+ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
+sleep 1.2
+for sq in f5 d6 c5 f4 e3 f6 g5 e6 e7; do tap_point "$sq"; done
+for _ in $(seq 1 30); do
+	[ "$(ab eval "!!document.querySelector('[data-testid=post-game]')" 2>&1 | tail -n 1)" = "true" ] && break
+	sleep 0.4
+done
+expect "finished Reversi game shows result dialog with profile" "!!document.querySelector('[data-testid=post-game]')"
+ab click "[data-testid=post-game-hide]" >/dev/null 2>&1
+sleep 0.3
+ab click ".rail a[href='/progress'], .rail a[href^='/progress?']" >/dev/null 2>&1
+ab wait "[data-testid=saved-games]" >/dev/null 2>&1
+sleep 0.6
+expect "Progress lists the saved Reversi game" "[...document.querySelectorAll('[data-testid=saved-game] .g-main')].some(e => e.textContent.includes('Reversi'))"
+ab click "[data-testid=filter-othello]" >/dev/null 2>&1
+sleep 0.3
+expect "Reversi filter shows the saved game" "document.querySelectorAll('[data-testid=saved-game]').length === 1"
+ab click "[data-testid=replay-game]" >/dev/null 2>&1
+ab wait "[data-testid=replay]" >/dev/null 2>&1
+sleep 0.8
+ab click "[data-testid=replay-last]" >/dev/null 2>&1
+sleep 0.4
+expect "Replay opens the saved Reversi game with disc count" "document.querySelector('[data-testid=replay] canvas')?.dataset.game === 'othello' && /Black 13 · White 0/.test(document.querySelector('[data-testid=replay-othello-counts]')?.textContent ?? '')"
 browser_end

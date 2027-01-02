@@ -188,6 +188,7 @@ export const vi: Record<MessageKey, string> = {
 	'evalTip.unit.xiangqi': '{n} quân Binh',
 	'evalTip.unit.checkers': '{n} quân',
 	'evalTip.unit.go': '{n} điểm',
+	'evalTip.unit.othello': '{n} quân',
 	'evalTip.hint':
 		'Dấu + là đang hơn, dấu − là đang kém. Đây là máy đoán, và sẽ thay đổi theo từng nước đi.',
 	'settings.evalbarTitle': 'Thanh đánh giá',

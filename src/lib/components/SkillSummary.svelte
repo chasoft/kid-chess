@@ -77,6 +77,9 @@
 		if (gameType === 'xiangqi') {
 			return t(side === 'w' ? 'skills.side.red' : 'skills.side.black');
 		}
+		if (gameType === 'othello' || gameType === 'go' || gameType === 'gomoku') {
+			return t(side === 'w' ? 'skills.side.black' : 'skills.side.white');
+		}
 		return t(side === 'w' ? 'skills.side.white' : 'skills.side.black');
 	}
 

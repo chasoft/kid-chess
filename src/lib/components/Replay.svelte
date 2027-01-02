@@ -83,6 +83,17 @@
 	const frame = $derived(built.frames[at]);
 	const point = $derived(evals.find((e) => e.ply === at));
 
+	const othelloCounts = $derived.by(() => {
+		if (gameType !== 'othello') return null;
+		let black = 0;
+		let white = 0;
+		for (const p of frame.pieces) {
+			if (p.side === 'w') black++;
+			else white++;
+		}
+		return { black, white };
+	});
+
 	const board = $derived.by((): BoardState => ({
 		gameType,
 		setup,
@@ -93,6 +104,7 @@
 		selected: null,
 		targets: [],
 		lastMove: frame.lastMove,
+		playerSide: vsComputer ? (flipped ? 'b' : 'w') : undefined,
 		checkedKing: frame.checkedKing,
 		winLine: frame.winLine,
 		flipped,
@@ -311,6 +323,11 @@
 					</span>{/if}
 			{/if}
 			<span class="muted">({at}/{lastPly})</span>
+			{#if othelloCounts}
+				<span class="muted" data-testid="replay-othello-counts">
+					· {t('othello.discs', othelloCounts)}
+				</span>
+			{/if}
 		</p>
 
 		<div class="nav-row">

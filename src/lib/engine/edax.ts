@@ -150,8 +150,9 @@ export class EdaxEngine implements EngineController {
 		const job = this.queue.then(async () => {
 			await this.init();
 			const board = edaxBoard(fen);
-			// A side that must pass has nothing to search.
-			if (othelloFromFen(fen).mustPass()) return [];
+			const g = othelloFromFen(fen);
+			// A finished board or a side that must pass has nothing to search.
+			if (g.status().over || g.mustPass()) return [];
 			const id = 's' + ++this.seq;
 			return await new Promise<EdaxRow[]>((resolve, reject) => {
 				this.pending.set(id, { resolve, reject });
@@ -190,7 +191,8 @@ export class EdaxEngine implements EngineController {
 	}
 
 	async analyze(fen: string): Promise<Analysis> {
-		return this.analysis(await this.search(fen, this.level.depth));
+		// Fixed coach depth: accurate even at Level 1, and fast enough not to back up a 60-move game at Level 6.
+		return this.analysis(await this.search(fen, EDAX_LEVELS[4].depth));
 	}
 
 	async analyzeStrong(fen: string, opts: StrongAnalyzeOptions = {}): Promise<Analysis> {

@@ -186,6 +186,7 @@ export const en = {
 	'evalTip.unit.xiangqi': '{n} soldiers',
 	'evalTip.unit.checkers': '{n} pieces',
 	'evalTip.unit.go': '{n} points',
+	'evalTip.unit.othello': '{n} discs',
 	'evalTip.hint':
 		'+ means ahead, − means behind. This is the computer’s guess, and it changes as you play.',
 	'settings.evalbarTitle': 'Evaluation bar',

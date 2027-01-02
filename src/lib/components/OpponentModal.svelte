@@ -191,7 +191,7 @@
 								onclick={() => (pickedSide = 'b')}
 							>
 								<span class={['swatch-dot', { black: !gomoku }]}></span>
-								<span>{t('side.black')}</span>
+								<span>{gomoku ? t('side.white') : t('side.black')}</span>
 							</button>
 							<button
 								type="button"

@@ -100,4 +100,44 @@ describe('mistake drills & spaced repetition', () => {
 		await importBackup(exported);
 		expect(await db.drillProgress.get(saved.id)).toEqual(saved);
 	});
+
+	it('builds mistake drills and skill profiles for saved Reversi games with two-character moves', async () => {
+		const g: Game = {
+			id: 'g-othello-1',
+			profileId: 'p1',
+			gameType: 'othello',
+			result: 'loss',
+			moves: 'd3 c3 b3 b2 f5',
+			accuracy: 72,
+			mode: 'bot',
+			botLevel: 2,
+			playerSide: 'w',
+			evals: [
+				{ ply: 0, cp: 0 },
+				{ ply: 1, cp: 0, quality: 'best', accuracy: 100, bestMove: 'd3' },
+				{ ply: 2, cp: 0 },
+				{ ply: 3, cp: -400, quality: 'blunder', accuracy: 30, bestMove: 'c5' }
+			],
+			moveCounts: { best: 1, good: 0, inaccuracy: 0, mistake: 0, blunder: 1 },
+			createdAt: '2026-04-02T10:00:00.000Z',
+			updatedAt: '2026-04-02T10:00:00.000Z'
+		};
+		await db.games.add(g);
+		const profile = buildSkillProfile([g], 'othello');
+		expect(profile.supported).toBe(true);
+		expect(profile.analyzedGames).toBe(1);
+		const deck = buildDrillDeck('p1', [g], profile, [], 1000);
+		expect(deck.totalCount).toBe(1);
+		expect(deck.due[0]).toMatchObject({
+			gameType: 'othello',
+			beforeMoves: 'd3 c3',
+			playedUci: 'b3',
+			bestUci: 'c5',
+			side: 'w'
+		});
+		const exported = JSON.stringify(await exportBackup());
+		await db.games.clear();
+		await importBackup(exported);
+		expect(await db.games.get(g.id)).toEqual(g);
+	});
 });

@@ -50,6 +50,8 @@ export interface BoardState {
 	/** Squares a repetition rule forbids now, struck through in red. */
 	banned?: string[];
 	lastMove: { from: string; to: string } | null;
+	/** Reversi: the person's side against the computer, so the two movers are marked apart. */
+	playerSide?: Side;
 	checkedKing: string | null;
 	flipped: boolean;
 	/** Reflect the view left to right; the same side stays at the bottom. */
@@ -132,6 +134,9 @@ const MOVE_MS = 200;
 const GOMOKU_LABEL_MIN_CELL = 34;
 const GOMOKU_POP_MS = 260;
 const GOMOKU_RING_MS = 1500;
+const OTHELLO_PULSE_MS = 900;
+/** Reversi against the computer: the colour of each mover's marks. */
+const MOVER_COLOR = { player: '#38bdf8', engine: '#fb923c' };
 const CONFETTI = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
 const KAI_FONT =
 	'"KaiTi", "STKaiti", "Kaiti SC", "DFKai-SB", "Noto Serif TC", "Noto Serif SC", "Songti SC", Georgia, serif';
@@ -279,6 +284,9 @@ export class BoardRenderer {
 	private anim: Anim | null = null;
 	/** Cờ Úp: squares whose piece just turned face up. */
 	private flips: { square: string; start: number }[] = [];
+	/** Reversi: rings on the discs the last move placed and flipped. */
+	private pulse: { squares: string[]; color: string; ply: number; start: number } | null = null;
+	private pulseG = new Graphics();
 	private particles: Particle[] = [];
 	private time = 0;
 
@@ -352,7 +360,7 @@ export class BoardRenderer {
 		this.stoneGhost.eventMode = 'none';
 		this.stoneMark.eventMode = 'none';
 		this.stoneRing.eventMode = 'none';
-		this.fxLayer.addChild(this.stoneMark, this.stoneRing, this.stoneGhost, this.fxG);
+		this.fxLayer.addChild(this.stoneMark, this.stoneRing, this.stoneGhost, this.pulseG, this.fxG);
 		this.captureLayer.addChild(this.captureG);
 		canvas.addEventListener('pointermove', this.onStoneHover);
 		canvas.addEventListener('pointerenter', this.onStoneHover);
@@ -454,6 +462,10 @@ export class BoardRenderer {
 		) {
 			this.stoneAnim = null;
 		}
+		if (this.pulse && (switched || next.ply !== this.pulse.ply)) {
+			this.pulse = null;
+			this.pulseG.clear();
+		}
 		if (
 			prev &&
 			!switched &&
@@ -485,6 +497,18 @@ export class BoardRenderer {
 					const was = prev.pieces.find((q) => q.square === p.square);
 					if (was && was.side !== p.side) this.flips.push({ square: p.square, start: this.time });
 				}
+				const mover = this.moverOf(next);
+				if (mover && moved && !prev.pieces.some((p) => p.square === moved.square)) {
+					const changed = next.pieces.filter(
+						(p) => prev.pieces.find((q) => q.square === p.square)?.side !== p.side
+					);
+					this.pulse = {
+						squares: changed.map((p) => p.square),
+						color: MOVER_COLOR[mover],
+						ply: next.ply,
+						start: this.time
+					};
+				}
 			}
 			const capturedHere = prev.pieces.some(
 				(p) => p.square === next.lastMove!.to && p.side !== moved?.side
@@ -502,6 +526,13 @@ export class BoardRenderer {
 		}
 		this.placePieces();
 		this.syncTicker();
+	}
+
+	/** Reversi against the computer: who placed the last disc. */
+	private moverOf(s: BoardState): 'player' | 'engine' | null {
+		if (!othelloGame(s.gameType) || !s.playerSide || !s.lastMove) return null;
+		const disc = s.pieces.find((p) => p.square === s.lastMove!.to);
+		return disc ? (disc.side === s.playerSide ? 'player' : 'engine') : null;
 	}
 
 	// ---------- geometry ----------
@@ -1554,14 +1585,26 @@ export class BoardRenderer {
 		};
 
 		this.stoneMark.clear();
+		const mover = this.moverOf(s);
+		this.app.canvas.dataset.lastMoveBy = mover ?? '';
 		if (s.lastMove && (stoneGame(s.gameType) || othelloGame(s.gameType))) {
 			const c = this.center(s.lastMove.to);
 			const stone = s.pieces.find((p) => p.square === s.lastMove!.to);
 			if (c && stone) {
 				this.stoneMark.position.set(c.x, c.y);
-				this.stoneMark
-					.circle(0, 0, Math.max(2.5, this.cell * 0.12))
-					.fill({ color: stone.side === 'w' ? '#fca5a5' : '#dc2626', alpha: 0.9 });
+				if (mover) {
+					// A dot for the player and a diamond for the computer, so colour is not the only cue.
+					const r = Math.max(3.5, this.cell * 0.15);
+					if (mover === 'player') this.stoneMark.circle(0, 0, r);
+					else this.stoneMark.poly([0, -r * 1.35, r * 1.35, 0, 0, r * 1.35, -r * 1.35, 0]);
+					this.stoneMark
+						.fill(MOVER_COLOR[mover])
+						.stroke({ color: '#ffffff', width: Math.max(1, this.cell * 0.025) });
+				} else {
+					this.stoneMark
+						.circle(0, 0, Math.max(2.5, this.cell * 0.12))
+						.fill({ color: stone.side === 'w' ? '#fca5a5' : '#dc2626', alpha: 0.9 });
+				}
 			}
 		} else if (s.lastMove) {
 			if (s.intersections) {
@@ -1710,7 +1753,8 @@ export class BoardRenderer {
 		const s = this.state!;
 		const g = this.arrowG;
 		g.clear();
-		if (stoneGame(s.gameType)) {
+		// Games that place a disc or stone ring the square instead of drawing an arrow.
+		if (stoneGame(s.gameType) || othelloGame(s.gameType)) {
 			const mark = s.hintArrow ?? s.thinkingArrow;
 			const c = mark ? this.center(mark.to) : null;
 			if (c) {
@@ -2153,6 +2197,26 @@ export class BoardRenderer {
 
 	// ---------- animation & effects ----------
 
+	private tickPulse(pulse: NonNullable<BoardRenderer['pulse']>): void {
+		const t = (this.time - pulse.start) / OTHELLO_PULSE_MS;
+		this.pulseG.clear();
+		if (t >= 1) {
+			this.pulse = null;
+			return;
+		}
+		for (const sq of pulse.squares) {
+			const c = this.center(sq);
+			if (!c) continue;
+			// The placed disc gets the heavier ring.
+			const placed = sq === this.state?.lastMove?.to;
+			this.pulseG.circle(c.x, c.y, this.cell * (0.4 + 0.08 * easeOut(t))).stroke({
+				color: pulse.color,
+				width: Math.max(2, this.cell * (placed ? 0.1 : 0.06)),
+				alpha: 1 - t ** 3
+			});
+		}
+	}
+
 	private burst(square: string, big: boolean): void {
 		const c = this.center(square);
 		if (!c) return;
@@ -2181,6 +2245,7 @@ export class BoardRenderer {
 			!!this.stoneAnim ||
 			!!this.anim ||
 			this.flips.length > 0 ||
+			!!this.pulse ||
 			this.particles.length > 0 ||
 			this.ghostMotion ||
 			pulse
@@ -2213,6 +2278,7 @@ export class BoardRenderer {
 				return t < 1 && !!node;
 			});
 		}
+		if (this.pulse) this.tickPulse(this.pulse);
 		if (this.anim) {
 			const node = this.sprites.get(this.anim.square);
 			const dst = this.center(this.anim.square);

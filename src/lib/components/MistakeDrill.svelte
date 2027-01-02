@@ -74,15 +74,26 @@
 		!setup ? null : playedBestOnBoard ? setup.bestAfter : setup.game
 	);
 
+	const placementGame = $derived(card?.gameType === 'go' || card?.gameType === 'othello');
+
 	const legalTargets = $derived.by(() => {
-		if (!activeGame || !selected || playedBestOnBoard) return [];
+		if (!activeGame || playedBestOnBoard) return [];
+		if (card?.gameType === 'othello') {
+			return activeGame
+				.legalMoves()
+				.filter((m) => m.uci !== 'pass')
+				.map((m) => ({ to: m.to, capture: false }));
+		}
+		if (!selected) return [];
 		return activeGame.legalMovesFrom(selected).map((m) => ({ to: m.to, capture: m.capture }));
 	});
 
 	const hintArrow = $derived.by(() => {
 		if (!setup || playedBestOnBoard) return null;
-		if (hintLevel >= 2 && setup.bestFrom && setup.bestTo && setup.bestFrom !== setup.bestTo) {
-			return { from: setup.bestFrom, to: setup.bestTo };
+		if (hintLevel >= 2 && setup.bestFrom && setup.bestTo) {
+			if (placementGame || setup.bestFrom !== setup.bestTo) {
+				return { from: setup.bestFrom, to: setup.bestTo };
+			}
 		}
 		return null;
 	});
@@ -153,8 +164,8 @@
 	function onTap(square: string) {
 		if (!activeGame || !card || playedBestOnBoard) return;
 
-		// Stone games (Go): tapping directly places a stone on the intersection.
-		if (card.gameType === 'go') {
+		// Placement games (Go, Reversi): tapping directly places a stone or disc.
+		if (placementGame) {
 			const move = activeGame.legalMoves().find((m) => m.to === square);
 			if (move) void tryMove(move.from, move.to);
 			return;
@@ -191,11 +202,11 @@
 		if (!setup || playedBestOnBoard) return;
 		if (hintLevel === 0) {
 			hintLevel = 1;
-			if (setup.bestFrom && card?.gameType !== 'go') selected = setup.bestFrom;
+			if (setup.bestFrom && !placementGame) selected = setup.bestFrom;
 			else hintLevel = 2;
 		} else {
 			hintLevel = 2;
-			if (setup.bestFrom && card?.gameType !== 'go') selected = setup.bestFrom;
+			if (setup.bestFrom && !placementGame) selected = setup.bestFrom;
 		}
 		playSound('select', soundOn);
 	}
@@ -283,7 +294,12 @@
 						side:
 							card.gameType === 'xiangqi'
 								? t(card.side === 'w' ? 'skills.side.red' : 'skills.side.black')
-								: t(card.side === 'w' ? 'skills.side.white' : 'skills.side.black')
+								: card.gameType === 'othello' ||
+									  card.gameType === 'go' ||
+									  card.gameType === 'gomoku' ||
+									  (card.gameType === 'checkers' && card.setup !== '10')
+									? t(card.side === 'w' ? 'skills.side.black' : 'skills.side.white')
+									: t(card.side === 'w' ? 'skills.side.white' : 'skills.side.black')
 					})}
 				</p>
 			</div>

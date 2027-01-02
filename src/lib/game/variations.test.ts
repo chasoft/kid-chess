@@ -54,4 +54,11 @@ describe('variations', () => {
 		expect(xqPv).toHaveLength(2);
 		expect(xqPv[0].label).toBe('炮二平五');
 	});
+
+	it('keeps two-character Reversi moves in a variation', () => {
+		const base = createGame('othello');
+		const first = base.play('d3')!;
+		const pv = formatPvFromMoves('othello', [first], ['c5'], 6);
+		expect(pv.map((s) => s.label)).toEqual(['c5']);
+	});
 });

@@ -22,6 +22,7 @@
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import { moveKey } from '#lib/move-navigation.js';
 	import ShogiHand from '#lib/components/ShogiHand.svelte';
+	import BackgammonBoard from '#lib/components/BackgammonBoard.svelte';
 	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
@@ -79,7 +80,12 @@
 
 	const built = $derived(replayFrames(gameType, moves, setup));
 	/** Games saved without move grades: no graph or accuracy to show. */
-	const graded = $derived(gameType !== 'jieqi' && gameType !== 'gomoku' && gameType !== 'shogi');
+	const graded = $derived(
+		gameType !== 'jieqi' &&
+			gameType !== 'gomoku' &&
+			gameType !== 'shogi' &&
+			gameType !== 'backgammon'
+	);
 	const lastPly = $derived(built.frames.length - 1);
 	let manualPly = $state<number | null>(null);
 	const at = $derived(Math.max(0, Math.min(lastPly, manualPly ?? initialPly)));
@@ -221,18 +227,27 @@
 	use:trapDialog={onEscape}
 >
 	<div class="stage" data-testid="board-stage">
-		<Board
-			{board}
-			ontap={noop}
-			ondrop={noop}
-			notes={currentNotes}
-			{annotate}
-			noteColor={noteTool.color}
-			noteMark={noteTool.mark}
-			onnotearrow={noteArrow}
-			onnotemark={noteMark}
-			onnoteremove={noteRemove}
-		/>
+		{#if gameType === 'backgammon' && frame.bgBoard}
+			<BackgammonBoard
+				state={frame.bgBoard}
+				lastMove={frame.lastMove}
+				{flipped}
+				interactive={false}
+			/>
+		{:else}
+			<Board
+				{board}
+				ontap={noop}
+				ondrop={noop}
+				notes={currentNotes}
+				{annotate}
+				noteColor={noteTool.color}
+				noteMark={noteTool.mark}
+				onnotearrow={noteArrow}
+				onnotemark={noteMark}
+				onnoteremove={noteRemove}
+			/>
+		{/if}
 	</div>
 
 	<aside class={['panel', { annotating: annotate }]}>

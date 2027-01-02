@@ -16,6 +16,7 @@ aChess is a free, open-source web app that helps kids play and learn board games
 | Go (Cờ Vây)        | 9×9 or 13×13                          | [KataGo](https://github.com/lightvector/KataGo)                                  |
 | Reversi (Cờ Lật)   | 8×8                                   | [Edax](https://github.com/othelloclub/edax-reversi-OC)                           |
 | Shogi (Cờ Shogi)   | 9×9                                   | [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish)            |
+| Backgammon         | 24 points + bar + bear-off            | Built-in expectiminimax (no download)                                            |
 
 All engines run on your device.
 

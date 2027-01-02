@@ -87,6 +87,15 @@ export const GAMES: readonly GameInfo[] = [
 		isNew: true,
 		color: '#854d0e',
 		colorDark: '#fde047'
+	},
+	{
+		type: 'backgammon',
+		name: 'game.backgammon',
+		icon: 'backgammon',
+		tagline: 'chooser.backgammonTag',
+		isNew: true,
+		color: '#7c2d12',
+		colorDark: '#fdba74'
 	}
 ];
 

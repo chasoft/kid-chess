@@ -1,5 +1,6 @@
 import type { Quality } from '#lib/engine/coach.js';
 import { ShogiGame, type HandPiece } from '#lib/game/shogi.js';
+import { BackgammonGame, type BackgammonBoardState } from '#lib/game/backgammon.js';
 import { createGame } from '#lib/game/index.js';
 import type { Side } from '#lib/game/types.js';
 import type { Game, GameType } from '#lib/types.js';
@@ -178,7 +179,8 @@ export function levelsBeaten(games: readonly Game[]): Record<GameType, number> {
 		checkers: 0,
 		go: 0,
 		othello: 0,
-		shogi: 0
+		shogi: 0,
+		backgammon: 0
 	};
 	for (const g of games) {
 		if (g.mode === 'bot' && g.result === 'win' && g.botLevel) {
@@ -216,6 +218,8 @@ export interface ReplayFrame {
 	winLine?: string[];
 	/** Shogi: what each side holds. */
 	hands?: Record<Side, HandPiece[]>;
+	/** Backgammon: full board & dice state for BackgammonBoard. */
+	bgBoard?: BackgammonBoardState;
 }
 
 /** Rebuild every position of a saved game from its UCI moves, without any engine. */
@@ -230,6 +234,7 @@ export function replayFrames(gameType: GameType, moves: string, setup?: unknown)
 		checkedKing: game.checkedKing(),
 		over: game.status().over && game.status().reason === 'checkmate',
 		hands: game instanceof ShogiGame ? { w: game.hand('w'), b: game.hand('b') } : undefined,
+		bgBoard: game instanceof BackgammonGame ? game.boardState() : undefined,
 		winLine: game.winningLine?.() ?? []
 	});
 	const frames: ReplayFrame[] = [snap(0, 'Start', null)];

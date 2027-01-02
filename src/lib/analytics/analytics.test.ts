@@ -81,7 +81,8 @@ describe('stats aggregation', () => {
 			checkers: 0,
 			go: 0,
 			othello: 0,
-			shogi: 0
+			shogi: 0,
+			backgammon: 0
 		});
 	});
 

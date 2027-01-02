@@ -94,7 +94,8 @@ class EngineManager {
 		checkers: blank(),
 		go: blank(),
 		othello: blank(),
-		shogi: blank()
+		shogi: blank(),
+		backgammon: blank()
 	});
 	private running: Partial<Record<EngineId, Running>> = {};
 	private listeners = new Set<Listener>();
@@ -116,6 +117,8 @@ class EngineManager {
 		if (game === 'go') return katagoPack();
 		if (game === 'othello') return edaxPack();
 		if (game === 'shogi') return fairyPack();
+		if (game === 'backgammon')
+			return { game: 'backgammon', id: 'backgammon-builtin', version: '1.0.0', files: [] };
 		if (game === 'checkers')
 			return { game: 'checkers', id: 'rapid-draughts', version: '2.0.1', files: [] };
 		return devicePack(game);
@@ -186,6 +189,8 @@ class EngineManager {
 		if (game === 'go') return new (await import('./katago.js')).KatagoEngine(onStatus);
 		if (game === 'othello') return new (await import('./edax.js')).EdaxEngine(onStatus);
 		if (game === 'shogi') return new (await import('./fairy.js')).FairyEngine(onStatus);
+		if (game === 'backgammon')
+			return new (await import('./backgammon.js')).BackgammonEngine(onStatus);
 		if (game === 'checkers') return new (await import('./draughts.js')).DraughtsEngine(onStatus);
 		if (game === 'gomoku') return new (await import('./rapfi.js')).RapfiEngine(onStatus);
 		if (game === 'jieqi') return new (await import('./jieqi.js')).JieqiEngine(onStatus);
@@ -200,6 +205,9 @@ class EngineManager {
 		if (game === 'checkers') {
 			rec.stored = true;
 			rec.storedVersion = '2.0.1';
+		} else if (game === 'backgammon') {
+			rec.stored = true;
+			rec.storedVersion = '1.0.0';
 		} else if (root) {
 			const info = await storedInfo(this.pack(game));
 			rec.stored = info.stored;

@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-AREAS=(static settings profiles play chooser progress library engine update perf annotate jieqi mirror gomoku checkers go othello shogi)
+AREAS=(static settings profiles play chooser progress library engine update perf annotate jieqi mirror gomoku checkers go othello shogi backgammon)
 
 describe() {
 	case "$1" in
@@ -26,6 +26,7 @@ describe() {
 		go) echo "Go (Cờ Vây): place a stone, KataGo reply, pass, resign, scoring, 13×13" ;;
 		othello) echo "Othello (Cờ Lật): place a disc, Edax reply, undo, reload, disc count, game over" ;;
 		shogi) echo "Shogi (Cờ Shogi): move, Fairy-Stockfish reply, undo, reload, promote, drop from hand" ;;
+		backgammon) echo "Backgammon: 24-point board, dice, move, bot reply, within-turn undo, reload keeps dice" ;;
 	esac
 }
 

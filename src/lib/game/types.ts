@@ -49,6 +49,7 @@ export type EndReason =
 	| 'go-score'
 	| 'discs'
 	| 'entering-king'
+	| 'bear-off'
 	| 'resign';
 
 /** Why a move the pieces could make is not allowed now. */

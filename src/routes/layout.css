@@ -478,7 +478,8 @@ button {
 .page-scroll {
 	flex: 1;
 	min-height: 0;
-	overflow-y: auto;
+	/* Pages scroll up and down only; without this, overflow-y also allows panning sideways. */
+	overflow: hidden auto;
 	padding: 20px 24px;
 }
 

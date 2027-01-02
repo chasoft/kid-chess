@@ -293,13 +293,15 @@
 				<div class="field">
 					<span id="profile-game-label">{t('profiles.favoriteGame')}</span>
 					<div class="game-choice" bind:this={gameChoice}>
-						<div class="segmented game-measure" aria-hidden="true" bind:this={gameMeasure}>
-							{#each GAMES as g (g.type)}
-								<button type="button" tabindex="-1">
-									<Icon name={g.icon} size={15} />
-									<span>{t(g.name)}</span>
-								</button>
-							{/each}
+						<div class="game-measure-clip" aria-hidden="true">
+							<div class="segmented game-measure" bind:this={gameMeasure}>
+								{#each GAMES as g (g.type)}
+									<button type="button" tabindex="-1">
+										<Icon name={g.icon} size={15} />
+										<span>{t(g.name)}</span>
+									</button>
+								{/each}
+							</div>
 						</div>
 						{#if gameWide}
 							<div
@@ -584,10 +586,15 @@
 		width: max-content;
 		max-width: 100%;
 	}
-	.game-choice .segmented.game-measure {
+	/* The measured row is wider than a phone; clipped, it cannot make the page pan sideways. */
+	.game-measure-clip {
 		position: absolute;
+		inset: 0;
+		overflow: hidden;
 		visibility: hidden;
 		pointer-events: none;
+	}
+	.game-choice .segmented.game-measure {
 		white-space: nowrap;
 		width: max-content;
 		max-width: none;

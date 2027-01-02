@@ -590,6 +590,10 @@
 		}
 		const saved = await loadOngoing(pid, gt).catch(() => null);
 		if (key !== slotKey) return;
+		if (saved) {
+			await applySavedSettings(saved);
+			if (key !== slotKey) return;
+		}
 		// Checkers: a rules= param in the URL wins; otherwise the saved game's rules apply.
 		const urlRules = readParam(page.url.searchParams, 'rules');
 		const savedRules = saved ? parseCheckersFen(saved.startFen).rules : undefined;
@@ -622,6 +626,11 @@
 				last.mate !== undefined
 					? { type: 'mate', value: last.mate }
 					: { type: 'cp', value: last.cp };
+		version++;
+		syncPanelsSoon();
+	}
+
+	async function applySavedSettings(saved: OngoingGame) {
 		// A setting written in the URL wins; otherwise the saved game's setting goes into the URL.
 		const params = page.url.searchParams;
 		const patch: Partial<Config> = {};
@@ -633,18 +642,17 @@
 			if (readParam(params, 'flip') === undefined && saved.mode === 'bot')
 				patch.flip = saved.side === 'b';
 		}
+		if (saved.gameType === 'checkers' && readParam(params, 'rules') === undefined) {
+			const { rules } = parseCheckersFen(saved.startFen);
+			if (rules !== '8') patch.rules = rules;
+		}
 		if (
-			game.gameType === 'checkers' &&
-			readParam(params, 'rules') === undefined &&
-			game instanceof CheckersGame &&
-			game.rules !== '8'
+			saved.gameType === 'go' &&
+			readParam(params, 'size') === undefined &&
+			Number(saved.setup) === 13
 		)
-			if (game instanceof CheckersGame) patch.rules = game.rules;
-		if (game instanceof GoGame && readParam(params, 'size') === undefined && game.size === 13)
 			patch.size = 13;
-		if (Object.keys(patch).length) void setConfig(patch);
-		version++;
-		syncPanelsSoon();
+		if (Object.keys(patch).length) await setConfig(patch).catch(() => {});
 	}
 
 	// Save after every change, in a later task so the move paints first.
@@ -1388,32 +1396,35 @@
 		return a;
 	}
 
+	/** The URL updates asynchronously, and a new game reads it to decide who moves first. */
+	async function startWith(patch: Partial<Config>) {
+		await setConfig(patch);
+		startNewGame();
+	}
+
 	function setMode(next: Mode) {
 		if (mode === next) return;
 		requestStart(() => {
-			void setConfig({ play: next === 'bot' ? 'bot' : 'local' });
-			startNewGame();
+			void startWith({ play: next === 'bot' ? 'bot' : 'local' });
 		});
 	}
 
 	function setKidSide(side: Side) {
 		if (kidSide === side) return;
 		requestStart(() => {
-			void setConfig({ side, flip: side === 'b' });
-			startNewGame();
+			void startWith({ side, flip: side === 'b' });
 		});
 	}
 
 	function applyOpponentChoice(cfg: { mode: Mode; level: number; side: Side }) {
 		opponentModalOpen = false;
 		const apply = () => {
-			void setConfig({
+			void startWith({
 				play: cfg.mode === 'bot' ? 'bot' : 'local',
 				level: cfg.level,
 				side: cfg.side,
 				flip: cfg.mode === 'bot' ? cfg.side === 'b' : false
 			});
-			startNewGame();
 		};
 		requestStart(apply);
 	}

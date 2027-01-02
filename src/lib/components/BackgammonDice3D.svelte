@@ -28,9 +28,9 @@
 		BackgammonDiceSpeed,
 		{ base: number; extra: number; stagger: number }
 	> = {
-		slow: { base: 2000, extra: 180, stagger: 160 },
-		normal: { base: 1300, extra: 110, stagger: 110 },
-		fast: { base: 700, extra: 70, stagger: 55 }
+		slow: { base: 3000, extra: 270, stagger: 240 },
+		normal: { base: 1950, extra: 165, stagger: 165 },
+		fast: { base: 1050, extra: 105, stagger: 85 }
 	};
 
 	/** Target (rotateX, rotateY) in degrees to bring face 1..6 to the front (+Z). */
@@ -155,11 +155,11 @@
 		const specs = vals.map((val, idx) => {
 			const [endRx, endRy] = FACE_ROT[val] ?? [0, 0];
 			const rest = restFrame(val, tIdx, idx);
-			const spinsX = (idx === 0 ? 3 : -3) + (seededUnit(tIdx, idx, 3) > 0 ? 1 : -1);
-			const spinsY = (idx === 0 ? -3 : 3) + (seededUnit(tIdx, idx, 4) > 0 ? 1 : -1);
+			const spinsX = (idx === 0 ? 1 : -1) * (2 + (seededUnit(tIdx, idx, 3) > 0.5 ? 1 : 0));
+			const spinsY = (idx === 0 ? -1 : 1) * (2 + (seededUnit(tIdx, idx, 4) > 0.5 ? 1 : 0));
 			const startX = throwDirX * (190 + idx * 36) + seededUnit(tIdx, idx, 5) * 24;
 			const startY = (idx === 0 ? -85 : 75) + seededUnit(tIdx, idx, 6) * 22;
-			const startRz = rest.rz + (idx === 0 ? -300 : 340) + seededUnit(tIdx, idx, 7) * 70;
+			const startRz = rest.rz + (idx === 0 ? -225 : 255) + seededUnit(tIdx, idx, 7) * 52;
 			return {
 				delay: idx * timing.stagger,
 				duration: timing.base + idx * timing.extra,

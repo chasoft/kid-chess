@@ -1490,7 +1490,7 @@
 			else if (game instanceof BackgammonGame) {
 				const d = game.dice();
 				const fullCount = d.roll[0] === d.roll[1] ? 4 : 2;
-				const rollMs = config.bgdice === 'slow' ? 2250 : config.bgdice === 'fast' ? 820 : 1450;
+				const rollMs = config.bgdice === 'slow' ? 3375 : config.bgdice === 'fast' ? 1230 : 2175;
 				// Let the 3D dice finish tumbling & landing before the bot moves its first checker.
 				minMs = d.remaining.length === fullCount ? rollMs : 420;
 			}

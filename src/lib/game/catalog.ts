@@ -69,6 +69,15 @@ export const GAMES: readonly GameInfo[] = [
 		isNew: true,
 		color: '#7c4a1e',
 		colorDark: '#e7c39a'
+	},
+	{
+		type: 'othello',
+		name: 'game.othello',
+		icon: 'othello',
+		tagline: 'chooser.othelloTag',
+		isNew: true,
+		color: '#166534',
+		colorDark: '#86efac'
 	}
 ];
 
@@ -81,11 +90,11 @@ export const SETTING_GAMES = {
 	sound: 'all',
 	checkersRules: ['checkers'],
 	goSize: ['go'],
-	coords: ['gomoku', 'go'],
+	coords: ['gomoku', 'go', 'othello'],
 	threats: ['chess', 'xiangqi'],
 	evalbar: ['chess', 'xiangqi', 'checkers', 'go'],
 	idea: ['chess', 'xiangqi', 'jieqi', 'checkers'],
-	boardBackground: ['gomoku', 'go'],
+	boardBackground: ['gomoku', 'go', 'othello'],
 	updates: 'all',
 	chooser: 'all',
 	install: 'all',

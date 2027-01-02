@@ -1,0 +1,13 @@
+diff --git a/wasm/bridge.c b/wasm/bridge.c
+index 3f8d9ef..9ecd390 100644
+--- a/wasm/bridge.c
++++ b/wasm/bridge.c
+@@ -146,7 +146,7 @@ void flipsight_cancel_now(void) {                 // deprecated alias: 둘 다 
+ EMSCRIPTEN_KEEPALIVE
+ void edax_yield_to_host(void) {
+ #ifdef __EMSCRIPTEN__
+-    emscripten_sleep(0);
++    /* kid-chess: synchronous search, no asyncify */
+ #endif
+     /* 네이티브: no-op. cancel 은 백그라운드 스레드의 flipsight_cancel_*()→search->stop 폴링으로 처리. */
+ }

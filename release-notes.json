@@ -1,5 +1,10 @@
 [
 	{
+		"icon": "othello",
+		"en": "New game: Reversi. Trap your friend's discs and flip them to your colour.",
+		"vi": "Trò mới: Cờ Lật. Kẹp quân đối thủ để lật chúng sang màu của con."
+	},
+	{
 		"icon": "chart",
 		"en": "Progress now shows your 6-axis skill radar, top strengths and areas to practice.",
 		"vi": "Trang Tiến bộ giờ có biểu đồ năng lực 6 trục, điểm mạnh và điểm cần luyện thêm."
@@ -8,10 +13,5 @@
 		"icon": "sparkles",
 		"en": "Fix mistakes from your own games with interactive daily drills and mastery tracking.",
 		"vi": "Sửa lại nước sai từ chính ván cờ của bạn với bài ôn tương tác hằng ngày."
-	},
-	{
-		"icon": "book",
-		"en": "Daily missions recommend Library puzzles and books, with interactive puzzle solve mode.",
-		"vi": "Nhiệm vụ gợi ý sách và thế cờ trong Thư viện, kèm chế độ giải thế cờ trực tiếp."
 	}
 ]

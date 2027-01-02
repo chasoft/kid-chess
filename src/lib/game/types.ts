@@ -47,6 +47,7 @@ export type EndReason =
 	| 'no-moves'
 	| 'checkers-draw'
 	| 'go-score'
+	| 'discs'
 	| 'resign';
 
 /** Why a move the pieces could make is not allowed now. */

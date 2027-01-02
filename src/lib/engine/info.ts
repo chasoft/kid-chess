@@ -1,7 +1,7 @@
 import type { MessageKey } from '#lib/i18n/index.svelte.js';
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { jieqiPack, katagoPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
+import { edaxPack, jieqiPack, katagoPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -104,6 +104,17 @@ export function engineCards(): EngineInfoCard[] {
 			license: 'MIT',
 			source: 'https://github.com/lightvector/KataGo',
 			also: { name: 'web-katrain', source: 'https://github.com/Sir-Teo/web-katrain' }
+		},
+		{
+			game: 'othello',
+			name: 'Edax',
+			package: 'edax-reversi-OC (WebAssembly)',
+			version: '4.x',
+			bytes: 14327181,
+			mode: 'single',
+			files: edaxPack().files.map((f) => f.url),
+			license: 'GPL-3.0',
+			source: 'https://github.com/othelloclub/edax-reversi-OC'
 		}
 	];
 }

@@ -15,7 +15,15 @@ export const THEME_IDS = [
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const GAME_TYPES = ['chess', 'xiangqi', 'jieqi', 'gomoku', 'checkers', 'go'] as const;
+export const GAME_TYPES = [
+	'chess',
+	'xiangqi',
+	'jieqi',
+	'gomoku',
+	'checkers',
+	'go',
+	'othello'
+] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 
 /** Stands in for a profile id while a guest plays; nothing under it reaches storage. */

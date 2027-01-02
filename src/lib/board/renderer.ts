@@ -27,6 +27,7 @@ import { checkersDarkFirst, checkersRulesOf } from '#lib/game/checkers.js';
 
 /** Gomoku and Go draw stones on line intersections. */
 const stoneGame = (gameType: string | undefined) => gameType === 'gomoku' || gameType === 'go';
+const othelloGame = (gameType: string | undefined) => gameType === 'othello';
 
 /** Checkers square number position (0-based) of a dark square, or null on a light square. */
 function checkersPosition(file: number, rank: number, n: number): number | null {
@@ -479,6 +480,12 @@ export class BoardRenderer {
 				const nowUp = next.pieces.some((p) => p.square === next.lastMove!.to && !p.faceDown);
 				if (wasDown && nowUp) this.flips.push({ square: next.lastMove.to, start: this.time });
 			}
+			if (othelloGame(next.gameType) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				for (const p of next.pieces) {
+					const was = prev.pieces.find((q) => q.square === p.square);
+					if (was && was.side !== p.side) this.flips.push({ square: p.square, start: this.time });
+				}
+			}
 			const capturedHere = prev.pieces.some(
 				(p) => p.square === next.lastMove!.to && p.side !== moved?.side
 			);
@@ -894,9 +901,35 @@ export class BoardRenderer {
 					const rank = s.flipped ? r : n - 1 - r;
 					const darkSquare =
 						s.gameType === 'checkers' ? (file + rank) % 2 === 1 : (file + rank) % 2 === 0;
+					const felt = othelloGame(s.gameType);
 					g.rect(f * this.cell, r * this.cell, this.cell, this.cell).fill(
-						darkSquare ? dark : light
+						felt ? (darkSquare ? '#2b7f45' : '#31904f') : darkSquare ? dark : light
 					);
+					if (felt)
+						g.rect(f * this.cell, r * this.cell, this.cell, this.cell).stroke({
+							color: '#144d28',
+							width: 1,
+							alpha: 0.8
+						});
+				}
+			}
+			if (othelloGame(s.gameType) && s.showCoords) {
+				const label = Math.max(9, Math.round(this.cell * 0.16));
+				const style = {
+					fontFamily: 'system-ui, -apple-system, sans-serif',
+					fontSize: label,
+					fontWeight: '700' as const,
+					fill: '#e6f6ea'
+				};
+				for (let i = 0; i < n; i++) {
+					const file = s.flipped !== !!s.mirrored ? n - 1 - i : i;
+					const rank = s.flipped ? i : n - 1 - i;
+					const fl = new Text({ text: FILES[file], style });
+					fl.anchor.set(1, 1);
+					fl.position.set((i + 1) * this.cell - 3, n * this.cell - 2);
+					const rl = new Text({ text: String(rank + 1), style });
+					rl.position.set(3, i * this.cell + 2);
+					this.boardLayer.addChild(fl, rl);
 				}
 			}
 			if (s.gameType === 'checkers') {
@@ -1055,7 +1088,8 @@ export class BoardRenderer {
 	}
 
 	private dragArt(piece: PieceView): Container {
-		if (this.state?.gameType === 'checkers') return this.checkersPiece(piece);
+		if (this.state?.gameType === 'checkers' || othelloGame(this.state?.gameType))
+			return this.checkersPiece(piece);
 		return this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
 	}
 
@@ -1064,9 +1098,11 @@ export class BoardRenderer {
 		const c = new Container();
 		const g = new Graphics();
 		const r = this.cell * 0.38;
-		const darkSide = checkersDarkFirst(checkersRulesOf(this.state?.setup))
+		const darkSide = othelloGame(this.state?.gameType)
 			? piece.side === 'w'
-			: piece.side === 'b';
+			: checkersDarkFirst(checkersRulesOf(this.state?.setup))
+				? piece.side === 'w'
+				: piece.side === 'b';
 		const face = darkSide ? '#3b2a22' : '#f6efe2';
 		const edge = darkSide ? '#1c120d' : '#b9a98f';
 		const ring = darkSide ? '#6b4c3b' : '#d8cbb4';
@@ -1259,7 +1295,10 @@ export class BoardRenderer {
 
 	private positionStoneGhost(): boolean {
 		const s = this.state;
-		const side = stoneGame(s?.gameType) && !this.paused ? s.liveStones?.preview : null;
+		const side =
+			(stoneGame(s?.gameType) || othelloGame(s?.gameType)) && !this.paused
+				? s.liveStones?.preview
+				: null;
 		let square: string | null = null;
 		let occupied = false;
 		if (side && this.hoverPoint && s) {
@@ -1274,6 +1313,8 @@ export class BoardRenderer {
 					square = null;
 					occupied = true;
 				}
+				if (square && othelloGame(s.gameType) && !s.targets.some((t) => t.to === square))
+					square = null;
 			}
 		}
 		const before = this.app.canvas.dataset.stoneGhost ?? '';
@@ -1401,7 +1442,10 @@ export class BoardRenderer {
 
 	private resetStoneMark(): void {
 		this.stoneMark.scale.set(1);
-		const last = stoneGame(this.state?.gameType) ? this.state.lastMove : null;
+		const last =
+			stoneGame(this.state?.gameType) || othelloGame(this.state?.gameType)
+				? this.state.lastMove
+				: null;
 		const c = last ? this.center(last.to) : null;
 		if (c) this.stoneMark.position.set(c.x, c.y);
 	}
@@ -1510,7 +1554,7 @@ export class BoardRenderer {
 		};
 
 		this.stoneMark.clear();
-		if (s.lastMove && stoneGame(s.gameType)) {
+		if (s.lastMove && (stoneGame(s.gameType) || othelloGame(s.gameType))) {
 			const c = this.center(s.lastMove.to);
 			const stone = s.pieces.find((p) => p.square === s.lastMove!.to);
 			if (c && stone) {
@@ -1834,7 +1878,7 @@ export class BoardRenderer {
 		this.pieceLayer.removeChildren();
 		for (const piece of s.pieces) {
 			const node =
-				s.gameType === 'checkers'
+				s.gameType === 'checkers' || othelloGame(s.gameType)
 					? this.checkersPiece(piece)
 					: stoneGame(s.gameType)
 						? this.gomokuStone(piece)

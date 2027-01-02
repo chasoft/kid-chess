@@ -14,6 +14,7 @@ aChess is a free, open-source web app that helps kids play and learn board games
 | Gomoku (Cờ ca rô)  | 15×15                                 | [Rapfi](https://github.com/dhbloo/rapfi)                                         |
 | Checkers (Cờ Đam)  | 8×8 English or 10×10 International    | [Marcher](https://github.com/Stermere/Checkers-Engine) (8×8), own search (10×10) |
 | Go (Cờ Vây)        | 9×9 or 13×13                          | [KataGo](https://github.com/lightvector/KataGo)                                  |
+| Reversi (Cờ Lật)   | 8×8                                   | [Edax](https://github.com/othelloclub/edax-reversi-OC)                           |
 
 All engines run on your device.
 

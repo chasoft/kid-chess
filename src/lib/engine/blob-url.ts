@@ -4,7 +4,7 @@
  */
 export async function memoryUrl(
 	file: Blob,
-	type: 'text/javascript' | 'application/wasm' | 'application/gzip'
+	type: 'text/javascript' | 'application/wasm' | 'application/gzip' | 'application/octet-stream'
 ): Promise<string> {
 	const bytes = await file.arrayBuffer();
 	return URL.createObjectURL(new Blob([bytes], { type }));

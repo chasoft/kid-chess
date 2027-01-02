@@ -498,7 +498,7 @@
 		order: 1;
 	}
 
-	/* Zoomed: covers the app navigation, and only the board and the chart remain. */
+	/* Zoomed: covers the app navigation, and only the board and the review figures remain. */
 	.replay.zoomed {
 		position: fixed;
 		inset: 0;
@@ -512,7 +512,7 @@
 			minmax(260px, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 	}
-	.replay.zoomed .panel > :global(:not(.graph-box)) {
+	.replay.zoomed .panel > :global(:not(.summary-line, .graph-box, .now)) {
 		display: none;
 	}
 	.replay.zoomed .graph-box {
@@ -523,7 +523,11 @@
 	@media (orientation: portrait) {
 		.replay.zoomed {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: minmax(0, 1fr) minmax(180px, 30dvh);
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.replay.zoomed .graph-box {
+			flex: none;
+			height: max(120px, 20dvh);
 		}
 	}
 </style>

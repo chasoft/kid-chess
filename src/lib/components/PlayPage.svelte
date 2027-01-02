@@ -4064,6 +4064,13 @@
 		max-height: 100%;
 		overflow-y: auto;
 	}
+	@media (min-width: 900px) {
+		/* Stays below the upright toolbar on short screens. */
+		.play-layout.focus .play-panel.annotating {
+			align-self: end;
+			max-height: calc(100% - var(--btn-icon-size) * 4 - 24px);
+		}
+	}
 	.play-layout.focus .play-panel.annotating > :global(:not(.note-tools)) {
 		display: none;
 	}
@@ -4079,7 +4086,7 @@
 		right: calc(8px + env(safe-area-inset-right, 0px));
 		z-index: 30;
 		display: flex;
-		align-items: stretch;
+		align-items: flex-start;
 		gap: 8px;
 	}
 	.focus-box {
@@ -4092,6 +4099,8 @@
 	}
 	.focus-turn {
 		align-content: center;
+		/* As tall as one button plus the toolbar's padding and border. */
+		min-height: calc(var(--btn-icon-size) + 8px);
 		padding: 0 10px;
 		white-space: nowrap;
 		max-width: 40vw;
@@ -4102,6 +4111,12 @@
 		display: flex;
 		gap: 2px;
 		padding: 3px;
+	}
+	/* Wide screens have room beside the board, so the toolbar stands upright there. */
+	@media (orientation: landscape) {
+		.focus-tools {
+			flex-direction: column;
+		}
 	}
 	.focus-btn {
 		border-radius: 5px;

@@ -485,7 +485,7 @@
 													<strong>{variantName(g.gameType)}</strong> · vs {opponent(g)}
 												</span>
 												<span class="g-sub">
-													{#if g.gameType !== 'jieqi' && g.gameType !== 'gomoku' && g.gameType !== 'shogi' && g.accuracy !== null}
+													{#if g.gameType !== 'jieqi' && g.gameType !== 'gomoku' && g.gameType !== 'shogi' && g.gameType !== 'backgammon' && g.accuracy !== null}
 														<span>{t('progress.accuracy')} {g.accuracy}%</span>
 													{/if}
 													<span>{dateLabel(g.createdAt)}</span>

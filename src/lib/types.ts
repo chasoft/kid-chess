@@ -23,7 +23,8 @@ export const GAME_TYPES = [
 	'checkers',
 	'go',
 	'othello',
-	'shogi'
+	'shogi',
+	'backgammon'
 ] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 

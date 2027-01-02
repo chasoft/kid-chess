@@ -9,6 +9,7 @@ import { CheckersGame, checkersRulesOf, parseCheckersFen } from './checkers.js';
 import { GoGame, goSizeOf, parseGoFen } from './go.js';
 import { othelloFromFen } from './othello.js';
 import { shogiFromFen } from './shogi.js';
+import { BackgammonGame, backgammonFromFen } from './backgammon.js';
 
 export function createGame(type: GameType, fen?: string, setup?: unknown): GameAdapter {
 	if (type === 'jieqi') return new JieqiAdapter(isJieqiSetup(setup) ? setup : undefined);
@@ -21,6 +22,7 @@ export function createGame(type: GameType, fen?: string, setup?: unknown): GameA
 	}
 	if (type === 'othello') return othelloFromFen(fen);
 	if (type === 'shogi') return shogiFromFen(fen);
+	if (type === 'backgammon') return backgammonFromFen(fen, setup);
 	if (type === 'checkers') {
 		const parsed = parseCheckersFen(fen);
 		const rules = fen ? parsed.rules : checkersRulesOf(setup);
@@ -40,6 +42,7 @@ export function jieqiSetupOf(game: GameAdapter): JieqiSetup | undefined {
 export function gameSetupOf(game: GameAdapter): unknown {
 	if (game instanceof CheckersGame) return game.rules;
 	if (game instanceof GoGame) return game.size;
+	if (game instanceof BackgammonGame) return game.setup;
 	return jieqiSetupOf(game);
 }
 

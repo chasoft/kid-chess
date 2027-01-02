@@ -15,7 +15,7 @@ browser_start progress
 	expect "progress page renders" "!!document.querySelector('[data-testid=progress-stats]')"
 
 	NOSCROLL="document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth"
-	expect "progress shows a Road to Dad tile for each game" "document.querySelectorAll('[data-testid=ladders] .tile').length === 8"
+	expect "progress shows a Road to Dad tile for each game" "document.querySelectorAll('[data-testid=ladders] .tile').length === 9"
 	expect "progress shows empty state before any game" "!!document.querySelector('[data-testid=progress-empty]')"
 	ab set viewport 1280 800 >/dev/null 2>&1; sleep 0.6
 	expect "no outer page scrollbar on /progress (1280x800)" "$NOSCROLL"

@@ -134,6 +134,17 @@ export function engineCards(): EngineInfoCard[] {
 			files: fairyPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/fairy-stockfish/fairy-stockfish.wasm'
+		},
+		{
+			game: 'backgammon',
+			name: 'aChess Backgammon',
+			package: 'built-in expectiminimax',
+			version: '1.0.0',
+			bytes: 0,
+			mode: 'single',
+			files: [],
+			license: 'AGPL-3.0-or-later',
+			source: 'https://github.com/chasoft/kid-chess'
 		}
 	];
 }

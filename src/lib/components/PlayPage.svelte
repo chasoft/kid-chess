@@ -58,7 +58,9 @@
 	import { GoGame, goLabel, GO_PASS, GO_RESIGN } from '#lib/game/go.js';
 	import { OthelloGame, OTHELLO_PASS, othelloFromFen } from '#lib/game/othello.js';
 	import { ShogiGame } from '#lib/game/shogi.js';
+	import { BACKGAMMON_PASS, BackgammonGame } from '#lib/game/backgammon.js';
 	import ShogiHand from './ShogiHand.svelte';
+	import BackgammonBoard from './BackgammonBoard.svelte';
 	import { saveDefaultGame } from '#lib/default-game.js';
 	import type { GoScore } from '#lib/game/go.js';
 	import type { KatagoEngine } from '#lib/engine/katago.js';
@@ -359,6 +361,23 @@
 	const othello = $derived(game.gameType === 'othello');
 	const stones = $derived(gomoku || go || othello);
 	const shogi = $derived(game.gameType === 'shogi');
+	const backgammon = $derived(game.gameType === 'backgammon');
+	const bgBoard = $derived.by(() => {
+		void version;
+		return displayGame instanceof BackgammonGame ? displayGame.boardState() : null;
+	});
+	const bgLegalMoves = $derived.by(() => {
+		void version;
+		return displayGame instanceof BackgammonGame ? displayGame.legalMoves() : [];
+	});
+	const bgPips = $derived.by(() => {
+		void version;
+		return displayGame instanceof BackgammonGame ? displayGame.pips() : { w: 0, b: 0 };
+	});
+	const bgCanUndo = $derived.by(() => {
+		void version;
+		return game instanceof BackgammonGame ? game.canUndoTurn() : true;
+	});
 	const shogiHands = $derived.by(() => {
 		void version;
 		const g = displayGame;
@@ -376,8 +395,8 @@
 	const darkFirst = $derived(
 		stones || shogi || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
 	);
-	/** Cờ Úp, Cờ ca rô and Shogi: no coach review, eval bar or threat view. */
-	const plain = $derived(jieqi || gomoku || shogi);
+	/** Cờ Úp, Cờ ca rô, Shogi and Backgammon: no coach review, eval bar or threat view. */
+	const plain = $derived(jieqi || gomoku || shogi || backgammon);
 	const showEvalBar = $derived(!plain && config.evalbar);
 	/** With the bar hidden, each player strip carries the score instead. */
 	const showEvalBadges = $derived(!plain && !config.evalbar);
@@ -841,6 +860,7 @@
 		'go-score': 'reason.goScore',
 		discs: 'reason.discs',
 		'entering-king': 'reason.enteringKing',
+		'bear-off': 'reason.bearOff',
 		resign: 'reason.resign'
 	};
 
@@ -1465,6 +1485,7 @@
 			}
 			// Edax replies at once, so its discs would flip while the player's still do.
 			if (game.gameType === 'othello') minMs = OTHELLO_REPLY_MS;
+			else if (game.gameType === 'backgammon') minMs = 420;
 			const wait = minMs - (performance.now() - startedAt);
 			if (wait > 0) {
 				await new Promise((r) => setTimeout(r, wait));
@@ -1486,20 +1507,30 @@
 			if (mine === epoch) {
 				thinking = false;
 				thinkingArrow = null;
+				// Multi-step turns (Backgammon): continue playing the remaining dice for this turn.
+				if (mode === 'bot' && !game.status().over && game.turn() !== kidSide && !forcedPass()) {
+					queueMicrotask(() => void maybeBotMove());
+				}
 			}
 		}
 	}
 
-	/** Reversi: the side to move can only pass. */
-	const forcedPass = () => game instanceof OthelloGame && game.mustPass();
+	/** Reversi / Backgammon: the side to move can only pass. */
+	const forcedPass = () =>
+		(game instanceof OthelloGame && game.mustPass()) ||
+		(game instanceof BackgammonGame &&
+			!game.status().over &&
+			game.legalMoves().length === 1 &&
+			game.legalMoves()[0].uci === BACKGAMMON_PASS);
 
-	// Reversi: pass for the side that cannot place a disc, after a moment to see the board.
+	// Reversi / Backgammon: pass for the side with no legal move, after a moment to see the board.
 	$effect(() => {
 		void version;
 		if (!restored || !chosen || viewingHistory || !forcedPass()) return;
 		const target = game;
 		const timer = setTimeout(() => {
-			if (game === target && forcedPass()) commit(OTHELLO_PASS);
+			if (game === target && forcedPass())
+				commit(game instanceof BackgammonGame ? BACKGAMMON_PASS : OTHELLO_PASS);
 		}, 900);
 		return () => clearTimeout(timer);
 	});
@@ -1535,7 +1566,9 @@
 			hintArrow =
 				targetType === 'gomoku' || targetType === 'go' || targetType === 'othello'
 					? { from: a.bestMove, to: a.bestMove }
-					: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
+					: targetType === 'backgammon' && a.bestMove.includes('-')
+						? { from: a.bestMove.split('-')[0], to: a.bestMove.split('-')[1] }
+						: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
 			// A drop: pick up the held piece and ring the square to put it on.
 			if (targetType === 'shogi' && a.bestMove[1] === '*') {
 				const to = a.bestMove.slice(2, 4);
@@ -1660,6 +1693,15 @@
 				return;
 			}
 		}
+		if (backgammon) {
+			if (displayGame.legalMovesFrom(square).length > 0) {
+				selected = selected === square ? null : square;
+				if (selected) playSound('select', soundOn);
+			} else {
+				selected = null;
+			}
+			return;
+		}
 		const piece = displayGame.pieceAt(square);
 		if (piece && piece.side === displayGame.turn()) {
 			selected = selected === square ? null : square;
@@ -1711,6 +1753,17 @@
 		epoch++;
 		thinking = false;
 		thinkingArrow = null;
+		if (game instanceof BackgammonGame) {
+			if (!game.canUndoTurn()) return;
+			game.undo();
+			selected = null;
+			pendingPromotion = null;
+			hintArrow = null;
+			hintTip = null;
+			version++;
+			syncPanelsSoon();
+			return;
+		}
 		if (mode === 'bot') {
 			let undone = false;
 			while (
@@ -2207,6 +2260,9 @@
 									<span class="thinking-pill warn">{t('play.engineFailed')}</span>
 								{/if}
 								<div class="strip-caps" data-testid="captured">
+									{#if backgammon}<span class="go-caps" data-testid="bg-pips-top">
+											{t('backgammon.pips', { n: bgPips[topSide] })}
+										</span>{/if}
 									{#if othello}<span class="go-caps" data-testid="othello-count-top">
 											{t('othello.discs', {
 												black: othelloCounts.black,
@@ -2333,20 +2389,35 @@
 							{t(drawToast.text, { n: drawToast.n })}
 						</div>
 					{/if}
-					{#if restored}<Board
-							{active}
-							board={boardState}
-							ontap={onTap}
-							ondrop={onDrop}
-							notes={currentNotes}
-							{annotate}
-							noteColor={noteTool.color}
-							noteMark={noteTool.mark}
-							onnotearrow={noteArrow}
-							onnotemark={noteMark}
-							onnoteremove={noteRemove}
-							onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
-						/>{/if}
+					{#if restored}
+						{#if backgammon && bgBoard}
+							<BackgammonBoard
+								state={bgBoard}
+								legalMoves={botTurn || thinking ? [] : bgLegalMoves}
+								{selected}
+								lastMove={boardState.lastMove}
+								hint={hintArrow}
+								{flipped}
+								interactive={!displayStatus.over && !botTurn && (viewingHistory || !thinking)}
+								onselect={onTap}
+							/>
+						{:else}
+							<Board
+								{active}
+								board={boardState}
+								ontap={onTap}
+								ondrop={onDrop}
+								notes={currentNotes}
+								{annotate}
+								noteColor={noteTool.color}
+								noteMark={noteTool.mark}
+								onnotearrow={noteArrow}
+								onnotemark={noteMark}
+								onnoteremove={noteRemove}
+								onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
+							/>
+						{/if}
+					{/if}
 					{#if styleOpen}
 						<StylePopover
 							game={game.gameType}
@@ -2417,6 +2488,9 @@
 									/>
 								{/if}
 								<div class="strip-caps" data-testid="captured-bottom">
+									{#if backgammon}<span class="go-caps" data-testid="bg-pips-bottom">
+											{t('backgammon.pips', { n: bgPips[bottomSide] })}
+										</span>{/if}
 									{#if go}<span class="go-caps" data-testid="go-captures-bottom">
 											{t('go.captures', { n: bottomCaptured.length })}
 										</span>{/if}
@@ -2846,7 +2920,9 @@
 					class="btn"
 					data-testid="undo"
 					onclick={undo}
-					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+					disabled={(history.length === 0 || (backgammon && !bgCanUndo)) &&
+						!pendingPromotion &&
+						!viewingHistory}
 				>
 					<Icon name={viewingHistory ? 'skip-forward' : 'undo'} size={15} />
 					<span>{viewingHistory ? t('play.live') : t('play.undo')}</span>
@@ -2953,7 +3029,9 @@
 						aria-label={t('play.undo')}
 						data-tip={t('play.undo')}
 						onclick={undo}
-						disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+						disabled={(history.length === 0 || (backgammon && !bgCanUndo)) &&
+							!pendingPromotion &&
+							!viewingHistory}
 					>
 						<Icon name="undo" size={18} />
 					</button>

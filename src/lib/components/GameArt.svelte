@@ -126,6 +126,40 @@
 				<span class={['disc', d.side]} style="left:{d.x}%;top:{d.y}%"></span>
 			{/each}
 		</span>
+	{:else if game === 'backgammon'}
+		<svg class="board bg-board" viewBox="0 0 100 100" aria-hidden="true">
+			<rect x="0" y="0" width="100" height="100" rx="6" fill="#5b3719" />
+			<rect x="6" y="6" width="40" height="88" rx="2" fill="#e8d4ae" />
+			<rect x="54" y="6" width="40" height="88" rx="2" fill="#e8d4ae" />
+			<polygon points="8,6 19,6 13.5,44" fill="#a83c2d" />
+			<polygon points="21,6 32,6 26.5,44" fill="#314c3f" />
+			<polygon points="34,6 45,6 39.5,44" fill="#a83c2d" />
+			<polygon points="56,6 67,6 61.5,44" fill="#314c3f" />
+			<polygon points="69,6 80,6 74.5,44" fill="#a83c2d" />
+			<polygon points="82,6 93,6 87.5,44" fill="#314c3f" />
+			<polygon points="8,94 19,94 13.5,56" fill="#314c3f" />
+			<polygon points="21,94 32,94 26.5,56" fill="#a83c2d" />
+			<polygon points="34,94 45,94 39.5,56" fill="#314c3f" />
+			<polygon points="56,94 67,94 61.5,56" fill="#a83c2d" />
+			<polygon points="69,94 80,94 74.5,56" fill="#314c3f" />
+			<polygon points="82,94 93,94 87.5,56" fill="#a83c2d" />
+			<circle cx="13.5" cy="14" r="5.5" fill="#fbf7ee" stroke="#a69175" stroke-width="1" />
+			<circle cx="13.5" cy="25" r="5.5" fill="#fbf7ee" stroke="#a69175" stroke-width="1" />
+			<circle cx="87.5" cy="86" r="5.5" fill="#2a231e" stroke="#6b5b4e" stroke-width="1" />
+			<circle cx="87.5" cy="75" r="5.5" fill="#2a231e" stroke="#6b5b4e" stroke-width="1" />
+			<rect
+				x="64"
+				y="42"
+				width="16"
+				height="16"
+				rx="3"
+				fill="#fffdf8"
+				stroke="#8c7253"
+				stroke-width="1.2"
+			/>
+			<circle cx="69" cy="47" r="1.5" fill="#1f1a16" />
+			<circle cx="75" cy="53" r="1.5" fill="#1f1a16" />
+		</svg>
 	{:else if game === 'checkers'}
 		<span class="board ck-board">
 			{#each ckPieces as p, i (i)}
@@ -188,6 +222,9 @@
 	}
 	.art.shogi {
 		background: #e9c583;
+	}
+	.art.backgammon {
+		background: #5b3719;
 	}
 	.art.gomoku {
 		background: #e9c285;

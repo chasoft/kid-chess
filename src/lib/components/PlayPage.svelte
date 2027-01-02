@@ -2365,7 +2365,7 @@
 					{liveText}
 				</div>
 				<div
-					class={['board-wrap', { xq: xiangqiLike }]}
+					class={['board-wrap', { xq: xiangqiLike, bg: backgammon }]}
 					bind:this={boardWrap}
 					oncontextmenu={onBoardContextMenu}
 				>
@@ -2399,7 +2399,10 @@
 								hint={hintArrow}
 								{flipped}
 								interactive={!displayStatus.over && !botTurn && (viewingHistory || !thinking)}
+								animateDice={!viewingHistory}
+								sound={soundOn}
 								onselect={onTap}
+								onresize={(sz: { width: number; height: number }) => (boardSize = sz)}
 							/>
 						{:else}
 							<Board
@@ -3809,6 +3812,12 @@
 		--xq-h: min(100cqh, calc((100cqw - var(--eval-gutter)) * 10.35 / 9.35));
 		height: var(--xq-h);
 		width: calc(var(--xq-h) * 9.35 / 10.35);
+	}
+
+	.board-wrap.bg {
+		--bg-w: min(calc(100cqw - var(--eval-gutter)), calc(100cqh * 840 / 600));
+		width: var(--bg-w);
+		height: calc(var(--bg-w) * 600 / 840);
 	}
 
 	/* ---------- Right Control Panel ---------- */

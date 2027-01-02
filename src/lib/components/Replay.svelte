@@ -228,12 +228,15 @@
 >
 	<div class="stage" data-testid="board-stage">
 		{#if gameType === 'backgammon' && frame.bgBoard}
-			<BackgammonBoard
-				state={frame.bgBoard}
-				lastMove={frame.lastMove}
-				{flipped}
-				interactive={false}
-			/>
+			<div class="bg-stage-fit">
+				<BackgammonBoard
+					state={frame.bgBoard}
+					lastMove={frame.lastMove}
+					{flipped}
+					interactive={false}
+					animateDice={false}
+				/>
+			</div>
 		{:else}
 			<Board
 				{board}
@@ -673,6 +676,18 @@
 	.stage :global(.board-host) {
 		flex: 1;
 		height: auto;
+	}
+	.bg-stage-fit {
+		width: 100%;
+		height: 100%;
+		container-type: size;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.bg-stage-fit :global(.bg-wrap) {
+		width: min(100cqw, calc(100cqh * 840 / 600));
+		height: min(100cqh, calc(100cqw * 600 / 840));
 	}
 	.note-toggle {
 		flex: 1 0 auto;

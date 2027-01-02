@@ -1,6 +1,7 @@
 /** Synthesized kid sound effects via the Web Audio API. No audio files. */
 
-export type SoundName = 'move' | 'capture' | 'check' | 'castle' | 'win' | 'draw' | 'select';
+export type SoundName =
+	'move' | 'capture' | 'check' | 'castle' | 'win' | 'draw' | 'select' | 'dice';
 
 let ctx: AudioContext | null = null;
 
@@ -100,6 +101,12 @@ export function playSound(name: SoundName, enabled = true): void {
 			case 'draw':
 				tone(a, { freq: 523, type: 'triangle', dur: 0.2, gain: 0.18 });
 				tone(a, { freq: 494, type: 'triangle', at: 0.22, dur: 0.3, gain: 0.18 });
+				break;
+			case 'dice':
+				clack(a, 0.04, 0.3);
+				clack(a, 0.14, 0.24);
+				clack(a, 0.29, 0.36);
+				clack(a, 0.44, 0.2);
 				break;
 		}
 	} catch {

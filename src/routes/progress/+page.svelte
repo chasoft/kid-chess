@@ -209,7 +209,7 @@
 	<section class="card ladders" data-testid="ladders">
 		<div class="card-head">
 			<h2>
-				<span class="sec-icon tone-orange"><Icon name="trophy" size={20} /></span>
+				<span class="sec-icon"><Icon name="trophy" size={20} /></span>
 				<span>{t('progress.ladder')}</span>
 			</h2>
 			{@render helpButton()}
@@ -286,7 +286,7 @@
 			<div class="layout fresh">
 				<section class="card first-game" data-testid="progress-stats">
 					<div class="first-game-body" data-testid="progress-empty">
-						<span class="first-art tone-green" aria-hidden="true">
+						<span class="first-art" aria-hidden="true">
 							<Icon name="chess" size={56} />
 						</span>
 						<p>{t('progress.firstGame')}</p>
@@ -385,7 +385,7 @@
 					<section class="card recent" data-testid="saved-games">
 						<div class="card-head">
 							<h2>
-								<span class="sec-icon tone-purple"><Icon name="book" size={20} /></span>
+								<span class="sec-icon"><Icon name="book" size={20} /></span>
 								<span>{t('progress.recent')}</span>
 							</h2>
 							{#if newest.length > RECENT_LIMIT}
@@ -472,7 +472,7 @@
 						<section class="card trend-card" data-testid="progress-chart">
 							<div class="card-head">
 								<h2>
-									<span class="sec-icon tone-green"><Icon name="target" size={20} /></span>
+									<span class="sec-icon"><Icon name="target" size={20} /></span>
 									<span>{t('progress.accuracy')}</span>
 								</h2>
 								{#if trendGain > 0}
@@ -718,6 +718,7 @@
 		min-height: 36px;
 		padding: 0 12px;
 		border-radius: 999px;
+		--accent-ink: color-mix(in srgb, var(--accent) 65%, var(--text));
 		border: 1px solid var(--card-edge, var(--border));
 		background: var(--card-surface, var(--surface));
 		color: var(--text);
@@ -726,9 +727,9 @@
 		white-space: nowrap;
 	}
 	.chip[aria-pressed='true'] {
-		background: #6d28d9;
-		border-color: #6d28d9;
-		color: #ffffff;
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--accent-text);
 	}
 
 	.hero {
@@ -742,8 +743,8 @@
 		gap: 12px;
 		padding: 14px;
 		border-radius: 12px;
-		background: linear-gradient(135deg, #6d28d9, #4c1d95);
-		color: #ffffff;
+		background: var(--accent);
+		color: var(--accent-text);
 		flex-shrink: 0;
 	}
 	.hero-face {
@@ -753,7 +754,7 @@
 		width: 64px;
 		height: 64px;
 		border-radius: 12px;
-		background: #fde68a;
+		background: var(--surface);
 	}
 	.hero-text {
 		grid-area: text;
@@ -763,7 +764,7 @@
 		margin: 0;
 		font-size: 12px;
 		font-weight: 800;
-		color: #ede9fe;
+		color: var(--accent-text);
 	}
 	.hero-text h2 {
 		margin: 2px 0 0;
@@ -777,8 +778,8 @@
 		align-self: start;
 		margin: 0;
 		background: transparent;
-		border-color: #ffffff66;
-		color: #ffffff;
+		border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
+		color: var(--accent-text);
 	}
 	.hero-play {
 		grid-area: play;
@@ -789,17 +790,17 @@
 		min-height: 48px;
 		padding: 0 28px;
 		border-radius: 10px;
-		background: #fbbf24;
-		color: #3b1d00;
+		background: var(--accent-text);
+		color: var(--accent);
 		font-size: 17px;
 		font-weight: 900;
 		text-decoration: none;
 	}
 	.hero-play:hover {
-		background: #fcd34d;
+		background: color-mix(in srgb, var(--accent-text) 88%, var(--accent));
 	}
 	.hero :focus-visible {
-		outline-color: #ffffff;
+		outline-color: var(--accent-text);
 	}
 	.steps {
 		grid-area: steps;
@@ -815,7 +816,7 @@
 		right: 20px;
 		top: 50%;
 		height: 3px;
-		background: #ffffff40;
+		background: color-mix(in srgb, var(--accent-text) 30%, transparent);
 	}
 	.badge-lvl {
 		position: relative;
@@ -825,17 +826,17 @@
 		height: 42px;
 		flex-shrink: 0;
 		border-radius: 10px;
-		background: #5b21b6;
-		border: 2px solid #ffffff55;
+		background: color-mix(in srgb, var(--accent-text) 18%, var(--accent));
+		border: 2px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
 	}
 	.badge-lvl.target {
-		background: #ffffff;
-		border-color: #fbbf24;
-		box-shadow: 0 0 0 3px #fbbf2480;
+		background: var(--surface);
+		border-color: var(--accent-text);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 50%, transparent);
 	}
 	.badge-lvl.beaten {
-		background: #ecfdf5;
-		border-color: #34d399;
+		background: var(--surface);
+		border-color: var(--ok);
 	}
 	.lvl-check {
 		position: absolute;
@@ -844,8 +845,8 @@
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
-		background: #15803d;
-		color: #ffffff;
+		background: var(--ok);
+		color: var(--surface);
 		display: grid;
 		place-items: center;
 	}
@@ -892,49 +893,17 @@
 	}
 	.flame {
 		display: inline-flex;
-		color: #ea580c;
+		color: var(--accent-ink);
 	}
 
-	.tone-blue {
-		--tone: #1d4ed8;
-		--tone-bg: rgba(29, 78, 216, 0.1);
-	}
-	.tone-green {
-		--tone: #15803d;
-		--tone-bg: rgba(21, 128, 61, 0.1);
-	}
-	.tone-purple {
-		--tone: #6d28d9;
-		--tone-bg: rgba(109, 40, 217, 0.1);
-	}
-	.tone-orange {
-		--tone: #c2410c;
-		--tone-bg: rgba(234, 88, 12, 0.12);
-	}
-	:global(html[data-resolved-mode='dark']) .tone-blue {
-		--tone: #93c5fd;
-		--tone-bg: rgba(147, 197, 253, 0.14);
-	}
-	:global(html[data-resolved-mode='dark']) .tone-green {
-		--tone: #86efac;
-		--tone-bg: rgba(134, 239, 172, 0.14);
-	}
-	:global(html[data-resolved-mode='dark']) .tone-purple {
-		--tone: #d8b4fe;
-		--tone-bg: rgba(216, 180, 254, 0.14);
-	}
-	:global(html[data-resolved-mode='dark']) .tone-orange {
-		--tone: #fdba74;
-		--tone-bg: rgba(253, 186, 116, 0.14);
-	}
 	.sec-icon {
 		width: 30px;
 		height: 30px;
 		border-radius: 6px;
 		display: inline-grid;
 		place-items: center;
-		color: var(--tone);
-		background: var(--tone-bg);
+		color: var(--accent-ink);
+		background: var(--accent-soft);
 		flex-shrink: 0;
 	}
 	.help {
@@ -987,18 +956,7 @@
 	.tile-icon {
 		display: inline-flex;
 		flex-shrink: 0;
-		color: #2563eb;
-	}
-	.tile[data-testid='ladder-xiangqi'] .tile-icon,
-	.tile[data-testid='ladder-jieqi'] .tile-icon {
-		color: #dc2626;
-	}
-	:global(html[data-resolved-mode='dark']) .tile .tile-icon {
-		color: #93c5fd;
-	}
-	:global(html[data-resolved-mode='dark']) .tile[data-testid='ladder-xiangqi'] .tile-icon,
-	:global(html[data-resolved-mode='dark']) .tile[data-testid='ladder-jieqi'] .tile-icon {
-		color: #fca5a5;
+		color: var(--accent-ink);
 	}
 	.tile-name {
 		min-width: 0;
@@ -1023,7 +981,7 @@
 		background: var(--border-strong);
 	}
 	.pips i.on {
-		background: var(--ok);
+		background: var(--accent);
 	}
 
 	.game-list {
@@ -1085,22 +1043,16 @@
 		font-weight: 800;
 	}
 	.res-badge.win {
-		background: rgba(22, 163, 74, 0.14);
-		color: #14532d;
+		background: color-mix(in srgb, var(--ok) 16%, transparent);
+		color: color-mix(in srgb, var(--ok) 45%, var(--text));
 	}
 	.res-badge.loss {
-		background: rgba(220, 38, 38, 0.12);
-		color: #7f1d1d;
+		background: color-mix(in srgb, var(--danger) 14%, transparent);
+		color: color-mix(in srgb, var(--danger) 55%, var(--text));
 	}
 	.res-badge.draw {
 		background: var(--surface);
 		color: var(--muted);
-	}
-	:global(html[data-resolved-mode='dark']) .res-badge.win {
-		color: var(--ok);
-	}
-	:global(html[data-resolved-mode='dark']) .res-badge.loss {
-		color: var(--danger);
 	}
 	.btn.small {
 		min-height: 32px;
@@ -1118,11 +1070,8 @@
 	.gain {
 		font-size: 12px;
 		font-weight: 800;
-		color: #166534;
+		color: color-mix(in srgb, var(--ok) 45%, var(--text));
 		white-space: nowrap;
-	}
-	:global(html[data-resolved-mode='dark']) .gain {
-		color: #86efac;
 	}
 	.trend {
 		display: flex;
@@ -1153,7 +1102,7 @@
 	}
 	.trend-plot polyline {
 		fill: none;
-		stroke: #15803d;
+		stroke: var(--accent-ink);
 		stroke-width: 2.5;
 		stroke-linecap: round;
 		stroke-linejoin: round;
@@ -1170,14 +1119,8 @@
 		width: 9px;
 		height: 9px;
 		border-radius: 50%;
-		background: #15803d;
+		background: var(--accent-ink);
 		transform: translate(-50%, -50%);
-	}
-	:global(html[data-resolved-mode='dark']) .trend-plot polyline {
-		stroke: #4ade80;
-	}
-	:global(html[data-resolved-mode='dark']) .trend-dot {
-		background: #4ade80;
 	}
 	.caption {
 		margin: 6px 0 0;
@@ -1213,8 +1156,8 @@
 		border-radius: 10px;
 		display: grid;
 		place-items: center;
-		color: var(--tone);
-		background: var(--tone-bg);
+		color: var(--accent-ink);
+		background: var(--accent-soft);
 	}
 
 	/* Tablet: challenge and stats across the top, then two columns. */

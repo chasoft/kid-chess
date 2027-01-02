@@ -12,7 +12,7 @@ describe() {
 		settings) echo "language, appearance, styles, URL config, settings sections, fun UI" ;;
 		profiles) echo "profiles, PIN, lock screen, PIN motion and keys" ;;
 		play) echo "board, moves, bot, inspector, mobile layout, keep game" ;;
-		chooser) echo "game chooser: grid/list, language toggle, columns, hover dim, remember choice" ;;
+		chooser) echo "game chooser: grid/list, language toggle, columns, hover dim, remembered game" ;;
 		progress) echo "dashboard, post-game summary, replay, saved games" ;;
 		library) echo "shelves, books, reader, offline" ;;
 		engine) echo "engine start, doctor, recovery, status bar" ;;

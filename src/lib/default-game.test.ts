@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GAME_TYPES } from './types.js';
-import {
-	clearDefaultGame,
-	readRememberChoice,
-	readSavedGame,
-	saveDefaultGame
-} from './default-game.js';
+import { clearDefaultGame, readSavedGame, saveDefaultGame } from './default-game.js';
 
 function mem(initial: Record<string, string> = {}) {
 	const data = { ...initial };
@@ -22,18 +17,13 @@ function mem(initial: Record<string, string> = {}) {
 }
 
 describe('default game', () => {
-	it('remembers a choice, treats off as unchecked, and resets to the default', () => {
+	it('remembers a choice until it is cleared', () => {
 		const s = mem();
 		expect(readSavedGame(null, s)).toBeNull();
-		expect(readRememberChoice(null, s)).toBe(true);
 		saveDefaultGame('xiangqi', null, s);
 		expect(readSavedGame(null, s)).toBe('xiangqi');
-		expect(readRememberChoice(null, s)).toBe(true);
-		saveDefaultGame(null, null, s);
-		expect(readSavedGame(null, s)).toBeNull();
-		expect(readRememberChoice(null, s)).toBe(false);
 		clearDefaultGame(null, s);
-		expect(readRememberChoice(null, s)).toBe(true);
+		expect(readSavedGame(null, s)).toBeNull();
 	});
 });
 
@@ -43,10 +33,8 @@ describe('per-profile choice', () => {
 		saveDefaultGame('chess', null, s);
 		expect(readSavedGame('an', s)).toBe('chess');
 		saveDefaultGame('go', 'minh', s);
-		saveDefaultGame(null, 'an', s);
 		expect(readSavedGame('minh', s)).toBe('go');
-		expect(readSavedGame('an', s)).toBeNull();
-		expect(readRememberChoice('an', s)).toBe(false);
+		expect(readSavedGame('an', s)).toBe('chess');
 		expect(readSavedGame(null, s)).toBe('chess');
 	});
 

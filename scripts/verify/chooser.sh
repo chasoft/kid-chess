@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Chooser: grid/list, language toggle and flags, columns, hover ring, remember choice.
+# Chooser: grid/list, language toggle and flags, columns, hover ring, remembered game.
 # Run with: ./scripts/verify.sh chooser
 
 browser_start chooser
@@ -76,9 +76,9 @@ browser_start chooser
 	ab open "$BASE/?choose=1" >/dev/null 2>&1
 	sleep 0.5
 	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
-	ab wait "[data-testid=remember-choice]" >/dev/null 2>&1
+	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
 	sleep 0.4
-	expect "remember my choice is checked by default" "document.querySelector('[data-testid=remember-choice]').checked === true"
+	expect "chooser has no remember checkbox" "!document.querySelector('[data-testid=remember-choice]')"
 	ab click "[data-testid=choose-xiangqi]" >/dev/null 2>&1
 	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
 	sleep 0.4
@@ -92,21 +92,6 @@ browser_start chooser
 	ab click ".rail-brand" >/dev/null 2>&1
 	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
 	sleep 0.4
-	expect "logo shows the chooser again and keeps the saved checkbox" "!!document.querySelector('[data-testid=game-chooser]') && location.search.includes('choose=1') && document.querySelector('[data-testid=remember-choice]').checked === true"
-	ab click "[data-testid=remember-choice]" >/dev/null 2>&1
-	sleep 0.2
-	ab click "[data-testid=choose-chess]" >/dev/null 2>&1
-	ab wait "[data-testid=board-canvas]" >/dev/null 2>&1
-	sleep 0.4
-	expect "unchecking remember clears the saved choice" "localStorage.getItem('kid-chess-default-game') === 'off'"
-	ab open "$BASE/" >/dev/null 2>&1
-	sleep 0.5
-	if [ "$(ab eval "!!document.querySelector('.lock-screen')" 2>&1 | tail -n 1)" = "true" ]; then pin 1 2 3 4; fi
-	ab wait "[data-testid=game-chooser]" >/dev/null 2>&1
-	sleep 0.5
-	expect "after clearing, / shows the chooser with remember unchecked" "!!document.querySelector('[data-testid=game-chooser]') && document.querySelector('[data-testid=remember-choice]').checked === false"
-
-
-
+	expect "logo shows the chooser again" "!!document.querySelector('[data-testid=game-chooser]') && location.search.includes('choose=1')"
 
 	browser_end

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CheckboxOption from '#lib/components/CheckboxOption.svelte';
 	import AppVersion from '#lib/components/AppVersion.svelte';
 	import GameArt from '#lib/components/GameArt.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -17,19 +16,12 @@
 	import type { GameType } from '#lib/types.js';
 	import { GAMES, gameInfo } from '#lib/game/catalog.js';
 	import { app } from '#lib/app.svelte.js';
-	import { readRememberChoice, saveDefaultGame } from '#lib/default-game.js';
-
-	// Follows the active profile, and stays editable until the next switch.
-	let remember = $derived(readRememberChoice(app.activeId));
-
-	const rememberLabel = $derived(
-		app.active ? t('chooser.rememberFor', { name: app.active.name }) : t('chooser.remember')
-	);
+	import { saveDefaultGame } from '#lib/default-game.js';
 
 	function pick(game: GameType) {
 		if (!app.guest) {
-			saveDefaultGame(remember ? game : null, app.activeId);
-			if (remember) void app.setPreferredGame(game);
+			saveDefaultGame(game, app.activeId);
+			void app.setPreferredGame(game);
 		}
 		void chooseGame(game);
 	}
@@ -78,11 +70,8 @@
 		const w = area.clientWidth;
 		if (!w || !area.clientHeight) return;
 		const n = GAMES.length;
-		const rememberRow = area.querySelector('.remember');
 		const stackGap = 12;
-		const rememberH = rememberRow instanceof HTMLElement ? rememberRow.offsetHeight : 0;
-		const base = area.clientHeight - rememberH - stackGap;
-		if (base <= 0) return;
+		const base = area.clientHeight;
 		let best = layout(w, base, n);
 		if (best && best.cols * best.rows < n) {
 			const pagerH = parseFloat(getComputedStyle(area).getPropertyValue('--btn-height')) || 38;
@@ -272,15 +261,6 @@
 							</button>
 						</div>
 					{/if}
-					{#if !app.guest}
-						<div class="remember">
-							<CheckboxOption
-								testid="remember-choice"
-								label={rememberLabel}
-								bind:checked={remember}
-							/>
-						</div>
-					{/if}
 				</div>
 			</div>
 		{:else}
@@ -305,15 +285,6 @@
 						</button>
 					{/each}
 				</div>
-				{#if !app.guest}
-					<div class="remember">
-						<CheckboxOption
-							testid="remember-choice"
-							label={rememberLabel}
-							bind:checked={remember}
-						/>
-					</div>
-				{/if}
 			</div>
 		{/if}
 		<div class="chooser-foot">
@@ -575,7 +546,7 @@
 		flex: 0 1 auto;
 		min-height: 0;
 		width: min(720px, 100%);
-		margin-top: auto;
+		margin-block: auto;
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
@@ -625,16 +596,6 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 12px;
-		flex-shrink: 0;
-	}
-	.list-area .remember {
-		margin-top: 12px;
-		margin-bottom: auto;
-	}
-	.remember {
-		display: flex;
-		justify-content: center;
-		align-self: center;
 		flex-shrink: 0;
 	}
 	@media (min-width: 900px) {

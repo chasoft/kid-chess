@@ -51,8 +51,6 @@ export const en = {
 	'chooser.prevPage': 'Previous games',
 	'chooser.nextPage': 'More games',
 	'chooser.page': 'Page {page}',
-	'chooser.remember': 'Remember my choice',
-	'chooser.rememberFor': 'Remember {name}’s choice',
 	'switcher.title': 'Who’s playing?',
 	'switcher.chip': '{name} is playing. Switch player',
 	'switcher.add': 'Add profile',

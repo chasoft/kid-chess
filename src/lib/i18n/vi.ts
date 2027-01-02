@@ -53,8 +53,6 @@ export const vi: Record<MessageKey, string> = {
 	'chooser.prevPage': 'Trò chơi trước',
 	'chooser.nextPage': 'Thêm trò chơi',
 	'chooser.page': 'Trang {page}',
-	'chooser.remember': 'Nhớ lựa chọn của tôi',
-	'chooser.rememberFor': 'Nhớ lựa chọn cho {name}',
 	'switcher.title': 'Ai đang chơi?',
 	'switcher.chip': '{name} đang chơi. Đổi người chơi',
 	'switcher.add': 'Thêm hồ sơ',

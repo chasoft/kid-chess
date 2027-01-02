@@ -36,31 +36,19 @@ export function readSavedGame(
 	}
 }
 
-/** Checkbox state: checked unless the last pick explicitly turned remembering off. */
-export function readRememberChoice(
-	profileId: string | null = null,
-	storage: Pick<Storage, 'getItem'> | undefined = store()
-): boolean {
-	try {
-		return readChoice(profileId, storage) !== 'off';
-	} catch {
-		return true;
-	}
-}
-
 export function saveDefaultGame(
-	game: GameType | null,
+	game: GameType,
 	profileId: string | null = null,
 	storage: Store | undefined = store()
 ): void {
 	try {
-		storage?.setItem(ownKey(profileId), game ?? 'off');
+		storage?.setItem(ownKey(profileId), game);
 	} catch {
 		// ignore
 	}
 }
 
-/** Forget the saved choice and restore the default checked checkbox. */
+/** Forget the saved choice so the chooser shows again. */
 export function clearDefaultGame(
 	profileId: string | null = null,
 	storage: Store | undefined = store()

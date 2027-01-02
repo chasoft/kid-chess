@@ -52,6 +52,12 @@ export const en = {
 	'chooser.nextPage': 'More games',
 	'chooser.page': 'Page {page}',
 	'chooser.remember': 'Remember my choice',
+	'chooser.rememberFor': 'Remember {name}’s choice',
+	'switcher.title': 'Who’s playing?',
+	'switcher.chip': '{name} is playing. Switch player',
+	'switcher.add': 'Add profile',
+	'switcher.manage': 'Manage',
+	'switcher.notYou': 'Not you?',
 	'settings.chooserReset': 'Show the chooser next time',
 
 	'side.white': 'White',

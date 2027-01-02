@@ -12,12 +12,24 @@ function store(): Store | undefined {
 	}
 }
 
+/** Each profile remembers its own choice; the bare key covers no profile and older installs. */
+const ownKey = (profileId: string | null) =>
+	profileId ? DEFAULT_GAME_KEY + ':' + profileId : DEFAULT_GAME_KEY;
+
+function readChoice(
+	profileId: string | null,
+	storage: Pick<Storage, 'getItem'> | undefined
+): string | null {
+	return storage?.getItem(ownKey(profileId)) ?? storage?.getItem(DEFAULT_GAME_KEY) ?? null;
+}
+
 /** Saved game to open on start, or null when the chooser should show. */
 export function readSavedGame(
+	profileId: string | null = null,
 	storage: Pick<Storage, 'getItem'> | undefined = store()
 ): GameType | null {
 	try {
-		const raw = storage?.getItem(DEFAULT_GAME_KEY);
+		const raw = readChoice(profileId, storage);
 		return isGameType(raw) ? raw : null;
 	} catch {
 		return null;
@@ -26,28 +38,45 @@ export function readSavedGame(
 
 /** Checkbox state: checked unless the last pick explicitly turned remembering off. */
 export function readRememberChoice(
+	profileId: string | null = null,
 	storage: Pick<Storage, 'getItem'> | undefined = store()
 ): boolean {
 	try {
-		return storage?.getItem(DEFAULT_GAME_KEY) !== 'off';
+		return readChoice(profileId, storage) !== 'off';
 	} catch {
 		return true;
 	}
 }
 
-export function saveDefaultGame(game: GameType | null, storage: Store | undefined = store()): void {
+export function saveDefaultGame(
+	game: GameType | null,
+	profileId: string | null = null,
+	storage: Store | undefined = store()
+): void {
 	try {
-		if (game) storage?.setItem(DEFAULT_GAME_KEY, game);
-		else storage?.setItem(DEFAULT_GAME_KEY, 'off');
+		storage?.setItem(ownKey(profileId), game ?? 'off');
 	} catch {
 		// ignore
 	}
 }
 
 /** Forget the saved choice and restore the default checked checkbox. */
-export function clearDefaultGame(storage: Store | undefined = store()): void {
+export function clearDefaultGame(
+	profileId: string | null = null,
+	storage: Store | undefined = store()
+): void {
 	try {
+		storage?.removeItem(ownKey(profileId));
 		storage?.removeItem(DEFAULT_GAME_KEY);
+	} catch {
+		// ignore
+	}
+}
+
+/** Drop a deleted profile's choice, leaving the device-wide one alone. */
+export function clearProfileChoice(profileId: string, storage: Store | undefined = store()): void {
+	try {
+		storage?.removeItem(ownKey(profileId));
 	} catch {
 		// ignore
 	}

@@ -30,8 +30,13 @@
 				var q = new URLSearchParams(location.search);
 				// Remembered game: open it before paint so the chooser never flashes.
 				if (location.pathname === '/' && !q.has('game') && q.get('choose') !== '1') {
-					var savedGame = localStorage.getItem('kid-chess-default-game');
-					if (savedGame === 'chess' || savedGame === 'xiangqi' || savedGame === 'jieqi') {
+					// The active profile's own choice wins over the device-wide one.
+					var pid = localStorage.getItem('kid-chess-active-profile');
+					var savedGame =
+						(pid && localStorage.getItem('kid-chess-default-game:' + pid)) ||
+						localStorage.getItem('kid-chess-default-game');
+					var games = ['chess', 'xiangqi', 'jieqi', 'gomoku', 'checkers', 'go'];
+					if (games.indexOf(savedGame) !== -1) {
 						q.set('game', savedGame);
 						history.replaceState(history.state, '', '/?' + q.toString());
 					}

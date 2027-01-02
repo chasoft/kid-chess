@@ -2,11 +2,13 @@
 	import type { Snippet } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { clearDefaultGame, readSavedGame } from '#lib/default-game.js';
+	import { app } from '#lib/app.svelte.js';
 	import { t } from '#lib/i18n/index.svelte.js';
 
 	let { lead }: { lead?: Snippet } = $props();
 
-	let done = $state(!readSavedGame());
+	let cleared = $state(false);
+	const done = $derived(cleared || !readSavedGame(app.activeId));
 </script>
 
 <button
@@ -15,8 +17,8 @@
 	data-testid="reset-chooser"
 	aria-pressed={done}
 	onclick={() => {
-		clearDefaultGame();
-		done = true;
+		clearDefaultGame(app.activeId);
+		cleared = true;
 	}}
 >
 	{@render lead?.()}

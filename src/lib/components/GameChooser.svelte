@@ -6,6 +6,7 @@
 	import { chooseGame, config } from '#lib/url-config.svelte.js';
 	import { chooseAppearance } from '#lib/appearance.js';
 	import type { Locale } from '#lib/i18n/index.svelte.js';
+	import ProfileChip from '#lib/components/ProfileChip.svelte';
 	import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
 	import FlagIcon from '#lib/components/FlagIcon.svelte';
 	import { page } from '$app/state';
@@ -18,10 +19,15 @@
 	import { app } from '#lib/app.svelte.js';
 	import { readRememberChoice, saveDefaultGame } from '#lib/default-game.js';
 
-	let remember = $state(readRememberChoice());
+	// Follows the active profile, and stays editable until the next switch.
+	let remember = $derived(readRememberChoice(app.activeId));
+
+	const rememberLabel = $derived(
+		app.active ? t('chooser.rememberFor', { name: app.active.name }) : t('chooser.remember')
+	);
 
 	function pick(game: GameType) {
-		saveDefaultGame(remember ? game : null);
+		saveDefaultGame(remember ? game : null, app.activeId);
 		if (remember) void app.setPreferredGame(game);
 		void chooseGame(game);
 	}
@@ -70,9 +76,9 @@
 		const w = area.clientWidth;
 		if (!w || !area.clientHeight) return;
 		const n = GAMES.length;
-		const remember = area.querySelector('.remember');
+		const rememberRow = area.querySelector('.remember');
 		const stackGap = 12;
-		const rememberH = remember instanceof HTMLElement ? remember.offsetHeight : 0;
+		const rememberH = rememberRow instanceof HTMLElement ? rememberRow.offsetHeight : 0;
 		const base = area.clientHeight - rememberH - stackGap;
 		if (base <= 0) return;
 		let best = layout(w, base, n);
@@ -194,6 +200,8 @@
 						)}
 					leading={languageFlag}
 				/>
+				<!-- Narrow screens show the chip in the top bar instead. -->
+				<div class="head-chip"><ProfileChip testid="profile-chip-head" /></div>
 			</div>
 		</header>
 
@@ -265,7 +273,7 @@
 					<div class="remember">
 						<CheckboxOption
 							testid="remember-choice"
-							label={t('chooser.remember')}
+							label={rememberLabel}
 							bind:checked={remember}
 						/>
 					</div>
@@ -294,11 +302,7 @@
 					{/each}
 				</div>
 				<div class="remember">
-					<CheckboxOption
-						testid="remember-choice"
-						label={t('chooser.remember')}
-						bind:checked={remember}
-					/>
+					<CheckboxOption testid="remember-choice" label={rememberLabel} bind:checked={remember} />
 				</div>
 			</div>
 		{/if}
@@ -625,6 +629,9 @@
 		}
 		.list-area {
 			margin-inline: 2px;
+		}
+		.head-chip {
+			display: none;
 		}
 		/* The top bar already shows aChess. */
 		.brand-logo,

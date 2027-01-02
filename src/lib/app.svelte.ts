@@ -11,6 +11,7 @@ import {
 	type ProfileInput
 } from '#lib/db.js';
 import { createPin, verifyPin } from '#lib/pin.js';
+import { clearProfileChoice } from '#lib/default-game.js';
 import { normalizePieceStyle, readStoredPieceStyle } from '#lib/board/pieces.js';
 import {
 	normalizeXiangqiBoardStyle,
@@ -60,6 +61,11 @@ class AppState {
 		this.#loaded ? !!this.active?.pinHash && !this.unlocked.includes(this.active.id) : storedLock()
 	);
 
+	/** True once profiles have been read, so "no profile" is known and not just pending. */
+	get loaded() {
+		return this.#loaded;
+	}
+
 	async load() {
 		if (!browser) return;
 		try {
@@ -73,6 +79,8 @@ class AppState {
 			}
 			const pick = this.profiles.find((p) => p.id === saved) ?? this.profiles[0] ?? null;
 			this.activeId = pick?.id ?? null;
+			// app.html reads this before paint to find the profile's remembered game.
+			if (pick) this.switchTo(pick.id);
 		} finally {
 			this.#loaded = true;
 			this.ready = true;
@@ -158,6 +166,7 @@ class AppState {
 
 	async remove(id: string) {
 		await deleteProfile(id);
+		clearProfileChoice(id);
 		this.unlocked = this.unlocked.filter((u) => u !== id);
 		await this.refresh();
 		if (this.activeId) this.switchTo(this.activeId);

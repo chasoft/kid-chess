@@ -3,6 +3,8 @@
 	import { trapDialog } from '#lib/dialog.js';
 	import { resetConfigParams } from '#lib/url-config.svelte.js';
 	import { app } from '#lib/app.svelte.js';
+	import { profileMenu } from '#lib/profile-menu.svelte.js';
+	import { onMount } from 'svelte';
 	import {
 		BackupError,
 		backupFileName,
@@ -107,6 +109,10 @@
 		preferredGame = p.preferredGame;
 		formError = '';
 	}
+
+	onMount(() => {
+		if (profileMenu.takeCreate()) startCreate();
+	});
 
 	async function save() {
 		if (!name.trim()) {

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ProfileChip from '#lib/components/ProfileChip.svelte';
+	import ProfileList from '#lib/components/ProfileList.svelte';
+	import ProfileSwitcher from '#lib/components/ProfileSwitcher.svelte';
 	import { pinFade, pinRise, reducedMotion } from '#lib/pinMotion.js';
 	import './layout.css';
 	import { onMount } from 'svelte';
@@ -16,8 +19,14 @@
 	import { preloadCode } from '$app/navigation';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
-	import { config, keepParams, chooserHref, focusMode } from '#lib/url-config.svelte.js';
-	import { isGameType, type GameType } from '#lib/types.js';
+	import {
+		config,
+		keepParams,
+		chooserHref,
+		focusMode,
+		resetConfigParams
+	} from '#lib/url-config.svelte.js';
+	import { isGameType, type GameType, type Profile } from '#lib/types.js';
 	import { withSection } from '#lib/components/settings/sections.js';
 
 	import { applyTheme } from '#lib/themes.js';
@@ -65,6 +74,17 @@
 	);
 
 	let pinError = $state('');
+	/** The lock screen shows the player list instead of the PIN pad. */
+	let choosingPlayer = $state(false);
+	const onChooser = $derived(page.url.pathname === '/' && !page.url.searchParams.has('game'));
+
+	function playAs({ id }: Profile) {
+		choosingPlayer = false;
+		pinError = '';
+		if (id === app.activeId) return;
+		app.switchTo(id);
+		void resetConfigParams();
+	}
 
 	// Play stays mounted once visited, hidden on other pages, so the game and board are kept.
 	const onPlay = $derived(page.url.pathname === '/');
@@ -231,13 +251,29 @@
 		out:pinFade
 	>
 		<div class="card" in:pinRise data-testid="lock-card">
-			<PinPad
-				title={t('lock.greeting', { name: app.active.name })}
-				error={pinError}
-				oncomplete={unlock}
-				avatar={app.active.avatar}
-				color={profileColor}
-			/>
+			{#if choosingPlayer}
+				<h2 class="lock-title">{t('switcher.title')}</h2>
+				<ProfileList onpick={playAs} />
+			{:else}
+				<PinPad
+					title={t('lock.greeting', { name: app.active.name })}
+					error={pinError}
+					oncomplete={unlock}
+					avatar={app.active.avatar}
+					color={profileColor}
+				/>
+				{#if app.profiles.length > 1}
+					<button
+						type="button"
+						class="btn not-you"
+						data-testid="lock-not-you"
+						onclick={() => (choosingPlayer = true)}
+					>
+						<Icon name="switch-user" size={16} />
+						<span>{t('switcher.notYou')}</span>
+					</button>
+				{/if}
+			{/if}
 		</div>
 	</div>
 {:else}
@@ -293,6 +329,7 @@
 				</div>
 			{/if}
 			<div class="topbar-end">
+				{#if onChooser}<ProfileChip testid="profile-chip-bar" />{/if}
 				{#if playHeader.active && page.url.pathname === '/' && page.url.searchParams.has('game')}
 					<button
 						type="button"
@@ -347,6 +384,7 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</nav>
+		<ProfileSwitcher />
 	</div>
 {/if}
 
@@ -360,6 +398,17 @@
 	}
 	.play-keep[hidden] {
 		display: none;
+	}
+	.lock-title {
+		margin: 0 0 12px;
+		font-size: 17px;
+		font-weight: 800;
+		text-align: center;
+	}
+	.not-you {
+		display: flex;
+		width: fit-content;
+		margin: 12px auto 0;
 	}
 	.load-failed {
 		margin: auto;
@@ -442,8 +491,16 @@
 	.topbar:has(.topbar-play) :global(.update-notice.phone .notice-label) {
 		display: none;
 	}
+	/* With the profile chip, the gift sits just before it. */
+	.topbar:has(.topbar-end :global(.profile-chip)) :global(.update-notice.phone) {
+		order: 2;
+		margin-left: auto;
+	}
+	.topbar:has(:global(.update-notice.phone)):has(.topbar-end :global(.profile-chip)) .topbar-end {
+		margin-left: 0;
+	}
 	/* Alone in the bar, it sits at the right edge with its label. */
-	.topbar:not(:has(.topbar-play)) :global(.update-notice.phone) {
+	.topbar:not(:has(.topbar-play, .profile-chip)) :global(.update-notice.phone) {
 		order: 4;
 	}
 	.topbar:not(:has(.topbar-play)) :global(.update-notice.phone .notice-icon) {

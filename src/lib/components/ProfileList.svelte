@@ -31,7 +31,7 @@
 	<li>
 		<button
 			type="button"
-			class="player"
+			class="player guest"
 			data-testid="switch-to-guest"
 			aria-current={app.guest ? 'true' : undefined}
 			onclick={onguest}
@@ -76,6 +76,13 @@
 	.player[aria-current='true'] {
 		border-color: var(--accent);
 		background: var(--accent-soft);
+	}
+	/* Nothing is saved for a guest, so the row is tinted apart from the profiles. */
+	.player.guest {
+		background: color-mix(in srgb, #f59e0b 18%, var(--surface));
+	}
+	.player.guest:hover {
+		background: color-mix(in srgb, #f59e0b 28%, var(--surface));
 	}
 	.player-avatar {
 		width: 40px;

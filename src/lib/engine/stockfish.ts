@@ -100,7 +100,11 @@ export class StockfishEngine implements EngineController {
 				lastError = err;
 				this.worker?.terminate();
 				this.worker = null;
-				if (this.closed) break;
+				if (this.closed) {
+					for (const url of this.urls) URL.revokeObjectURL(url);
+					this.urls = [];
+					break;
+				}
 			}
 		}
 		throw lastError;

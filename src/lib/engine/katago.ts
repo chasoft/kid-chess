@@ -1,5 +1,6 @@
 import { GoGame, fromGtp, parseGoFen } from '#lib/game/go.js';
 import { failure, type StatusListener } from './status.js';
+import { isAppleWebKit } from './platform.js';
 import { katagoPack } from './packs.js';
 import { engineRoot, ensureStored } from './store.js';
 import { memoryUrl } from './blob-url.js';
@@ -119,6 +120,7 @@ export class KatagoEngine implements EngineController {
 	constructor(private onStatus?: StatusListener) {}
 
 	init(): Promise<void> {
+		if (this.closed) return Promise.reject(new Error('Engine stopped'));
 		this.initPromise ??= this.start();
 		return this.initPromise;
 	}
@@ -186,7 +188,7 @@ export class KatagoEngine implements EngineController {
 					clearTimeout(timer);
 					reject(new Error(e.message || 'KataGo worker failed'));
 				};
-				worker.postMessage({ type: 'init', ...f });
+				worker.postMessage({ type: 'init', ...f, apple: isAppleWebKit() });
 			});
 			worker.onmessage = (
 				e: MessageEvent<{ type: string; id?: string; result?: QueryResult; error?: string }>
@@ -202,6 +204,8 @@ export class KatagoEngine implements EngineController {
 		} catch (err) {
 			this.worker?.terminate();
 			this.worker = null;
+			for (const u of this.urls) URL.revokeObjectURL(u);
+			this.urls = [];
 			const error = err instanceof Error ? err : new Error(String(err));
 			console.error('KATAGO', this.source, error.stack);
 			this.onStatus?.(failure(error));

@@ -39,6 +39,7 @@ export class JieqiEngine implements EngineController {
 	constructor(private onStatus?: StatusListener) {}
 
 	init(): Promise<void> {
+		if (this.closed) return Promise.reject(new Error('Engine stopped'));
 		this.initPromise ??= this.start();
 		return this.initPromise;
 	}

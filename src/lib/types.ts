@@ -22,7 +22,8 @@ export const GAME_TYPES = [
 	'gomoku',
 	'checkers',
 	'go',
-	'othello'
+	'othello',
+	'shogi'
 ] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 

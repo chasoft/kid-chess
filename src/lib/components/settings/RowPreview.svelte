@@ -28,6 +28,7 @@
 		(
 			[
 				['coords', 'target', 'settings.coordsTitle', config.coords],
+				['kanji', 'target', 'settings.kanjiTitle', config.kanji],
 				['evalbar', 'chart', 'settings.evalbarTitle', config.evalbar],
 				['threats', 'swords', 'play.showThreats', config.threats],
 				['idea', 'sparkles', 'play.showIdea', config.think],

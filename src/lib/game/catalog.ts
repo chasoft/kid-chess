@@ -78,6 +78,15 @@ export const GAMES: readonly GameInfo[] = [
 		isNew: true,
 		color: '#166534',
 		colorDark: '#86efac'
+	},
+	{
+		type: 'shogi',
+		name: 'game.shogi',
+		icon: 'shogi',
+		tagline: 'chooser.shogiTag',
+		isNew: true,
+		color: '#854d0e',
+		colorDark: '#fde047'
 	}
 ];
 
@@ -95,6 +104,7 @@ export const SETTING_GAMES = {
 	evalbar: ['chess', 'xiangqi', 'checkers', 'go', 'othello'],
 	idea: ['chess', 'xiangqi', 'jieqi', 'checkers'],
 	boardBackground: ['gomoku', 'go'],
+	kanji: ['shogi'],
 	updates: 'all',
 	chooser: 'all',
 	install: 'all',

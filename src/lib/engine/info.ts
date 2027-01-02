@@ -1,7 +1,15 @@
 import type { MessageKey } from '#lib/i18n/index.svelte.js';
 import type { GameType } from '#lib/types.js';
 import { isAppleWebKit } from './platform.js';
-import { edaxPack, jieqiPack, katagoPack, rapfiPack, rapfiSimd, stockfishPacks } from './packs.js';
+import {
+	edaxPack,
+	fairyPack,
+	jieqiPack,
+	katagoPack,
+	rapfiPack,
+	rapfiSimd,
+	stockfishPacks
+} from './packs.js';
 
 export type EngineMode = 'threads' | 'single' | 'basic';
 
@@ -115,6 +123,17 @@ export function engineCards(): EngineInfoCard[] {
 			files: edaxPack().files.map((f) => f.url),
 			license: 'GPL-3.0',
 			source: 'https://github.com/othelloclub/edax-reversi-OC'
+		},
+		{
+			game: 'shogi',
+			name: 'Fairy-Stockfish',
+			package: 'fairy-stockfish-nnue.wasm',
+			version: '1.1.12',
+			bytes: fairyPack().files.reduce((n, f) => n + f.size, 0),
+			mode: 'threads',
+			files: fairyPack().files.map((f) => f.url),
+			license: 'GPL-3.0',
+			source: 'https://github.com/fairy-stockfish/fairy-stockfish.wasm'
 		}
 	];
 }

@@ -23,6 +23,7 @@ const fallback: Config = {
 	human: true,
 	talk: true,
 	coords: false,
+	kanji: false,
 	boardbg: true,
 	evalbar: false,
 	think: true,

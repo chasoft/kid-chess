@@ -13,6 +13,8 @@
 		XIANGQI_PIECE_STYLES,
 		xiangqiPieceDataUrl
 	} from '#lib/board/xiangqi-styles.js';
+	import { shogiPieceCanvas } from '#lib/board/shogi-pieces.js';
+	import { setConfig } from '#lib/url-config.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import XiangqiBoardPreview from '#lib/components/XiangqiBoardPreview.svelte';
 	import { CLASSIC_THEMES, isClassicTheme, themeInfo } from '#lib/themes.js';
@@ -70,6 +72,33 @@
 					<span class="tile-name">
 						{tDynamic('pieces.' + style.id + '.name')}
 						{#if config.pieces === style.id}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if game === 'shogi'}
+	<section class="style-group" data-testid="quick-shogi-pieces">
+		<h3>{t('settings.shogiPieces')}</h3>
+		<div class="tile-grid">
+			{#each [false, true] as kanji (kanji)}
+				<button
+					type="button"
+					class="tile"
+					aria-pressed={config.kanji === kanji}
+					data-testid="quick-shogi-{kanji ? 'kanji' : 'moves'}"
+					onclick={() => void setConfig({ kanji })}
+				>
+					<span class="shogi-preview" aria-hidden="true">
+						{#each ['king', 'rook', 'silver', 'knight'] as role (role)}
+							<img src={shogiPieceCanvas(80, role, kanji).toDataURL()} alt="" />
+						{/each}
+					</span>
+					<span class="tile-name">
+						{t(kanji ? 'shogi.style.kanji' : 'shogi.style.moves')}
+						{#if config.kanji === kanji}<Icon name="check" size={13} strokeWidth={2.8} />{/if}
 					</span>
 				</button>
 			{/each}
@@ -178,6 +207,15 @@
 		font-size: 12px;
 		font-weight: 800;
 		color: var(--muted);
+	}
+	.shogi-preview {
+		display: flex;
+		justify-content: center;
+		gap: 2px;
+	}
+	.shogi-preview img {
+		width: 22px;
+		height: 22px;
 	}
 	.tile-grid {
 		display: grid;

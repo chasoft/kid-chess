@@ -80,7 +80,8 @@ describe('stats aggregation', () => {
 			gomoku: 0,
 			checkers: 0,
 			go: 0,
-			othello: 0
+			othello: 0,
+			shogi: 0
 		});
 	});
 

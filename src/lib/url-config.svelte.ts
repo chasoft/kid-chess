@@ -80,6 +80,9 @@ export const config: Config = {
 	get size() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).size;
 	},
+	get kanji() {
+		return resolveConfig(page.url.searchParams, app.fallbackConfig).kanji;
+	},
 	get coords() {
 		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
 	},

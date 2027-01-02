@@ -21,6 +21,7 @@ import {
 	type XiangqiPieceStyleId
 } from './xiangqi-styles.js';
 import { findCapturableSquares } from './capture-targets.js';
+import { shogiPieceCanvas } from './shogi-pieces.js';
 import { gomokuLabel } from '#lib/game/gomoku.js';
 import { goLabel } from '#lib/game/go.js';
 import { checkersDarkFirst, checkersRulesOf } from '#lib/game/checkers.js';
@@ -71,6 +72,8 @@ export interface BoardState {
 	atari?: string[];
 	/** Go: territory and dead stones after scoring. */
 	territory?: { square: string; owner: 'w' | 'b'; dead: boolean }[];
+	/** Shogi: pieces show their kanji instead of how they move. */
+	kanji?: boolean;
 	/** Checkers: board size, '8' or '10'; International draws the first player light. */
 	setup?: unknown;
 	/** Checkers: pieces of the side to move that must make a capture. */
@@ -924,6 +927,11 @@ export class BoardRenderer {
 		this.boardLayer.removeChildren().forEach((c) => c !== g && c.destroy());
 		this.boardLayer.addChild(g);
 
+		if (s.gameType === 'shogi') {
+			this.drawShogiBoard();
+			return;
+		}
+
 		if (!s.intersections) {
 			const n = s.files;
 			for (let r = 0; r < n; r++) {
@@ -1040,6 +1048,43 @@ export class BoardRenderer {
 		}
 	}
 
+	/** Plain wood with ruled squares and the four points that mark the camps. */
+	private drawShogiBoard(): void {
+		const s = this.state!;
+		const g = this.boardG;
+		g.rect(0, 0, this.width, this.height).fill('#e9c583');
+		const line = { color: '#6f4e22', width: Math.max(1, this.cell * 0.025), alpha: 0.85 };
+		for (let i = 0; i <= s.files; i++) {
+			const at = Math.min(this.width - 0.5, Math.max(0.5, i * this.cell));
+			g.moveTo(at, 0).lineTo(at, this.height).stroke(line);
+			g.moveTo(0, at).lineTo(this.width, at).stroke(line);
+		}
+		for (const x of [3, 6])
+			for (const y of [3, 6])
+				g.circle(x * this.cell, y * this.cell, Math.max(2, this.cell * 0.07)).fill('#6f4e22');
+	}
+
+	private shogiPiece(piece: PieceView): Container {
+		const c = new Container();
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const px = Math.max(48, Math.round((this.cell * dpr) / 8) * 8);
+		const kanji = !!this.state?.kanji;
+		const cacheKey = `shogi:${piece.role}:${kanji}@${px}`;
+		let tex = this.textureCache.get(cacheKey);
+		if (!tex) {
+			tex = Texture.from(shogiPieceCanvas(px, piece.role, kanji));
+			this.textureCache.set(cacheKey, tex);
+		}
+		const sp = new Sprite(tex);
+		sp.anchor.set(0.5);
+		sp.width = this.cell * 0.96;
+		sp.height = this.cell * 0.96;
+		// The side at the top of the board points down.
+		if ((piece.side === 'w') === !!this.state?.flipped) sp.rotation = Math.PI;
+		c.addChild(sp);
+		return c;
+	}
+
 	/** Intersection grid with star points, on wood or on the app background. */
 	private drawGomokuBoard(): void {
 		const s = this.state!;
@@ -1121,6 +1166,7 @@ export class BoardRenderer {
 	private dragArt(piece: PieceView): Container {
 		if (this.state?.gameType === 'checkers' || othelloGame(this.state?.gameType))
 			return this.checkersPiece(piece);
+		if (this.state?.gameType === 'shogi') return this.shogiPiece(piece);
 		return this.state!.intersections ? this.xiangqiPiece(piece) : this.chessPiece(piece);
 	}
 
@@ -1753,9 +1799,9 @@ export class BoardRenderer {
 		const s = this.state!;
 		const g = this.arrowG;
 		g.clear();
-		// Games that place a disc or stone ring the square instead of drawing an arrow.
-		if (stoneGame(s.gameType) || othelloGame(s.gameType)) {
-			const mark = s.hintArrow ?? s.thinkingArrow;
+		const mark = s.hintArrow ?? s.thinkingArrow;
+		// Games that place a disc/stone, or a Shogi drop (no origin square), ring the square.
+		if (stoneGame(s.gameType) || othelloGame(s.gameType) || (mark && mark.from === mark.to)) {
 			const c = mark ? this.center(mark.to) : null;
 			if (c) {
 				g.circle(c.x, c.y, this.cell * 0.36).stroke({
@@ -1909,6 +1955,7 @@ export class BoardRenderer {
 			this.pieceStyle,
 			this.xqPieceStyle,
 			this.theme.id,
+			s.gameType === 'shogi' ? `${s.flipped}:${!!s.kanji}` : '',
 			this.state?.boardBackground === false && isDarkColor(this.theme.pageBg),
 			...s.pieces.map((p) => p.square + p.side + p.role)
 		].join('|');
@@ -1924,11 +1971,13 @@ export class BoardRenderer {
 			const node =
 				s.gameType === 'checkers' || othelloGame(s.gameType)
 					? this.checkersPiece(piece)
-					: stoneGame(s.gameType)
-						? this.gomokuStone(piece)
-						: s.intersections
-							? this.xiangqiPiece(piece)
-							: this.chessPiece(piece);
+					: s.gameType === 'shogi'
+						? this.shogiPiece(piece)
+						: stoneGame(s.gameType)
+							? this.gomokuStone(piece)
+							: s.intersections
+								? this.xiangqiPiece(piece)
+								: this.chessPiece(piece);
 			this.sprites.set(piece.square, node);
 			this.pieceLayer.addChild(node);
 		}

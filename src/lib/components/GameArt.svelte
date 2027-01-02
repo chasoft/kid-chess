@@ -2,6 +2,7 @@
 	import { config } from '#lib/url-config.svelte.js';
 	import { pieceSvg } from '#lib/board/piece-art.js';
 	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
+	import { shogiPieceCanvas } from '#lib/board/shogi-pieces.js';
 	import type { GameType } from '#lib/types.js';
 
 	let { game, fill = false }: { game: GameType; fill?: boolean } = $props();
@@ -58,6 +59,12 @@
 		{ side: 'b', x: 62.5, y: 12.5 },
 		{ side: 'w', x: 12.5, y: 62.5 }
 	];
+	const shogiArt = [
+		{ role: 'rook', x: 14, y: 8, s: 30, r: 180 },
+		{ role: 'silver', x: 56, y: 12, s: 28, r: 180 },
+		{ role: 'king', x: 34, y: 48, s: 36, r: 0 },
+		{ role: 'knight', x: 68, y: 56, s: 28, r: 0 }
+	];
 	const gmStones = [
 		{ side: 'b', x: 20, y: 20, win: true },
 		{ side: 'w', x: 35, y: 20 },
@@ -101,6 +108,16 @@
 		<span class="board go-board">
 			{#each goStones as s, i (i)}
 				<span class={['stone', 'go-stone', s.side]} style="left:{s.x}%;top:{s.y}%"></span>
+			{/each}
+		</span>
+	{:else if game === 'shogi'}
+		<span class="board sg-board">
+			{#each shogiArt as p, i (i)}
+				<img
+					src={shogiPieceCanvas(96, p.role, config.kanji).toDataURL()}
+					alt=""
+					style="left:{p.x}%;top:{p.y}%;--s:{p.s};transform:rotate({p.r}deg)"
+				/>
 			{/each}
 		</span>
 	{:else if game === 'othello'}
@@ -168,6 +185,9 @@
 		place-items: center;
 		color: #f2b632;
 		font-size: 60cqw;
+	}
+	.art.shogi {
+		background: #e9c583;
 	}
 	.art.gomoku {
 		background: #e9c285;

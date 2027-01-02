@@ -80,7 +80,7 @@ export interface WeaknessItem {
 
 export interface SkillProfile {
 	gameType: GameType;
-	/** False for variants that do not record move-by-move evaluations (jieqi, gomoku). */
+	/** False for variants that do not record move-by-move evaluations (jieqi, gomoku, shogi). */
 	supported: boolean;
 	totalGames: number;
 	analyzedGames: number;
@@ -102,7 +102,7 @@ export interface SkillProfile {
 	weaknesses: WeaknessItem[];
 }
 
-const UNSUPPORTED_GAMES = new Set<GameType>(['jieqi', 'gomoku']);
+const UNSUPPORTED_GAMES = new Set<GameType>(['jieqi', 'gomoku', 'shogi']);
 const WINNING_CP = 300;
 const CHESS_VALUE: Record<Role, number> = {
 	pawn: 1,

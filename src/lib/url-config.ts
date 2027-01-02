@@ -41,6 +41,8 @@ export interface Config {
 	/** Go board: 9×9 or 13×13. */
 	size: GoSize;
 	coords: boolean;
+	/** Shogi pieces show kanji instead of how they move. */
+	kanji: boolean;
 	boardbg: boolean;
 	evalbar: boolean;
 }
@@ -70,6 +72,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
 	'rules',
 	'size',
 	'coords',
+	'kanji',
 	'boardbg',
 	'evalbar'
 ];
@@ -109,6 +112,7 @@ const PARSERS: { [K in ConfigKey]: Parser<K> } = {
 	rules: pick(isCheckersRules),
 	size: (raw) => (raw === '9' || raw === '13' ? (Number(raw) as GoSize) : undefined),
 	coords: bool,
+	kanji: bool,
 	boardbg: bool,
 	evalbar: bool
 };

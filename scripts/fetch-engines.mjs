@@ -16,6 +16,7 @@ const gomokuOut = join(root, 'static/engines/gomoku');
 const checkersOut = join(root, 'static/engines/checkers');
 const goOut = join(root, 'static/engines/go');
 const othelloOut = join(root, 'static/engines/othello');
+const shogiOut = join(root, 'static/engines/shogi');
 
 const RELEASE = 'https://github.com/Maicarons/pikafish-js/releases/download/v1.0.0/';
 const NETWORKS = 'https://github.com/Maicarons/pikafish-js/releases/download/networks/';
@@ -274,6 +275,45 @@ if (!(await edaxReady())) {
 	const { rm } = await import('node:fs/promises');
 	await rm(archive);
 	if (!(await edaxReady())) throw new Error('Edax files do not match their checksums');
+}
+
+// Fairy-Stockfish (GPL-3.0) for Shogi, from the pinned npm tarball.
+const SHOGI_URL =
+	'https://registry.npmjs.org/fairy-stockfish-nnue.wasm/-/fairy-stockfish-nnue.wasm-1.1.12.tgz';
+const SHOGI_TGZ_SHA = '4945517be0f7a9d4520b08acadfd736e82b15758935395eb828f8f949b485f41';
+const SHOGI = {
+	'stockfish.js': '9080a62e3133e50da0c47b88b186d9c29ed37cc5129401bdeed8bffb5b9a4ca9',
+	'stockfish.wasm': '7cea742b8ca1a324fbc500f89112f168134cf68eb49475df23be6c42336255c6',
+	'stockfish.worker.js': '067be484ac62f728b0dad28496997e5862f3c61f9091f59bb35d9d1b1ed14573',
+	'Copying.txt': '0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b'
+};
+
+async function shogiReady() {
+	for (const [name, hash] of Object.entries(SHOGI))
+		if (!(await matches(join(shogiOut, name), hash))) return false;
+	return true;
+}
+
+if (!(await shogiReady())) {
+	await mkdir(shogiOut, { recursive: true });
+	const res = await fetch(SHOGI_URL);
+	if (!res.ok) throw new Error('Could not download Fairy-Stockfish (' + res.status + ')');
+	const tgz = Buffer.from(await res.arrayBuffer());
+	if (sha256(tgz) !== SHOGI_TGZ_SHA) throw new Error('Checksum mismatch for Fairy-Stockfish');
+	const archive = join(shogiOut, 'fairy.tgz');
+	await writeFile(archive, tgz);
+	const { execFileSync } = await import('node:child_process');
+	execFileSync('tar', [
+		'-xzf',
+		archive,
+		'-C',
+		shogiOut,
+		'--strip-components=1',
+		...Object.keys(SHOGI).map((n) => 'package/' + n)
+	]);
+	const { rm } = await import('node:fs/promises');
+	await rm(archive);
+	if (!(await shogiReady())) throw new Error('Fairy-Stockfish files do not match their checksums');
 }
 
 console.log('engine assets ready in static/engines');

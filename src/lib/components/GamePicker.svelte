@@ -33,7 +33,9 @@
 		if (!trigger) return;
 		const r = trigger.getBoundingClientRect();
 		const vw = window.innerWidth;
-		const width = Math.min(440, vw - 16);
+		const tileCount = GAMES.length + (allowAll ? 1 : 0);
+		const wideMenu = tileCount >= 7 && vw >= 600 && window.innerHeight >= 700;
+		const width = Math.min(wideMenu ? 560 : 440, vw - 16);
 		// Align to the trigger's right edge, but keep the menu inside the viewport.
 		const right = Math.max(8, Math.min(vw - r.right, vw - width - 8));
 		pos = { top: Math.round(r.bottom + 8), right: Math.round(right) };
@@ -135,7 +137,7 @@
 				{#if allowAll}
 					<button
 						type="button"
-						class={['tile', { current: game === 'all' }]}
+						class={['tile', 'all-tile', { current: game === 'all' }]}
 						style:--i={0}
 						aria-pressed={game === 'all'}
 						data-testid="game-all"
@@ -143,24 +145,28 @@
 					>
 						<span class="tile-art all-art">
 							{#each GAMES as g (g.type)}
-								<span class="all-icon"><Icon name={g.type} size={28} /></span>
+								<span class="all-icon"><Icon name={g.type} size={18} /></span>
 							{/each}
 						</span>
-						<span class="tile-name">{t('progress.all')}</span>
+						<span class="tile-copy">
+							<strong class="tile-name">{t('progress.all')}</strong>
+						</span>
 					</button>
 				{/if}
 				{#each GAMES as g, i (g.type)}
 					<button
 						type="button"
 						class={['tile', { current: g.type === game }]}
-						style:--i={allowAll ? i + 1 : i}
+						style="--game-light: {g.color}; --game-dark: {g.colorDark}; --i: {allowAll ? i + 1 : i}"
 						aria-pressed={g.type === game}
 						data-testid={'game-' + g.type}
 						onclick={() => pick(g.type)}
 					>
-						<span class="tile-art"><GameArt game={g.type} /></span>
-						<span class="tile-name">{t(g.name)}</span>
-						<span class="tile-tag">{t(g.tagline)}</span>
+						<span class="tile-art"><GameArt game={g.type} fill /></span>
+						<span class="tile-copy">
+							<strong class="tile-name">{t(g.name)}</strong>
+							<span class="tile-tag">{t(g.tagline)}</span>
+						</span>
 						{#if g.isNew}<span class="badge">{t('picker.new')}</span>{/if}
 					</button>
 				{/each}
@@ -255,10 +261,12 @@
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		grid-auto-rows: max-content;
+		align-content: start;
+		gap: 10px;
 		overflow-y: auto;
 		min-height: 0;
-		padding: 2px;
+		padding: 4px;
 	}
 	@media (min-width: 600px) and (min-height: 700px) {
 		.menu:has(.tile:nth-child(7)) .tiles {
@@ -270,42 +278,54 @@
 	}
 	.tile {
 		position: relative;
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 2px;
-		padding: 6px;
-		min-height: 0;
-		border-radius: 8px;
-		border: 2px solid var(--border);
-		background: var(--surface-2);
+		width: 100%;
+		aspect-ratio: 100 / 82;
+		display: block;
+		padding: 0;
+		overflow: hidden;
+		border-radius: 10px;
+		border: 2px solid var(--border-strong);
+		background: var(--surface);
 		color: var(--text);
 		text-align: left;
 		font: inherit;
 		cursor: pointer;
+		box-shadow: var(--shadow);
 		animation: tile-in 0.22s ease-out both;
 		animation-delay: calc(var(--i) * 35ms);
 		transition:
-			transform 0.1s ease,
-			border-color 0.12s ease;
+			box-shadow 150ms ease,
+			border-color 150ms ease;
+		--game-color: var(--game-light, var(--accent));
 	}
-	.tile:hover {
-		border-color: var(--border-strong);
+	:global(html[data-resolved-mode='dark']) .tile {
+		--game-color: var(--game-dark, var(--accent));
+	}
+	@media (hover: hover) {
+		.tile:hover,
+		.tile:focus-visible {
+			box-shadow: 0 0 0 3px var(--game-color);
+		}
 	}
 	.tile.current {
 		border-color: var(--accent);
-		background: var(--accent-soft);
+		box-shadow: 0 0 0 2px var(--accent);
 	}
 	.tile:focus-visible {
 		outline: 2px solid var(--accent);
-		outline-offset: 1px;
+		outline-offset: 2px;
+	}
+	.tile-art {
+		position: absolute;
+		inset: 0;
+		display: block;
 	}
 	.tile-art.all-art {
-		grid-template-rows: 1fr 1fr;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-auto-rows: 1fr;
 		gap: 4px;
-		padding: 8px;
+		padding: 8px 8px 30px;
 		box-sizing: border-box;
 		background: var(--accent-soft);
 		color: var(--accent);
@@ -317,29 +337,46 @@
 		border-radius: 6px;
 		background: var(--surface);
 	}
-	.tile-art {
-		position: relative;
-		display: block;
-		aspect-ratio: 4 / 3;
-		border-radius: 6px;
-		overflow: hidden;
+	.tile-copy {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		padding: 28px 10px 8px;
+		background: linear-gradient(
+			to top,
+			rgba(20, 12, 6, 0.82),
+			rgba(20, 12, 6, 0.45) 55%,
+			transparent
+		);
+		color: #fff;
+		text-align: left;
 	}
 	.tile-name {
-		margin-top: 4px;
-		font-size: 14px;
+		font-size: 14.5px;
 		font-weight: 800;
 		line-height: 1.2;
 	}
 	.tile-tag {
 		font-size: 11.5px;
 		line-height: 1.25;
-		color: var(--text-muted, var(--text));
-		opacity: 0.8;
+		color: #fff;
+		opacity: 0.92;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
 	}
 	.badge {
 		position: absolute;
-		top: 10px;
-		right: 10px;
+		z-index: 2;
+		top: 8px;
+		right: 8px;
 		padding: 1px 6px;
 		border-radius: 4px;
 		background: #9a3412;
@@ -379,7 +416,7 @@
 		flex: 1 1 auto;
 		align-content: start;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		padding: 2px 12px 12px;
+		padding: 4px 12px 12px;
 	}
 
 	@keyframes pop {

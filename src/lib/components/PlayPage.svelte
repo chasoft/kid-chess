@@ -2626,29 +2626,61 @@
 		</aside>
 
 		{#if focusMode.on}
-			<div class="focus-bar" data-testid="focus-bar">
-				<span class="focus-turn" data-testid="focus-turn" aria-live="polite">{banner}</span>
-				<button
-					type="button"
-					class="btn-icon focus-btn"
-					data-testid="focus-undo"
-					aria-label={t('play.undo')}
-					title={t('play.undo')}
-					onclick={undo}
-					disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+			<div class="focus-bar">
+				<span class="focus-box focus-turn" data-testid="focus-turn" aria-live="polite">
+					{hintTip?.kind === 'failed' ? t('play.engineFailed') : banner}
+				</span>
+				<div
+					class="focus-box focus-tools"
+					data-testid="focus-bar"
+					role="toolbar"
+					aria-label={t('play.controls')}
 				>
-					<Icon name="undo" size={16} />
-				</button>
-				<button
-					type="button"
-					class="btn-icon focus-btn"
-					data-testid="focus-exit"
-					aria-label={t('play.exitFocus')}
-					title={t('play.exitFocus') + ' (Esc)'}
-					onclick={() => leaveFocus()}
-				>
-					<Icon name="close" size={16} />
-				</button>
+					<button
+						type="button"
+						class="btn-icon focus-btn"
+						data-testid="focus-hint"
+						aria-label={t('play.hint')}
+						title={t('play.hintTitle')}
+						aria-busy={hintTip?.kind === 'thinking'}
+						onclick={showHint}
+						disabled={displayStatus.over || botTurn}
+					>
+						<Icon name="hint" size={18} />
+					</button>
+					<button
+						type="button"
+						class="btn-icon focus-btn"
+						data-testid="focus-annotate"
+						aria-label={t('note.title')}
+						title={t('note.title')}
+						aria-pressed={annotate}
+						onclick={() => void setConfig({ annotate: !annotate })}
+					>
+						<Icon name="pencil" size={18} />
+					</button>
+					<button
+						type="button"
+						class="btn-icon focus-btn"
+						data-testid="focus-undo"
+						aria-label={t('play.undo')}
+						title={t('play.undo')}
+						onclick={undo}
+						disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
+					>
+						<Icon name="undo" size={18} />
+					</button>
+					<button
+						type="button"
+						class="btn-icon focus-btn"
+						data-testid="focus-exit"
+						aria-label={t('play.exitFocus')}
+						title={t('play.exitFocus') + ' (Esc)'}
+						onclick={() => leaveFocus()}
+					>
+						<Icon name="close" size={18} />
+					</button>
+				</div>
 			</div>
 		{/if}
 
@@ -4020,15 +4052,37 @@
 		--eval-gutter: 0px;
 		gap: 0;
 	}
+	/* Annotating in focus mode keeps only the drawing tools, beside the board. */
+	.play-layout.focus:has(.play-panel.annotating) {
+		grid-template-columns: minmax(0, 1fr) 240px;
+		gap: 6px;
+	}
+	.play-layout.focus .play-panel.annotating {
+		display: flex;
+		align-self: center;
+		height: auto;
+		max-height: 100%;
+		overflow-y: auto;
+	}
+	.play-layout.focus .play-panel.annotating > :global(:not(.note-tools)) {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.play-layout.focus:has(.play-panel.annotating) {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+	}
 	.focus-bar {
 		position: absolute;
 		top: calc(8px + env(safe-area-inset-top, 0px));
 		right: calc(8px + env(safe-area-inset-right, 0px));
 		z-index: 30;
 		display: flex;
-		align-items: center;
-		gap: 4px;
-		padding: 3px 4px 3px 10px;
+		align-items: stretch;
+		gap: 8px;
+	}
+	.focus-box {
 		border-radius: 6px;
 		border: 1px solid var(--border);
 		background: color-mix(in srgb, var(--surface) 86%, transparent);
@@ -4037,15 +4091,19 @@
 		font-weight: 700;
 	}
 	.focus-turn {
+		align-content: center;
+		padding: 0 10px;
 		white-space: nowrap;
 		max-width: 40vw;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.focus-tools {
+		display: flex;
+		gap: 2px;
+		padding: 3px;
+	}
 	.focus-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		border-radius: 5px;
 		border: none;
 		background: transparent;
@@ -4055,8 +4113,21 @@
 	.focus-btn:hover:not(:disabled) {
 		background: var(--surface-hover);
 	}
+	.focus-btn[aria-pressed='true'] {
+		background: var(--surface-hover);
+		box-shadow: inset 0 0 0 2px var(--text);
+	}
 	.focus-btn:disabled {
 		opacity: 0.4;
+		cursor: default;
+	}
+	.focus-btn[aria-busy='true'] {
+		animation: focus-busy 900ms ease-in-out infinite alternate;
+	}
+	@keyframes focus-busy {
+		to {
+			opacity: 0.35;
+		}
 	}
 
 	.actions-scrim {

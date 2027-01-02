@@ -16,7 +16,7 @@
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import UpdateNotice from '#lib/components/UpdateNotice.svelte';
 	import GamePicker from '#lib/components/GamePicker.svelte';
-	import { preloadCode } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, preloadCode } from '$app/navigation';
 	import { playHeader } from '#lib/play-header.svelte.js';
 	import { applyLocale, t } from '#lib/i18n/index.svelte.js';
 	import {
@@ -24,7 +24,9 @@
 		keepParams,
 		chooserHref,
 		focusMode,
-		resetConfigParams
+		preparePopstateConfig,
+		resetConfigParams,
+		syncConfigAfterNavigate
 	} from '#lib/url-config.svelte.js';
 	import { isGameType, type GameType, type Profile } from '#lib/types.js';
 	import { withSection } from '#lib/components/settings/sections.js';
@@ -137,6 +139,13 @@
 		applyXiangqiBoardStyle(config.xqboard);
 		applyLocale(config.lang);
 		applyColorMode(config.scheme);
+	});
+
+	beforeNavigate(({ type, willUnload }) => {
+		if (!willUnload && type === 'popstate') preparePopstateConfig();
+	});
+	afterNavigate(({ type }) => {
+		void syncConfigAfterNavigate(type);
 	});
 
 	$effect(() => {

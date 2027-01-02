@@ -159,9 +159,29 @@ try {
 	check('phone: focus returns to the opened row', s.focus === 'settings-nav-board');
 	await click('settings-nav-language');
 	check('phone: Language has its own screen', (await state()).section === 'language');
+	await click('locale-vi');
 	await click('settings-back');
 	s = await state();
 	check('phone: the back button returns to the list', s.list && s.section === null);
+	check(
+		'phone: switching EN => VI and going back keeps Vietnamese in the list',
+		(await ev(
+			"document.documentElement.lang === 'vi' && !location.search.includes('lang=en') && document.querySelector('[data-testid=settings-nav-language]')?.textContent.includes('Ngôn ngữ')"
+		)) === true
+	);
+
+	await open('/progress?lang=en', 1280, 800);
+	await ab('click', '.rail a[href^="/settings"]');
+	await sleep(800);
+	await click('locale-vi');
+	await ab('back');
+	await sleep(800);
+	check(
+		'wide: switching EN => VI in Settings and pressing browser Back keeps Vietnamese on the previous page',
+		(await ev(
+			"location.pathname === '/progress' && document.documentElement.lang === 'vi' && !location.search.includes('lang=en') && [...document.querySelectorAll('.rail-item span')].map((x) => x.textContent.trim()).join('|') === 'Chơi|Thư viện|Tiến bộ|Hồ sơ|Cài đặt'"
+		)) === true
+	);
 
 	await open('/settings?lang=en&tab=chess', 390, 844);
 	await click('settings-back');

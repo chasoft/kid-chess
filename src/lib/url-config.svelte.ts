@@ -5,110 +5,126 @@ import { page } from '$app/state';
 import { app } from '#lib/app.svelte.js';
 import {
 	clearConfig,
+	CONFIG_KEYS,
+	readParam,
 	resolveConfig,
 	withParams,
 	writeConfig,
 	setGameParam,
 	isFocusMode,
 	dropGameParam,
-	type Config
+	type Config,
+	type ConfigKey
 } from '#lib/url-config.js';
 import type { GameType } from '#lib/types.js';
+
+/**
+ * Config keys changed via `setConfig` during this session. `setConfig` uses `replaceState`,
+ * so earlier browser history entries still carry the old query params; on `popstate` (Back/Forward),
+ * these values win over the stale popped entry and are synced back into the URL.
+ */
+let sessionPatch: Partial<Config> = {};
+let popstatePatch = $state.raw<Partial<Config> | null>(null);
+
+function resolved(): Config {
+	const base = resolveConfig(page.url.searchParams, app.fallbackConfig);
+	return popstatePatch ? { ...base, ...popstatePatch } : base;
+}
 
 /** Resolved app config. The URL is the source of truth; stored/profile settings are the fallback. */
 export const config: Config = {
 	get game() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).game;
+		return resolved().game;
 	},
 	get play() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).play;
+		return resolved().play;
 	},
 	get level() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).level;
+		return resolved().level;
 	},
 	get side() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).side;
+		return resolved().side;
 	},
 	get flip() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).flip;
+		return resolved().flip;
 	},
 	get mirror() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).mirror;
+		return resolved().mirror;
 	},
 	get threats() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).threats;
+		return resolved().threats;
 	},
 	get think() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).think;
+		return resolved().think;
 	},
 	get sound() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).sound;
+		return resolved().sound;
 	},
 	get theme() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).theme;
+		return resolved().theme;
 	},
 	get pieces() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).pieces;
+		return resolved().pieces;
 	},
 	get xqpieces() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).xqpieces;
+		return resolved().xqpieces;
 	},
 	get xqboard() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).xqboard;
+		return resolved().xqboard;
 	},
 	get lang() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).lang;
+		return resolved().lang;
 	},
 	get scheme() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).scheme;
+		return resolved().scheme;
 	},
 	get updates() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).updates;
+		return resolved().updates;
 	},
 	get annotate() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).annotate;
+		return resolved().annotate;
 	},
 	get human() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).human;
+		return resolved().human;
 	},
 	get talk() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).talk;
+		return resolved().talk;
 	},
 	get rules() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).rules;
+		return resolved().rules;
 	},
 	get size() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).size;
+		return resolved().size;
 	},
 	get kanji() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).kanji;
+		return resolved().kanji;
 	},
 	get hands() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).hands;
+		return resolved().hands;
 	},
 	get bgcheckers() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).bgcheckers;
+		return resolved().bgcheckers;
 	},
 	get bgdice() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).bgdice;
+		return resolved().bgdice;
 	},
 	get othellodiscs() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).othellodiscs;
+		return resolved().othellodiscs;
 	},
 	get checkerspieces() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).checkerspieces;
+		return resolved().checkerspieces;
 	},
 	get gostones() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).gostones;
+		return resolved().gostones;
 	},
 	get coords() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).coords;
+		return resolved().coords;
 	},
 	get boardbg() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).boardbg;
+		return resolved().boardbg;
 	},
 	get evalbar() {
-		return resolveConfig(page.url.searchParams, app.fallbackConfig).evalbar;
+		return resolved().evalbar;
 	}
 };
 
@@ -132,6 +148,11 @@ export function setFocusMode(on: boolean): Promise<void> {
 
 /** Update config in the URL without adding history entries. */
 export function setConfig(patch: Partial<Config>): Promise<void> {
+	for (const key of CONFIG_KEYS) {
+		if (patch[key] !== undefined) {
+			(sessionPatch as Record<ConfigKey, unknown>)[key] = patch[key];
+		}
+	}
 	const params = writeConfig(page.url.searchParams, patch, app.fallbackConfig);
 	// Replace the current history entry; query-only change keeps focus and scroll.
 	return goto(resolve(withParams(page.url.pathname, params) as '/'), {
@@ -140,8 +161,51 @@ export function setConfig(patch: Partial<Config>): Promise<void> {
 	});
 }
 
+/** Hold session config overrides across a popstate so stale history URLs never flash. */
+export function preparePopstateConfig(): void {
+	if (Object.keys(sessionPatch).length === 0) return;
+	popstatePatch = { ...sessionPatch };
+}
+
+/**
+ * After popstate, rewrite the popped history entry so it reflects any settings changed via
+ * `setConfig` since that entry was visited. On normal navigations, drop any session override
+ * that the destination URL intentionally replaced.
+ */
+export async function syncConfigAfterNavigate(type: string): Promise<void> {
+	if (type === 'popstate') {
+		const token = popstatePatch ?? (Object.keys(sessionPatch).length ? { ...sessionPatch } : null);
+		if (!token) return;
+		const params = writeConfig(page.url.searchParams, token, app.fallbackConfig);
+		if (params.toString() !== page.url.searchParams.toString()) {
+			try {
+				await goto(resolve(withParams(page.url.pathname, params) as '/'), {
+					replaceState: true,
+					reset: false
+				});
+			} finally {
+				if (popstatePatch === token) popstatePatch = null;
+			}
+		} else if (popstatePatch === token) {
+			popstatePatch = null;
+		}
+		return;
+	}
+	popstatePatch = null;
+	if (Object.keys(sessionPatch).length === 0) return;
+	for (const key of CONFIG_KEYS) {
+		if (sessionPatch[key] === undefined) continue;
+		const urlVal = readParam(page.url.searchParams, key);
+		if (urlVal !== undefined && urlVal !== sessionPatch[key]) {
+			delete sessionPatch[key];
+		}
+	}
+}
+
 /** Drop config params so the active profile's saved settings become the fallback again. */
 export function resetConfigParams(): Promise<void> {
+	sessionPatch = {};
+	popstatePatch = null;
 	const params = clearConfig(page.url.searchParams);
 	if (params.toString() === page.url.searchParams.toString()) return Promise.resolve();
 	// Replace the current history entry; query-only change keeps focus and scroll.

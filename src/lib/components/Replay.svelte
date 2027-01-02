@@ -25,13 +25,14 @@
 	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
-	import { numberedMove } from '#lib/move-text.js';
+	import { moveText, numberedMove } from '#lib/move-text.js';
 	import {
 		MOVE_QUALITIES,
 		QUALITY_INFO,
 		replayFrames,
 		type EvalPoint,
-		type MoveCounts
+		type MoveCounts,
+		type MoveQuality
 	} from '#lib/analytics/analytics.js';
 	import type { GameType } from '#lib/types.js';
 	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
@@ -107,6 +108,25 @@
 		if (!key) return;
 		e.preventDefault();
 		go(key === 'first' ? 0 : key === 'last' ? lastPly : at + (key === 'next' ? 1 : -1));
+	}
+
+	/** The quality whose moves are listed under the pills. */
+	let picked = $state<MoveQuality | null>(null);
+	/** The same moves the pills count: against the computer, only the kid's. */
+	const pickedMoves = $derived.by(() => {
+		if (!picked) return [];
+		const kid = flipped ? 'b' : 'w';
+		return built.frames.filter(
+			(f) =>
+				f.ply > 0 &&
+				(!vsComputer || f.side === kid) &&
+				evals.some((e) => e.ply === f.ply && e.quality === picked)
+		);
+	});
+	function pickQuality(q: MoveQuality) {
+		picked = picked === q ? null : q;
+		if (picked && !pickedMoves.some((f) => f.ply === at) && pickedMoves.length)
+			go(pickedMoves[0].ply);
 	}
 
 	const noop = () => {};
@@ -190,17 +210,42 @@
 				</span>
 				<div class="q-pills">
 					{#each MOVE_QUALITIES as q (q)}
-						<span
+						<button
+							type="button"
 							class="q-pill"
-							title={t(('quality.' + q) as MessageKey)}
+							data-testid="replay-quality-{q}"
+							aria-pressed={picked === q}
+							disabled={!moveCounts[q]}
 							style:--c={QUALITY_INFO[q].color}
+							onclick={() => pickQuality(q)}
 						>
 							<span class="q-pill-dot"></span>
 							<span>{moveCounts[q]}</span>
 							<span>{t(('quality.' + q) as MessageKey)}</span>
-						</span>
+						</button>
 					{/each}
 				</div>
+				{#if picked}
+					<div
+						class="q-moves"
+						role="group"
+						aria-label={t(('quality.' + picked) as MessageKey)}
+						style:--c={QUALITY_INFO[picked].color}
+						data-testid="replay-quality-moves"
+					>
+						{#each pickedMoves as f (f.ply)}
+							<button
+								type="button"
+								class="q-move"
+								data-ply={f.ply}
+								aria-current={at === f.ply ? 'step' : undefined}
+								onclick={() => go(f.ply)}
+							>
+								{moveText(numberedMove(f.label, f.ply, f.side))}
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>{/if}
 
 		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="graph-box">
@@ -209,6 +254,7 @@
 					plies={lastPly}
 					current={at}
 					onselect={go}
+					marks={picked ? pickedMoves.map((f) => f.ply) : undefined}
 					you={flipped ? 'b' : 'w'}
 					{vsComputer}
 				/>
@@ -393,6 +439,43 @@
 		border: 1px solid var(--border);
 		font-size: 11px;
 		font-weight: 800;
+		min-height: 28px;
+	}
+	.q-pill:hover:not(:disabled) {
+		border-color: var(--c);
+	}
+	.q-pill[aria-pressed='true'] {
+		background: color-mix(in srgb, var(--c) 22%, var(--surface));
+		border-color: var(--c);
+		box-shadow: inset 0 0 0 1px var(--c);
+	}
+	.q-pill:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	.q-moves {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		/* Long lists scroll, so the chart and controls keep their place. */
+		max-height: 76px;
+		overflow-y: auto;
+		padding: 2px;
+	}
+	.q-move {
+		min-height: 32px;
+		padding: 2px 9px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--c) 16%, var(--surface));
+		border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+		font-size: 12px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.q-move[aria-current='step'] {
+		border-color: var(--accent);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 	.q-pill-dot {
 		width: 7px;

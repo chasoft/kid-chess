@@ -278,6 +278,12 @@
 	.mark.blunder {
 		background: #e53935;
 	}
+	.mark.good {
+		background: #3cb44b;
+	}
+	.mark.inaccuracy {
+		background: #f2c230;
+	}
 	.mark.best {
 		background: #f5b700;
 		width: 9px;

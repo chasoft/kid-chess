@@ -3,15 +3,14 @@
 	import SectionIcon from './SectionIcon.svelte';
 	import SoundRow from './SoundRow.svelte';
 	import ChooserRow from './ChooserRow.svelte';
+	import RowPreview from './RowPreview.svelte';
 	import { SECTION_LOOK, sectionTitle } from './look.js';
 	import { withSection, type SectionId } from './sections.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { config } from '#lib/url-config.svelte.js';
 	import { settingApplies } from '#lib/game/catalog.js';
-	import { pwa } from '#lib/pwa.svelte.js';
-	import { LOCALES_INFO, t, tDynamic } from '#lib/i18n/index.svelte.js';
+	import { t } from '#lib/i18n/index.svelte.js';
 
 	let {
 		wide,
@@ -36,7 +35,7 @@
 	}
 </script>
 
-{#snippet link(id: SectionId, value?: string)}
+{#snippet link(id: SectionId)}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		class="s-row"
@@ -49,29 +48,29 @@
 	>
 		<SectionIcon {...SECTION_LOOK[id]} />
 		<span class="s-label">{sectionTitle(id)}</span>
-		{#if value && !wide}<span class="s-value">{value}</span>{/if}
+		{#if !wide}<RowPreview {id} />{/if}
 		{#if !wide}<span class="chevron"><Icon name="chevron-right" size={16} /></span>{/if}
 	</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
-<h1>{t('settings.heading')}</h1>
+<h1 class="sr-only">{t('settings.heading')}</h1>
 <nav aria-label={t('settings.heading')} data-testid="settings-nav">
 	<SettingsGroup title={wide ? undefined : t('settings.group.general')}>
 		{#if wide}
 			{@render link('general')}
 		{:else}
-			{@render link('language', LOCALES_INFO.find((l) => l.id === config.lang)?.label)}
-			{@render link('mode', t(`settings.${config.scheme}`))}
+			{@render link('language')}
+			{@render link('mode')}
 			<SoundRow>
 				{#snippet lead()}<SectionIcon name="volume" color="#be185d" />{/snippet}
 			</SoundRow>
 		{/if}
 	</SettingsGroup>
 	<SettingsGroup title={t('settings.group.look')}>
-		{@render link('theme', tDynamic('theme.' + config.theme + '.name'))}
+		{@render link('theme')}
 		{#if settingApplies('chessPieces')}
-			{@render link('chess', tDynamic('pieces.' + config.pieces + '.name'))}
+			{@render link('chess')}
 		{/if}
 		{#if settingApplies('xiangqiPieces')}
 			{@render link('xiangqi')}
@@ -85,8 +84,8 @@
 		{@render link('engines')}
 	</SettingsGroup>
 	<SettingsGroup title={t('settings.group.app')}>
-		{@render link('app', pwa.offlineReady ? t('settings.readyOffline') : undefined)}
-		{@render link('about', pwa.waiting ? t('update.available') : undefined)}
+		{@render link('app')}
+		{@render link('about')}
 		{#if !wide}
 			<ChooserRow>
 				{#snippet lead()}<SectionIcon name="actions" color="#15803d" />{/snippet}
@@ -96,12 +95,6 @@
 </nav>
 
 <style>
-	h1 {
-		margin: 0 12px;
-		font-size: 24px;
-		font-weight: 400;
-		letter-spacing: -0.02em;
-	}
 	nav {
 		display: flex;
 		flex-direction: column;

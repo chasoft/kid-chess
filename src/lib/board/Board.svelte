@@ -47,6 +47,7 @@
 		...board,
 		mirrored: config.mirror,
 		showCoords: config.coords,
+		kanji: config.kanji,
 		boardBackground: config.boardbg
 	});
 	const reverseFiles = $derived(view.flipped !== view.mirrored);

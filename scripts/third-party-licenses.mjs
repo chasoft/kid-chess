@@ -27,7 +27,9 @@ const ENGINES = `Engines and networks
   Browser build by web-katrain: https://github.com/Sir-Teo/web-katrain
   Includes Eigen, MPL 2.0.
 - Edax (Reversi), GPL-3.0: https://github.com/othelloclub/edax-reversi-OC
-  Build script and patch: https://github.com/chasoft/kid-chess/tree/main/vendor/edax`;
+  Build script and patch: https://github.com/chasoft/kid-chess/tree/main/vendor/edax
+- Fairy-Stockfish (Shogi), GPL-3.0: https://github.com/fairy-stockfish/Fairy-Stockfish
+  WebAssembly build by fairy-stockfish.wasm: https://github.com/fairy-stockfish/fairy-stockfish.wasm`;
 
 const ART = `Chess piece art, from https://github.com/lichess-org/lila (public/piece)
 Changed for aChess: each SVG is embedded in the app with a "color-scheme" style added.

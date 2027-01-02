@@ -17,6 +17,15 @@
 			onchange={(coords: boolean) => void setConfig({ coords })}
 		/>
 	{/if}
+	{#if settingApplies('kanji')}
+		<SwitchRow
+			setting="kanji"
+			testid="toggle-kanji"
+			label={t('settings.kanjiTitle')}
+			checked={config.kanji}
+			onchange={(kanji: boolean) => void setConfig({ kanji })}
+		/>
+	{/if}
 	{#if settingApplies('evalbar')}
 		<SwitchRow
 			setting="evalbar"

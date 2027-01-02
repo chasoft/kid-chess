@@ -51,6 +51,7 @@
 		gameType === 'gomoku' ||
 			gameType === 'go' ||
 			gameType === 'othello' ||
+			gameType === 'shogi' ||
 			(gameType === 'checkers' && darkFirst !== false)
 	);
 	const firstSideName = $derived(

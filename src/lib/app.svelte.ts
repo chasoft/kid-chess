@@ -139,6 +139,7 @@ class AppState {
 			human: true,
 			talk: true,
 			coords: false,
+			kanji: false,
 			boardbg: true,
 			evalbar: storedEvalbar(),
 			think: true,

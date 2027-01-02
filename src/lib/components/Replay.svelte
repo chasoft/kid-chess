@@ -21,6 +21,7 @@
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import { moveKey } from '#lib/move-navigation.js';
+	import ShogiHand from '#lib/components/ShogiHand.svelte';
 	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveBadge from '#lib/components/MoveBadge.svelte';
@@ -77,6 +78,8 @@
 	} = $props();
 
 	const built = $derived(replayFrames(gameType, moves, setup));
+	/** Games saved without move grades: no graph or accuracy to show. */
+	const graded = $derived(gameType !== 'jieqi' && gameType !== 'gomoku' && gameType !== 'shogi');
 	const lastPly = $derived(built.frames.length - 1);
 	let manualPly = $state<number | null>(null);
 	const at = $derived(Math.max(0, Math.min(lastPly, manualPly ?? initialPly)));
@@ -111,6 +114,9 @@
 		ply: at,
 		over: frame.over
 	}));
+
+	/** The order of Shogi hand trays (opponent on top, player on bottom). */
+	const handSides: readonly ('w' | 'b')[] = $derived(flipped ? ['w', 'b'] : ['b', 'w']);
 
 	function go(next: number) {
 		manualPly = Math.max(0, Math.min(lastPly, next));
@@ -238,7 +244,7 @@
 			</button>
 		</div>
 
-		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="graph-box">
+		{#if graded}<div class="graph-box">
 				<EvalGraph
 					{evals}
 					plies={lastPly}
@@ -260,11 +266,11 @@
 				</button>
 			</div>{/if}
 
-		{#if gameType !== 'jieqi' && gameType !== 'gomoku' && story.length}
+		{#if graded && story.length}
 			<p class="story" data-testid="replay-story"><MoveText parts={story} onselect={go} /></p>
 		{/if}
 
-		{#if gameType !== 'jieqi' && gameType !== 'gomoku'}<div class="summary-line">
+		{#if graded}<div class="summary-line">
 				<span class="acc" data-testid="replay-accuracy">
 					<Icon name="target" size={14} />
 					{t('progress.accuracy')}
@@ -309,6 +315,20 @@
 					</div>
 				{/if}
 			</div>{/if}
+
+		{#if frame.hands}
+			{#each handSides as side (side)}
+				<ShogiHand
+					{side}
+					sideName={t(side === 'w' ? 'side.black' : 'side.white')}
+					pieces={frame.hands[side]}
+					kanji={config.kanji}
+					selected={null}
+					enabled={false}
+					onpick={noop}
+				/>
+			{/each}
+		{/if}
 
 		<p class="now" data-testid="replay-move">
 			{#if at === 0}

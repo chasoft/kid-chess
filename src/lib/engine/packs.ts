@@ -69,6 +69,7 @@ export function storeIds(game: Pack['game']): string[] {
 	if (game === 'gomoku') return ['rapfi'];
 	if (game === 'go') return ['katago'];
 	if (game === 'othello') return ['edax'];
+	if (game === 'shogi') return ['fairy-shogi'];
 	return [];
 }
 
@@ -141,4 +142,14 @@ export function katagoPack(): Pack {
 export function edaxPack(): Pack {
 	const base = '/engines/othello/';
 	return pack('othello', 'edax', [base + 'edax.mjs', base + 'edax.wasm', base + 'eval.dat']);
+}
+
+/** Fairy-Stockfish (GPL-3.0) for Shogi. Needs a cross-origin-isolated page. */
+export function fairyPack(): Pack {
+	const base = '/engines/shogi/';
+	return pack('shogi', 'fairy-shogi', [
+		base + 'stockfish.js',
+		base + 'stockfish.wasm',
+		base + 'stockfish.worker.js'
+	]);
 }

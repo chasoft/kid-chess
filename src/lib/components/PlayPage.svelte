@@ -57,6 +57,8 @@
 	import { gomokuLabel } from '#lib/game/gomoku.js';
 	import { GoGame, goLabel, GO_PASS, GO_RESIGN } from '#lib/game/go.js';
 	import { OthelloGame, OTHELLO_PASS, othelloFromFen } from '#lib/game/othello.js';
+	import { ShogiGame } from '#lib/game/shogi.js';
+	import ShogiHand from './ShogiHand.svelte';
 	import { saveDefaultGame } from '#lib/default-game.js';
 	import type { GoScore } from '#lib/game/go.js';
 	import type { KatagoEngine } from '#lib/engine/katago.js';
@@ -356,6 +358,12 @@
 	const go = $derived(game.gameType === 'go');
 	const othello = $derived(game.gameType === 'othello');
 	const stones = $derived(gomoku || go || othello);
+	const shogi = $derived(game.gameType === 'shogi');
+	const shogiHands = $derived.by(() => {
+		void version;
+		const g = displayGame;
+		return g instanceof ShogiGame ? { w: g.hand('w'), b: g.hand('b') } : { w: [], b: [] };
+	});
 	const othelloCounts = $derived.by(() => {
 		void version;
 		return displayGame instanceof OthelloGame ? displayGame.counts() : { black: 0, white: 0 };
@@ -366,10 +374,10 @@
 	});
 	/** Games whose first player `w` is drawn dark: Gomoku and Checkers. */
 	const darkFirst = $derived(
-		stones || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
+		stones || shogi || (game instanceof CheckersGame && checkersDarkFirst(game.rules))
 	);
-	/** Cờ Úp and Cờ ca rô: no coach review, eval bar or threat view. */
-	const plain = $derived(jieqi || gomoku);
+	/** Cờ Úp, Cờ ca rô and Shogi: no coach review, eval bar or threat view. */
+	const plain = $derived(jieqi || gomoku || shogi);
 	const showEvalBar = $derived(!plain && config.evalbar);
 	/** With the bar hidden, each player strip carries the score instead. */
 	const showEvalBadges = $derived(!plain && !config.evalbar);
@@ -799,6 +807,10 @@
 		void version;
 		return displayGame.status();
 	});
+	const displayTurn = $derived.by(() => {
+		void version;
+		return displayGame.turn();
+	});
 
 	const sideName = (side: Side) =>
 		darkFirst
@@ -828,6 +840,7 @@
 		'checkers-draw': 'reason.checkersDraw',
 		'go-score': 'reason.goScore',
 		discs: 'reason.discs',
+		'entering-king': 'reason.enteringKing',
 		resign: 'reason.resign'
 	};
 
@@ -1132,7 +1145,7 @@
 			if (displayStatus.over) return false;
 			const options = displayGame.legalMovesFrom(from).filter((m) => m.to === to);
 			if (!options.length) return false;
-			if (options.some((m) => m.promotion)) {
+			if (options.length > 1 && options.some((m) => m.promotion)) {
 				pendingPromotion = { from, to };
 				return true;
 			}
@@ -1142,7 +1155,7 @@
 		if (status.over) return false;
 		const options = game.legalMovesFrom(from).filter((m) => m.to === to);
 		if (!options.length) return false;
-		if (options.some((m) => m.promotion)) {
+		if (options.length > 1 && options.some((m) => m.promotion)) {
 			pendingPromotion = { from, to };
 			return true;
 		}
@@ -1523,6 +1536,12 @@
 				targetType === 'gomoku' || targetType === 'go' || targetType === 'othello'
 					? { from: a.bestMove, to: a.bestMove }
 					: { from: a.bestMove.slice(0, 2), to: a.bestMove.slice(2, 4) };
+			// A drop: pick up the held piece and ring the square to put it on.
+			if (targetType === 'shogi' && a.bestMove[1] === '*') {
+				const to = a.bestMove.slice(2, 4);
+				hintArrow = { from: to, to };
+				selected = displayGame.legalMoves().find((m) => m.uci === a.bestMove)?.from ?? selected;
+			}
 			const pvSteps =
 				targetType === 'gomoku' || targetType === 'go'
 					? []
@@ -1664,6 +1683,13 @@
 			refuseBanned(from, to);
 			selected = from;
 		}
+	}
+
+	/** Shogi: pick up or put back a held piece, then tap a marked square to drop it. */
+	function pickHand(from: string) {
+		if (displayStatus.over || pendingPromotion || botTurn || (!viewingHistory && thinking)) return;
+		selected = selected === from ? null : from;
+		if (selected) playSound('select', soundOn);
 	}
 
 	function promote(role: string) {
@@ -1928,6 +1954,12 @@
 		{ role: 'b', key: 'piece.bishop', icon: '♗' },
 		{ role: 'n', key: 'piece.knight', icon: '♘' }
 	];
+
+	const SHOGI_PROMOS: { role: string; id: string; key: MessageKey; icon: string }[] = [
+		{ role: '+', id: 'yes', key: 'shogi.promote', icon: '⬆️' },
+		{ role: '', id: 'keep', key: 'shogi.keep', icon: '✋' }
+	];
+	const promos = $derived(shogi ? SHOGI_PROMOS : PROMOS.map((p) => ({ ...p, id: p.role })));
 
 	const QUALITY_EMOJI: Record<string, string> = {
 		brilliant: '✨',
@@ -2254,6 +2286,8 @@
 				{/if}
 			</div>
 
+			{#if shogi}{@render shogiHand(topSide)}{/if}
+
 			<div class={['stage-row', { 'no-evalbar': !showEvalBar }]} data-testid="board-stage">
 				{#if showEvalBar}<div
 						class="evalbar"
@@ -2322,6 +2356,8 @@
 					{/if}
 				</div>
 			</div>
+
+			{#if shogi}{@render shogiHand(bottomSide)}{/if}
 
 			<div class="player-strip-shell" style:width={stripWidthStyle}>
 				<!-- The button underneath is the keyboard control; clicks anywhere on the strip reach it. -->
@@ -2991,6 +3027,18 @@
 	/>
 {/if}
 
+{#snippet shogiHand(side: Side)}
+	<ShogiHand
+		{side}
+		sideName={sideName(side)}
+		pieces={shogiHands[side]}
+		kanji={config.kanji}
+		{selected}
+		enabled={side === displayTurn && !displayStatus.over && !botTurn && !thinking}
+		onpick={pickHand}
+	/>
+{/snippet}
+
 {#if pendingPromotion}
 	<div class="modal-backdrop" role="presentation">
 		<div
@@ -3002,15 +3050,15 @@
 			use:trapDialog={() => (pendingPromotion = null)}
 		>
 			<div class="modal-head promo-head">
-				<h2>{t('play.pickPiece')}</h2>
+				<h2>{t(shogi ? 'shogi.promoteAsk' : 'play.pickPiece')}</h2>
 			</div>
 			<div class="modal-body">
 				<div class="promo-grid">
-					{#each PROMOS as p (p.role)}
+					{#each promos as p (p.id)}
 						<button
 							type="button"
 							class="promo-btn"
-							data-testid={'promo-' + p.role}
+							data-testid={'promo-' + p.id}
 							onclick={() => promote(p.role)}
 						>
 							<span class="promo-icon">{p.icon}</span>

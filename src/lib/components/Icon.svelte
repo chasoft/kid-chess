@@ -8,6 +8,7 @@
 		| 'checkers'
 		| 'go'
 		| 'othello'
+		| 'shogi'
 		| 'chart'
 		| 'users'
 		| 'switch-user'
@@ -121,6 +122,9 @@
 		<circle cx="9.3" cy="9.3" r="2.4" fill="currentColor" />
 		<circle cx="14.7" cy="14.7" r="2.4" />
 		<circle cx="14.7" cy="9.3" r="2.4" fill="currentColor" />
+	{:else if name === 'shogi'}
+		<path d="M12 3l6 3 2 15H4L6 6z" />
+		<path d="M9 11h6M12 9v8M9 15h6" stroke-width={Math.max(1, strokeWidth - 0.6)} />
 	{:else if name === 'othello'}
 		<rect x="3.5" y="3.5" width="17" height="17" rx="2" />
 		<circle cx="9" cy="9" r="3" fill="currentColor" />

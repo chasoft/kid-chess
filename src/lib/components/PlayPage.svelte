@@ -2641,7 +2641,7 @@
 						class="btn-icon focus-btn"
 						data-testid="focus-hint"
 						aria-label={t('play.hint')}
-						title={t('play.hintTitle')}
+						data-tip={t('play.hintTitle')}
 						aria-busy={hintTip?.kind === 'thinking'}
 						onclick={showHint}
 						disabled={displayStatus.over || botTurn}
@@ -2653,7 +2653,7 @@
 						class="btn-icon focus-btn"
 						data-testid="focus-annotate"
 						aria-label={t('note.title')}
-						title={t('note.title')}
+						data-tip={t('note.title')}
 						aria-pressed={annotate}
 						onclick={() => void setConfig({ annotate: !annotate })}
 					>
@@ -2664,7 +2664,7 @@
 						class="btn-icon focus-btn"
 						data-testid="focus-undo"
 						aria-label={t('play.undo')}
-						title={t('play.undo')}
+						data-tip={t('play.undo')}
 						onclick={undo}
 						disabled={history.length === 0 && !pendingPromotion && !viewingHistory}
 					>
@@ -2675,7 +2675,7 @@
 						class="btn-icon focus-btn"
 						data-testid="focus-exit"
 						aria-label={t('play.exitFocus')}
-						title={t('play.exitFocus') + ' (Esc)'}
+						data-tip={t('play.exitFocus') + ' (Esc)'}
 						onclick={() => leaveFocus()}
 					>
 						<Icon name="close" size={18} />
@@ -4065,10 +4065,10 @@
 		overflow-y: auto;
 	}
 	@media (min-width: 900px) {
-		/* Stays below the upright toolbar on short screens. */
+		/* Stays below the turn label and upright toolbar on short screens. */
 		.play-layout.focus .play-panel.annotating {
 			align-self: end;
-			max-height: calc(100% - var(--btn-icon-size) * 4 - 24px);
+			max-height: calc(100% - var(--btn-icon-size) * 5 - 40px);
 		}
 	}
 	.play-layout.focus .play-panel.annotating > :global(:not(.note-tools)) {
@@ -4086,7 +4086,8 @@
 		right: calc(8px + env(safe-area-inset-right, 0px));
 		z-index: 30;
 		display: flex;
-		align-items: flex-start;
+		flex-direction: column;
+		align-items: flex-end;
 		gap: 8px;
 	}
 	.focus-box {
@@ -4119,6 +4120,7 @@
 		}
 	}
 	.focus-btn {
+		position: relative;
 		border-radius: 5px;
 		border: none;
 		background: transparent;
@@ -4133,15 +4135,50 @@
 		box-shadow: inset 0 0 0 2px var(--text);
 	}
 	.focus-btn:disabled {
-		opacity: 0.4;
 		cursor: default;
 	}
-	.focus-btn[aria-busy='true'] {
+	/* Fade the icon, not the button, so its tooltip stays solid. */
+	.focus-btn:disabled > :global(svg) {
+		opacity: 0.4;
+	}
+	.focus-btn[aria-busy='true'] > :global(svg) {
 		animation: focus-busy 900ms ease-in-out infinite alternate;
 	}
 	@keyframes focus-busy {
 		to {
 			opacity: 0.35;
+		}
+	}
+	/* Tooltip under the row in portrait, left of the upright toolbar in landscape. */
+	.focus-btn::after {
+		content: attr(data-tip);
+		position: absolute;
+		top: calc(100% + 10px);
+		right: 0;
+		display: none;
+		padding: 5px 9px;
+		border-radius: 5px;
+		background: var(--text);
+		color: var(--surface);
+		font-size: 12.5px;
+		font-weight: 600;
+		line-height: 1.4;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	@media (orientation: landscape) {
+		.focus-btn::after {
+			top: 50%;
+			right: calc(100% + 10px);
+			transform: translateY(-50%);
+		}
+	}
+	.focus-btn:focus-visible::after {
+		display: block;
+	}
+	@media (hover: hover) {
+		.focus-btn:hover::after {
+			display: block;
 		}
 	}
 

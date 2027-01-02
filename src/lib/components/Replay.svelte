@@ -20,7 +20,6 @@
 	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
 	import type { BoardState } from '#lib/board/renderer.js';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
-	import MoveList from '#lib/components/MoveList.svelte';
 	import { moveKey } from '#lib/move-navigation.js';
 	import ButtonGroup from '#lib/components/ButtonGroup.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -197,7 +196,7 @@
 	<aside class={['panel', { annotating: annotate }]}>
 		<div class="head">
 			<strong class="title" data-testid="replay-title">{title}</strong>
-			<button type="button" class="btn" data-testid="replay-close" onclick={onclose}>
+			<button type="button" class="back-link" data-testid="replay-close" onclick={onclose}>
 				<Icon name={closeLabel ? 'arrow-left' : 'close'} size={14} />
 				<span>{closeLabel ?? t('replay.close')}</span>
 			</button>
@@ -348,22 +347,6 @@
 				onclear={() => commitNotes(clearNotes(noteState, noteKey))}
 			/>
 		{/if}
-		<MoveList
-			items={built.frames.slice(1).map((f) => {
-				const ev = evals.find((e) => e.ply === f.ply);
-				return {
-					ply: f.ply,
-					label: f.label,
-					side: f.side,
-					color: ev?.quality ? QUALITY_INFO[ev.quality].color : undefined,
-					quality: ev?.quality ? t(('quality.' + ev.quality) as MessageKey) : null
-				};
-			})}
-			current={at}
-			onselect={go}
-			testid="replay-moves"
-			plyTestid="replay-ply-"
-		/>
 	</aside>
 </div>
 
@@ -388,8 +371,10 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
+		align-self: start;
 		gap: 10px;
 		min-height: 0;
+		max-height: 100%;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: 10px;
@@ -410,11 +395,34 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.back-link {
+		position: relative;
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: color-mix(in srgb, var(--accent) 65%, var(--text));
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.back-link:hover {
+		text-decoration: underline;
+	}
+	/* A finger-sized hit area around the text. */
+	.back-link::after {
+		content: '';
+		position: absolute;
+		inset: -12px -8px;
+	}
+	/* The accuracy and the quality counts wrap together as one row. */
 	.summary-line {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
+		gap: 5px;
 		flex-wrap: wrap;
 	}
 	.acc {
@@ -425,9 +433,7 @@
 		font-size: 13.5px;
 	}
 	.q-pills {
-		display: flex;
-		gap: 5px;
-		flex-wrap: wrap;
+		display: contents;
 	}
 	.q-pill {
 		display: inline-flex;
@@ -544,10 +550,6 @@
 			padding: 10px;
 			gap: 8px;
 		}
-		.panel :global(.ml-wrap) {
-			flex: none;
-			height: 150px;
-		}
 		.graph-box {
 			height: 88px;
 		}
@@ -574,7 +576,7 @@
 	.panel.annotating > :global(.note-tools) {
 		order: -1;
 	}
-	.panel.annotating > :not(:global(.note-tools), :global(.ml-wrap), .nav-row) {
+	.panel.annotating > :not(:global(.note-tools), .nav-row) {
 		display: none;
 	}
 	.panel.annotating > .nav-row {
@@ -597,6 +599,9 @@
 	}
 	.replay.zoomed .panel > :global(:not(.summary-line, .graph-box, .now)) {
 		display: none;
+	}
+	.replay.zoomed .panel {
+		align-self: stretch;
 	}
 	.replay.zoomed .graph-box {
 		flex: 1;

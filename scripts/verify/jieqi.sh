@@ -83,10 +83,8 @@ ab click "[data-testid=replay-game]" >/dev/null 2>&1
 ab wait "[data-testid=replay]" >/dev/null 2>&1
 sleep 1
 ab click "[data-testid=replay-last]" >/dev/null 2>&1; sleep 0.5
-REPLAY="$(ab eval "[...document.querySelectorAll('[data-testid=replay-moves] button')].map(e => e.textContent.trim()).join(' ')" 2>&1 | tail -n 1)"
 echo "info: played $PLAYED"
-echo "info: replay $REPLAY"
-MOVE="$(ab eval "[...document.querySelectorAll('[data-testid^=replay-ply-]')].at(-1)?.querySelector('.lbl')?.textContent.trim() ?? ''" 2>&1 | tail -n 1 | tr -d '"')"
+MOVE="$(ab eval "(document.querySelector('[data-testid=replay-move] [data-testid=inline-move]')?.textContent.trim() ?? '').replace(/^\\d+[.…]*\\s*/, '')" 2>&1 | tail -n 1 | tr -d '"')"
 if [ -n "$MOVE" ] && [[ "$PLAYED" == *"$MOVE"* ]]; then
 	echo "PASS browser: replay shows the same Cờ Úp move"
 else

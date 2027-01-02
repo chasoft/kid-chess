@@ -539,7 +539,7 @@
 		min-height: 44px;
 		padding: 0 16px;
 		border: 1px solid var(--border-strong);
-		border-radius: 22px;
+		border-radius: 10px;
 		background: var(--surface);
 		color: var(--text);
 		font-size: 16px;

@@ -3951,6 +3951,16 @@
 		border-color: var(--text);
 		background: var(--surface);
 	}
+	/* Focus is a mode switch, not a game action: tint it so it stands apart from the neutral buttons. */
+	.action-footer .btn[data-testid='focus-toggle'] {
+		border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+	.action-footer .btn[data-testid='focus-toggle']:hover:not(:disabled) {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 22%, transparent);
+	}
 	.action-footer .btn {
 		grid-column: span 3;
 		min-width: 0;

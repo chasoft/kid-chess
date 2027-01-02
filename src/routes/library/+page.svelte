@@ -20,20 +20,18 @@
 		type NoteState
 	} from '#lib/annotate/model.js';
 	import { loadAnnotateTools, noteTool } from '#lib/annotate/session.svelte.js';
-	import { pieceSvg } from '#lib/board/piece-art.js';
-	import { xiangqiPieceDataUrl } from '#lib/board/xiangqi-styles.js';
 	import type { BoardState } from '#lib/board/renderer.js';
-	import { t, type MessageKey } from '#lib/i18n/index.svelte.js';
+	import { t } from '#lib/i18n/index.svelte.js';
+	import Browse from '#lib/components/library/Browse.svelte';
+	import GameMarks from '#lib/components/library/GameMarks.svelte';
+	import type { GameRef } from '#lib/library/records.js';
+	import { records } from '#lib/library/records.svelte.js';
+	import { gameTitle } from '#lib/library/view.js';
+	import { app } from '#lib/app.svelte.js';
+	import { untrack } from 'svelte';
 	import type { GameType } from '#lib/types.js';
 	import { loadBook, loadCatalog, listGames, readGame } from '#lib/library/books.js';
-	import {
-		BookError,
-		SHELVES,
-		type BookEntry,
-		type GameInfo,
-		type LibGame,
-		type ShelfId
-	} from '#lib/library/model.js';
+	import { BookError, type BookEntry, type GameInfo, type LibGame } from '#lib/library/model.js';
 	import {
 		formatPath,
 		lastPath,
@@ -46,13 +44,6 @@
 		siblingsAt
 	} from '#lib/library/tree.js';
 
-	const SHELF_ICON: Record<ShelfId, 'book' | 'swords' | 'trophy' | 'star'> = {
-		opening: 'book',
-		middle: 'swords',
-		endgame: 'trophy',
-		selected: 'star'
-	};
-
 	const params = $derived(page.url.searchParams);
 	const game = $derived<GameType>(
 		params.get('game') === 'chess' || params.get('game') === 'xiangqi'
@@ -60,9 +51,6 @@
 			: config.game === 'chess'
 				? 'chess'
 				: 'xiangqi'
-	);
-	const shelf = $derived<ShelfId | null>(
-		SHELVES.includes(params.get('shelf') as ShelfId) ? (params.get('shelf') as ShelfId) : null
 	);
 	const bookId = $derived(params.get('book'));
 	const gameIndex = $derived.by(() => {
@@ -90,7 +78,6 @@
 	$effect(() => {
 		void loadCatalog().then((c) => (catalog = c));
 	});
-	const books = $derived((catalog ?? []).filter((b) => b.game === game && b.shelf === shelf));
 	const book = $derived((catalog ?? []).find((b) => b.id === bookId && b.game === game) ?? null);
 
 	type Load<T> =
@@ -227,18 +214,46 @@
 	const atStart = $derived(path.length === 0);
 	const atEnd = $derived(libGame ? nextPath(libGame, path) === null : true);
 
-	// Virtual game list: only rows near the viewport are rendered.
-	const ROW = 56;
-	let scrollTop = $state(0);
-	let viewH = $state(600);
-	const games = $derived(list.state === 'ready' ? list.value : []);
-	const first = $derived(Math.max(0, Math.floor(scrollTop / ROW) - 6));
-	const visible = $derived(games.slice(first, first + Math.ceil(viewH / ROW) + 12));
+	/** Count a view once the game has stayed open this long, so a wrong tap does not count. */
+	const VIEW_AFTER_MS = 5000;
 
-	function gameTitle(g: GameInfo): string {
-		if (g.red || g.black) return (g.red || '?') + ' – ' + (g.black || '?');
-		return g.title || t('library.gameN', { n: g.index + 1 });
-	}
+	$effect(() => {
+		if (app.loaded) void records.load(records.profileId);
+	});
+
+	const gameRef = $derived.by((): GameRef | null => {
+		if (!book || gameIndex === null || list.state !== 'ready') return null;
+		const info = list.value[gameIndex];
+		if (!info) return null;
+		const { title, red, black, result, event } = info;
+		return {
+			bookId: book.id,
+			gameIndex,
+			game: book.game,
+			info: { title, red, black, result, event }
+		};
+	});
+	const viewing = $derived(
+		app.loaded && gameRef && reader.state === 'ready'
+			? records.profileId + '/' + gameRef.bookId + ':' + gameRef.gameIndex
+			: null
+	);
+	$effect(() => {
+		if (!viewing) return;
+		const ref = untrack(() => gameRef!);
+		const timer = window.setTimeout(() => void records.addView(ref), VIEW_AFTER_MS);
+		return () => window.clearTimeout(timer);
+	});
+
+	const title = $derived(
+		gameRef ? gameTitle(gameRef.info) || t('library.gameN', { n: gameRef.gameIndex + 1 }) : ''
+	);
+	const neighbour = (step: number) => {
+		const i = (gameIndex ?? 0) + step;
+		return list.state === 'ready' && i >= 0 && i < list.value.length
+			? href({ g: String(i), path: null })
+			: null;
+	};
 
 	const noop = () => {};
 
@@ -278,8 +293,6 @@
 		editNotes((s) => toggleNote(s, noteKey, { kind: 'mark', square, mark, color: noteTool.color }));
 	const noteRemove = (note: Note, afterFirstTap: boolean) =>
 		editNotes((s) => removeNote(s, noteKey, note, afterFirstTap));
-	const shelfName = (s: ShelfId) => t(('library.shelf.' + s) as MessageKey);
-
 	const HEADERS = [
 		'Title',
 		'Event',
@@ -320,17 +333,22 @@
 			<aside class={['panel', { annotating: annotate }]}>
 				<div class="panel-head">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a class="btn back" href={href({ g: null, path: null })} data-testid="library-back">
+					<a
+						class="btn back"
+						href={href({ g: null, path: null, ...(params.has('shelf') ? {} : { book: null }) })}
+						data-testid="library-back"
+					>
 						<Icon name="arrow-left" size={14} />
 						<span>{t('library.backToGames')}</span>
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<strong class="panel-title" data-testid="library-reader-title">
-						{list.state === 'ready' && list.value[gameIndex]
-							? gameTitle(list.value[gameIndex])
-							: book.title}
+						{title || book.title}
 					</strong>
 				</div>
+				{#if gameRef}
+					<GameMarks {gameRef} prev={neighbour(-1)} next={neighbour(1)} />
+				{/if}
 				{#if reader.state === 'loading' || list.state === 'loading'}
 					<p class="state" data-testid="library-loading">
 						<span class="dot-loader"></span>{t('library.loading')}
@@ -353,16 +371,6 @@
 							</div>
 						{/each}
 					</dl>
-					<button
-						type="button"
-						class="btn note-toggle"
-						data-testid="annotate-toggle"
-						aria-pressed={annotate}
-						onclick={() => void setConfig({ annotate: !annotate })}
-					>
-						<Icon name="pencil" size={15} />
-						<span>{t('note.title')}</span>
-					</button>
 					<ButtonGroup label={t('replay.controls')}>
 						<button
 							type="button"
@@ -403,6 +411,17 @@
 							disabled={atEnd}
 						>
 							<Icon name="skip-forward" size={15} />
+						</button>
+						<button
+							type="button"
+							class="btn note-toggle"
+							data-testid="annotate-toggle"
+							aria-pressed={annotate}
+							aria-label={t('note.title')}
+							title={t('note.title')}
+							onclick={() => void setConfig({ annotate: !annotate })}
+						>
+							<Icon name="pencil" size={15} />
 						</button>
 					</ButtonGroup>
 					{#if variations.length}
@@ -485,144 +504,7 @@
 			</aside>
 		</div>
 	{:else}
-		<div class="browse page-body">
-			<header class="browse-head">
-				<h1 class="page-title"><Icon name="book" size={22} /><span>{t('library.title')}</span></h1>
-				<div class="game-switch" role="group" aria-label={t('game.choose')}>
-					{#each ['chess', 'xiangqi'] as g (g)}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a
-							class={['seg', { active: game === g }]}
-							href={href({ game: g, book: null, g: null, path: null }, false)}
-							aria-current={game === g ? 'true' : undefined}
-							data-testid={'library-game-' + g}
-						>
-							<img
-								src={g === 'chess'
-									? 'data:image/svg+xml;charset=utf-8,' +
-										encodeURIComponent(pieceSvg(config.pieces, 'wN') ?? '')
-									: xiangqiPieceDataUrl(config.xqpieces, 'w', 'k')}
-								alt=""
-								width="36"
-								height="36"
-							/>
-							<span>{g === 'chess' ? t('game.chess') : t('game.xiangqi')}</span>
-						</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					{/each}
-				</div>
-			</header>
-
-			{#if bookId && shelf}
-				<div class="crumb">
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a
-						class="btn back"
-						href={href({ book: null, g: null, path: null })}
-						data-testid="library-back"
-					>
-						<Icon name="arrow-left" size={14} /><span>{shelfName(shelf)}</span>
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					<strong data-testid="library-book-title">{book?.title ?? ''}</strong>
-				</div>
-				{#if !book && catalog}
-					<p class="state" data-testid="library-missing">{t('library.missingBook')}</p>
-				{:else if list.state === 'loading'}
-					<p class="state" data-testid="library-loading">
-						<span class="dot-loader"></span>{t('library.loading')}
-					</p>
-				{:else if list.state === 'error'}
-					<div class="state" data-testid="library-error" data-code={list.code}>
-						<p>{list.code === 'unsupported' ? t('library.unsupported') : t('library.broken')}</p>
-						<button type="button" class="btn" data-testid="library-retry" onclick={retry}>
-							{t('library.retry')}
-						</button>
-					</div>
-				{:else if games.length === 0}
-					<p class="state" data-testid="library-no-games">{t('library.noGames')}</p>
-				{:else}
-					<div
-						class="games"
-						data-testid="library-games"
-						data-count={games.length}
-						bind:clientHeight={viewH}
-						onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
-					>
-						<div style:height={games.length * ROW + 'px'} class="games-space">
-							{#each visible as g (g.index)}
-								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a
-									class="game-row"
-									style:top={g.index * ROW + 'px'}
-									href={href({ g: String(g.index), path: null })}
-									data-testid={'library-game-row-' + g.index}
-								>
-									<span class="game-index">{g.index + 1}</span>
-									<span class="game-main">
-										<span class="game-title">{gameTitle(g)}</span>
-										{#if g.event || g.title}<span class="game-sub">
-												{g.title && (g.red || g.black) ? g.title : g.event}
-											</span>{/if}
-									</span>
-									<span class="game-result">{g.result}</span>
-									<Icon name="chevron-right" size={16} />
-								</a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
-							{/each}
-						</div>
-					</div>
-				{/if}
-			{:else if shelf}
-				<div class="crumb">
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a class="btn back" href={href({ shelf: null, book: null })} data-testid="library-back">
-						<Icon name="arrow-left" size={14} /><span>{t('library.title')}</span>
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					<strong>{shelfName(shelf)}</strong>
-				</div>
-				{#if catalog && books.length === 0}
-					<div class="empty" data-testid="library-empty-shelf">
-						<Icon name={SHELF_ICON[shelf]} size={36} />
-						<p>{t('library.emptyShelf')}</p>
-					</div>
-				{:else}
-					<ul class="book-grid" data-testid="library-books">
-						{#each books as b (b.id)}
-							<li>
-								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a class="book" href={href({ book: b.id })} data-testid={'library-book-' + b.id}>
-									<span class="book-cover"><Icon name="book" size={26} /></span>
-									<span class="book-title">{b.title}</span>
-								</a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{:else}
-				<div class="shelves" data-testid="library-shelves">
-					{#each SHELVES as s (s)}
-						{@const count = (catalog ?? []).filter((b) => b.game === game && b.shelf === s).length}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a
-							class="shelf"
-							href={href({ shelf: s, book: null, g: null, path: null })}
-							data-testid={'library-shelf-' + s}
-						>
-							<span class="shelf-icon" data-shelf={s}><Icon name={SHELF_ICON[s]} size={28} /></span>
-							<span class="shelf-name">{shelfName(s)}</span>
-							<span class="shelf-count">
-								{count === 0 ? t('library.noBooks') : t('library.bookCount', { n: count })}
-							</span>
-							<span class="shelf-board" aria-hidden="true"></span>
-						</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					{/each}
-				</div>
-			{/if}
-		</div>
+		<Browse {game} {catalog} {params} {list} {href} {go} {retry} />
 	{/if}
 </div>
 
@@ -633,145 +515,6 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-	}
-	.browse {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		overflow: hidden;
-	}
-	.browse-head {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-		flex-shrink: 0;
-	}
-	.game-switch {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: minmax(0, 1fr);
-		gap: 6px;
-		width: min(100%, 560px);
-		padding: 6px;
-		border: 1px solid var(--border-strong);
-		border-radius: 10px;
-		background: var(--surface);
-		box-shadow: var(--shadow);
-	}
-	.seg {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 12px;
-		min-height: 60px;
-		padding: 8px 16px;
-		border-radius: 6px;
-		font-weight: 800;
-		font-size: 20px;
-		color: var(--text);
-		text-decoration: none;
-	}
-	.seg img {
-		width: 36px;
-		height: 36px;
-		flex-shrink: 0;
-	}
-	.seg:hover:not(.active) {
-		background: var(--surface-hover);
-	}
-	.seg.active {
-		background: var(--accent);
-		color: var(--accent-text);
-	}
-	@media (min-width: 900px) {
-		.browse-head {
-			margin: 4px 0 8px;
-		}
-		.browse-head h1 {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-	}
-	@media (max-width: 899px) {
-		.browse {
-			padding: 16px 20px;
-		}
-		.seg {
-			min-height: 52px;
-			gap: 8px;
-			padding: 6px 8px;
-			font-size: 17px;
-		}
-		.seg img {
-			width: 30px;
-			height: 30px;
-		}
-	}
-	.shelves {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
-		align-content: start;
-	}
-	.shelf {
-		position: relative;
-		display: grid;
-		grid-template-columns: auto 1fr;
-		grid-template-rows: auto auto;
-		column-gap: 12px;
-		align-items: center;
-		min-height: 120px;
-		padding: 16px 16px 22px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface);
-		color: var(--text);
-		text-decoration: none;
-	}
-	.shelf-icon {
-		grid-row: span 2;
-		width: 52px;
-		height: 52px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border-radius: 6px;
-		background: var(--accent-soft);
-		color: var(--text);
-	}
-	.shelf-name {
-		font-size: 17px;
-		font-weight: 800;
-	}
-	.shelf-count {
-		font-size: 13px;
-		color: var(--muted);
-		font-weight: 600;
-	}
-	.shelf-board {
-		position: absolute;
-		left: 10px;
-		right: 10px;
-		bottom: 8px;
-		height: 6px;
-		border-radius: 2px;
-		background: var(--border);
-	}
-	.crumb {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-width: 0;
 	}
 	.btn {
 		display: inline-flex;
@@ -789,35 +532,6 @@
 	.btn:disabled {
 		opacity: 0.45;
 	}
-	.book-grid {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		overflow-y: auto;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: 12px;
-	}
-	.book {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		color: var(--text);
-		text-decoration: none;
-		font-weight: 700;
-		font-size: 13px;
-	}
-	.book-cover {
-		height: 120px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--accent-soft);
-		color: var(--text);
-	}
-	.empty,
 	.state {
 		display: flex;
 		flex-direction: column;
@@ -829,10 +543,6 @@
 		font-weight: 700;
 		text-align: center;
 	}
-	.empty p {
-		white-space: pre-line;
-		text-wrap: balance;
-	}
 	.state p {
 		margin: 0;
 	}
@@ -842,61 +552,6 @@
 		border-radius: 50%;
 		border: 3px solid var(--border);
 		border-top-color: var(--accent);
-	}
-	.games {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface);
-	}
-	.games-space {
-		position: relative;
-	}
-	.game-row {
-		position: absolute;
-		left: 0;
-		right: 0;
-		height: 56px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 0 12px;
-		border-bottom: 1px solid var(--border);
-		color: var(--text);
-		text-decoration: none;
-	}
-	.game-index {
-		min-width: 32px;
-		color: var(--muted);
-		font-weight: 700;
-		font-size: 12px;
-	}
-	.game-main {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.game-title,
-	.game-sub {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.game-title {
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.game-sub {
-		font-size: 12px;
-		color: var(--muted);
-	}
-	.game-result {
-		font-weight: 700;
-		font-size: 12px;
-		color: var(--muted);
 	}
 	.reader {
 		flex: 1;
@@ -1069,9 +724,6 @@
 		white-space: pre-wrap;
 	}
 	@media (max-width: 899px) {
-		.shelves {
-			grid-template-columns: 1fr;
-		}
 		.reader {
 			grid-template-columns: 1fr;
 			grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
@@ -1085,52 +737,25 @@
 		.headers {
 			display: none;
 		}
+		.comment {
+			flex-basis: 24%;
+			min-height: 56px;
+		}
 	}
 	@media (min-width: 900px) {
-		.library .browse > :global(*) {
+		.library > :global(.browse) {
 			width: 100%;
 			max-width: var(--page-content-width);
 			margin-inline: auto;
 		}
 	}
 
-	.shelf-icon[data-shelf='opening'] {
-		color: #15803d;
-		background: #dcfce7;
-	}
-	.shelf-icon[data-shelf='middle'] {
-		color: #c2410c;
-		background: #ffedd5;
-	}
-	.shelf-icon[data-shelf='endgame'] {
-		color: #6d28d9;
-		background: #ede9fe;
-	}
-	.shelf-icon[data-shelf='selected'] {
-		color: #b45309;
-		background: #fef3c7;
-	}
-	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='opening'] {
-		color: #86efac;
-		background: rgba(22, 163, 74, 0.22);
-	}
-	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='middle'] {
-		color: #fdba74;
-		background: rgba(234, 88, 12, 0.22);
-	}
-	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='endgame'] {
-		color: #c4b5fd;
-		background: rgba(124, 58, 237, 0.25);
-	}
-	:global(html[data-resolved-mode='dark']) .shelf-icon[data-shelf='selected'] {
-		color: #fcd34d;
-		background: rgba(217, 119, 6, 0.22);
-	}
 	.stage :global(.board-host) {
 		flex: 1;
 		height: auto;
 	}
 	.note-toggle[aria-pressed='true'] {
+		background: var(--accent-soft);
 		border-color: var(--text);
 	}
 
@@ -1138,11 +763,8 @@
 	.panel.annotating > :global(.note-tools) {
 		order: -1;
 	}
-	.panel.annotating > :not(:global(.note-tools), .moves, .btn-group, .note-toggle) {
+	.panel.annotating > :not(:global(.note-tools), .moves, :global(.btn-group)) {
 		display: none;
-	}
-	.panel.annotating > .note-toggle {
-		order: 1;
 	}
 	.panel.annotating > :global(.btn-group) {
 		order: 2;

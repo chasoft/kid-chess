@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { PieceStyleId } from '#lib/board/pieces.js';
 import type { XiangqiBoardStyleId, XiangqiPieceStyleId } from '#lib/board/xiangqi-styles.js';
 import type { ColorMode } from '#lib/color-mode.js';
@@ -7,11 +7,18 @@ import type { Game, GameMode, GameType, Profile, ThemeId } from '#lib/types.js';
 import type { EvalPoint } from '#lib/analytics/analytics.js';
 import type { NoteBook } from '#lib/annotate/model.js';
 import type { Judgement } from '#lib/engine/coach.js';
+import type { BookMark, GameRecord, Tag } from '#lib/library/records.js';
+
+/** Owner of library records made before any player profile exists. */
+export const GUEST_PROFILE = 'guest';
 
 export class KidChessDB extends Dexie {
 	profiles!: EntityTable<Profile, 'id'>;
 	games!: EntityTable<Game, 'id'>;
 	ongoing!: EntityTable<OngoingGame, 'id'>;
+	gameRecords!: Table<GameRecord, [string, string, number]>;
+	tags!: EntityTable<Tag, 'id'>;
+	bookMarks!: Table<BookMark, [string, string]>;
 
 	constructor(name = 'kid-chess') {
 		super(name);
@@ -21,6 +28,11 @@ export class KidChessDB extends Dexie {
 		});
 		this.version(2).stores({
 			ongoing: 'id, profileId'
+		});
+		this.version(3).stores({
+			gameRecords: '[profileId+bookId+gameIndex], profileId',
+			tags: 'id, profileId',
+			bookMarks: '[profileId+bookId], profileId'
 		});
 	}
 }
@@ -84,7 +96,19 @@ export async function createProfile(input: ProfileInput): Promise<Profile> {
 		createdAt: stamp,
 		updatedAt: stamp
 	};
-	await db.profiles.add(profile);
+	await db.transaction('rw', [db.profiles, db.gameRecords, db.tags, db.bookMarks], async () => {
+		await db.profiles.add(profile);
+		// The first player takes over what was done in the library before.
+		if ((await db.profiles.count()) === 1) {
+			for (const table of [db.gameRecords, db.tags, db.bookMarks] as Table<{
+				profileId: string;
+			}>[]) {
+				const rows = await table.where('profileId').equals(GUEST_PROFILE).toArray();
+				await table.where('profileId').equals(GUEST_PROFILE).delete();
+				await table.bulkPut(rows.map((r) => ({ ...r, profileId: profile.id })));
+			}
+		}
+	});
 	return profile;
 }
 
@@ -100,7 +124,11 @@ export async function updateProfile(
 }
 
 export async function deleteProfile(id: string): Promise<void> {
-	await db.transaction('rw', db.profiles, db.games, db.ongoing, async () => {
+	const tables = [db.profiles, db.games, db.ongoing, db.gameRecords, db.tags, db.bookMarks];
+	await db.transaction('rw', tables, async () => {
+		await db.gameRecords.where('profileId').equals(id).delete();
+		await db.tags.where('profileId').equals(id).delete();
+		await db.bookMarks.where('profileId').equals(id).delete();
 		await db.games.where('profileId').equals(id).delete();
 		await db.ongoing.where('profileId').equals(id).delete();
 		await db.profiles.delete(id);

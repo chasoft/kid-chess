@@ -25,6 +25,8 @@
 		| 'crown'
 		| 'star'
 		| 'star-filled'
+		| 'heart'
+		| 'heart-filled'
 		| 'check'
 		| 'close'
 		| 'chevron-right'
@@ -86,7 +88,12 @@
 	class={['ico-svg', className]}
 	aria-hidden="true"
 >
-	{#if name === 'play'}
+	{#if name === 'heart' || name === 'heart-filled'}
+		<path
+			d="M12 20s-7.5-4.6-9-9.3C2 7.4 4.2 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.9 1.1-1.8 2.7-2.9 4.7-2.9 3.1 0 5.3 2.9 4.3 6.2-1.5 4.7-9 9.3-9 9.3Z"
+			fill={name === 'heart-filled' ? 'currentColor' : 'none'}
+		/>
+	{:else if name === 'play'}
 		<polygon points="6 4 20 12 6 20 6 4" />
 	{:else if name === 'chess'}
 		<path

@@ -72,7 +72,7 @@ The library ships empty. Books live in `static/books/` and are listed in `static
 }
 ```
 
-`shelf` is one of `opening`, `middle`, `endgame`, `selected`. A book is downloaded only when it is opened, then stays readable offline.
+`shelf` is one of `opening`, `middle`, `endgame`, `selected`. `author` and `level` (`beginner`, `improver`, `advanced`) are optional. `npm run dev` and `npm run build` write the search index and game counts from these files. A book is downloaded only when it is opened, then stays readable offline.
 
 ## Themes
 

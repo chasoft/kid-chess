@@ -22,7 +22,12 @@ const PRECACHE = [
 	SHELL,
 	...immutable.map((asset) => resolve(asset.path)),
 	...assets
-		.filter((asset) => !asset.path.startsWith('engines/'))
+		// Books are kept in the library cache when opened; only their list is precached.
+		.filter(
+			(asset) =>
+				!asset.path.startsWith('engines/') &&
+				(!asset.path.startsWith('books/') || asset.path === 'books/catalog.json')
+		)
 		.map((asset) => resolve(asset.path))
 ];
 

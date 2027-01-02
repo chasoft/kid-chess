@@ -334,7 +334,7 @@ try {
 	check(
 		'shelves show no books',
 		(await ev(
-			"[...document.querySelectorAll('[data-testid^=library-shelf-]')].every(e => /Chưa có sách/.test(e.innerText))"
+			"[...document.querySelectorAll('[data-testid^=library-home-]')].every(e => /Chưa có sách/.test(e.innerText))"
 		)) === true
 	);
 	await clickSel('[data-testid=library-shelf-opening]');
@@ -360,6 +360,21 @@ try {
 
 	// Books injected at request time, before Play starts, so Play is never reloaded afterwards.
 	catalogBody = catalog(TEST_BOOKS);
+	const bulk = Array.from({ length: 3000 }, (_, i) => ['Bulk ' + i, 'W' + i, 'B' + i, '*', '']);
+	injected.set('/books/counts.json', {
+		type: 'application/json',
+		body: JSON.stringify({ 'test-chess': 2, 'test-many': 3000 })
+	});
+	injected.set('/books/index-chess.json', {
+		type: 'application/json',
+		body: JSON.stringify({
+			'test-chess': [
+				['Test Open', 'An', 'Binh', '1-0', 'Test Open'],
+				['Second', 'Chi', 'Dung', '*', 'Second']
+			],
+			'test-many': bulk
+		})
+	});
 	injected.set('/books/test-chess.pgn', { type: 'application/x-chess-pgn', body: PGN });
 	injected.set('/books/test-xq.cbl', { type: 'application/octet-stream', body: cblBook() });
 	injected.set('/books/many.pgn', { type: 'application/x-chess-pgn', body: manyPgn(3000) });
@@ -588,24 +603,79 @@ try {
 			'unsupported'
 	);
 
-	// Long list smoothness
+	// Views, favorites, rating and tags
+	const exists = (sel) => ev('!!document.querySelector(' + JSON.stringify(sel) + ')');
+	const type = async (sel, value) => {
+		await ev('document.querySelector(' + JSON.stringify(sel) + ').focus()');
+		await send('Input.insertText', { text: value }, s);
+		await sleep(600);
+	};
+	await go(BASE + '/library?game=chess&shelf=opening&book=test-chess&lang=vi');
+	await waitFor("!!document.querySelector('[data-testid=library-game-row-1]')");
+	await clickSel('[data-testid=library-game-row-1]');
+	await waitFor("!!document.querySelector('[data-testid=library-marks]')");
+	await sleep(5500);
+	await clickSel('[data-testid=library-star-4]');
+	await clickSel('[data-testid=library-tags]');
+	await type('[data-testid=library-new-tag]', 'Bẫy hay');
+	await clickSel('[data-testid=library-add-tag]');
+	check(
+		'adding a tag favorites the game',
+		(await ev(
+			"document.querySelector('[data-testid=library-favorite]').getAttribute('aria-pressed')"
+		)) === 'true'
+	);
+	await shot('tag-dialog-1024x768');
+	await go(BASE + '/library?game=chess&shelf=opening&book=test-chess&lang=vi');
+	await waitFor("!!document.querySelector('[data-testid=library-seen]')");
+	check(
+		'game row shows view count, rating and tag',
+		/1×/.test(await text('[data-testid=library-games]')) &&
+			/★★★★/.test(await text('[data-testid=library-games]')) &&
+			/Bẫy hay/.test(await text('[data-testid=library-games]')),
+		await text('[data-testid=library-games]')
+	);
+	await go(BASE + '/library?game=chess&lang=vi');
+	await waitFor("!!document.querySelector('[data-testid=library-recent]')");
+	check('recently viewed on home', /Chi/.test(await text('[data-testid=library-recent]')));
+	await shot('home-1024x768');
+	await clickSel('[data-testid=library-nav-fav]');
+	check(
+		'favorites lists the game',
+		(await ev("document.querySelector('[data-testid=library-favorites]')?.dataset.count")) === '1'
+	);
+	await clickSel('[data-testid=library-tag-chip]');
+	check('favorites filtered by tag', await exists('[data-testid=library-game-row-1]'));
+	await shot('favorites-1024x768');
+	await clickSel('[data-testid=library-game-row-1]');
+	await waitFor("!!document.querySelector('[data-testid=library-marks]')");
+	await clickSel('[data-testid=library-back]');
+	check(
+		'back returns to favorites',
+		await exists('[data-testid=library-favorites]'),
+		await search()
+	);
+
+	// Search
+	await go(BASE + '/library?game=chess&lang=vi');
+	await type('[data-testid=library-search]', 'bay hay');
+	await waitFor("!!document.querySelector('[data-testid=library-results] a')");
+	check(
+		'search finds a game by tag without accents',
+		/Chi/.test(await text('[data-testid=library-results]')),
+		await text('[data-testid=library-view]')
+	);
+
+	// Long list: one page of rows at a time
 	await go(BASE + '/library?game=chess&shelf=middle&book=test-many&lang=vi');
 	await waitFor(
 		"document.querySelector('[data-testid=library-games]')?.dataset.count === '3000'",
 		30000
 	);
-	const rendered = await ev("document.querySelectorAll('.game-row').length");
-	check(
-		'3000-game list renders only visible rows',
-		rendered > 0 && rendered < 80,
-		String(rendered)
-	);
-	await ev("document.querySelector('[data-testid=library-games]').scrollTop = 56 * 2500");
-	await sleep(300);
-	check(
-		'scrolled list shows later games',
-		await ev("!!document.querySelector('[data-testid=library-game-row-2500]')")
-	);
+	const rendered = await ev("document.querySelectorAll('[data-testid^=library-game-row-]').length");
+	check('3000-game book renders one page of rows', rendered === 10, String(rendered));
+	await clickSel('[data-testid=library-page-299]');
+	check('last page shows the last game', await exists('[data-testid=library-game-row-2999]'));
 
 	// Step speed at 4x CPU
 	await go(BASE + '/library?game=chess&shelf=opening&book=test-chess&g=0&lang=vi');
@@ -676,6 +746,10 @@ try {
 			(await noPageScroll());
 		await go(BASE + '/library?game=chess&shelf=opening&book=test-chess&g=0&path=0&lang=vi');
 		await waitFor("!!document.querySelector('[data-testid=library-comment]')");
+		const movesHeight = await ev(
+			"Math.round(document.querySelector('[data-testid=library-moves]').getBoundingClientRect().height)"
+		);
+		check(w + 'x' + h + ': move list stays usable', movesHeight >= 60, String(movesHeight));
 		const layout = await ev(
 			"(() => { const c = document.querySelector('[data-testid=library-comment]').getBoundingClientRect(); const b = document.querySelector('[data-testid=library-reader] [data-testid=board-canvas]')?.getBoundingClientRect(); return JSON.stringify({ c: [Math.round(c.width), Math.round(c.height), Math.round(c.top)], b: b ? [Math.round(b.width), Math.round(b.height)] : null, below: b ? c.top >= b.bottom - 1 || c.left >= b.right - 1 : false }); })()"
 		);
@@ -691,6 +765,13 @@ try {
 			await shot('empty-shelves-' + w + 'x' + h);
 			await go(BASE + '/library?game=chess&shelf=opening&lang=vi');
 			await shot('book-list-' + w + 'x' + h);
+			await go(BASE + '/library?game=chess&lang=vi');
+			await shot('home-' + w + 'x' + h);
+			await go(BASE + '/library?game=chess&view=fav&lang=vi');
+			await shot('favorites-' + w + 'x' + h);
+			await go(BASE + '/library?game=chess&shelf=middle&book=test-many&lang=vi');
+			await waitFor("!!document.querySelector('[data-testid=library-pager]')", 30000);
+			await shot('book-pager-' + w + 'x' + h);
 		}
 	}
 } catch (e) {

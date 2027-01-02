@@ -3,6 +3,9 @@ import type { GameType } from '#lib/types.js';
 export type ShelfId = 'opening' | 'middle' | 'endgame' | 'selected';
 export const SHELVES: readonly ShelfId[] = ['opening', 'middle', 'endgame', 'selected'];
 
+export type BookLevel = 'beginner' | 'improver' | 'advanced';
+export const LEVELS: readonly BookLevel[] = ['beginner', 'improver', 'advanced'];
+
 export interface BookEntry {
 	id: string;
 	game: GameType;
@@ -10,6 +13,8 @@ export interface BookEntry {
 	title: string;
 	/** File name inside static/books/. */
 	file: string;
+	author?: string;
+	level?: BookLevel;
 }
 
 /** One move in a game tree. children[0] continues the line; the others are variations. */

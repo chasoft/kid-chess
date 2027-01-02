@@ -5,6 +5,7 @@ import { isXiangqiBoardStyleId, isXiangqiPieceStyleId } from '#lib/board/xiangqi
 import { isColorMode } from '#lib/color-mode.js';
 import { isJieqiSetup } from '#lib/game/jieqi-adapter.js';
 import { isLocale } from '#lib/i18n/types.js';
+import type { BookMark, GameRecord, Tag } from '#lib/library/records.js';
 import { isGameType, isThemeId, type Game, type Profile } from '#lib/types.js';
 
 export const BACKUP_FORMAT = 'kidchess';
@@ -18,6 +19,10 @@ export interface Backup {
 	games: Game[];
 	/** Games still being played. Optional so older backups still import. */
 	ongoing?: OngoingGame[];
+	/** Library views, favorites, ratings and tags. Optional like `ongoing`. */
+	gameRecords?: GameRecord[];
+	tags?: Tag[];
+	bookMarks?: BookMark[];
 }
 
 export interface MergeSummary {
@@ -43,10 +48,13 @@ export class BackupError extends Error {
 }
 
 export async function exportBackup(): Promise<Backup> {
-	const [profiles, games, ongoing] = await Promise.all([
+	const [profiles, games, ongoing, gameRecords, tags, bookMarks] = await Promise.all([
 		db.profiles.toArray(),
 		db.games.toArray(),
-		db.ongoing.toArray()
+		db.ongoing.toArray(),
+		db.gameRecords.toArray(),
+		db.tags.toArray(),
+		db.bookMarks.toArray()
 	]);
 	return {
 		format: BACKUP_FORMAT,
@@ -54,7 +62,10 @@ export async function exportBackup(): Promise<Backup> {
 		exportedAt: new Date().toISOString(),
 		profiles,
 		games,
-		ongoing
+		ongoing,
+		gameRecords,
+		tags,
+		bookMarks
 	};
 }
 
@@ -163,7 +174,15 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 	const games = d.games.filter(isGame);
 	const rawOngoing = Array.isArray(d.ongoing) ? d.ongoing : [];
 	const ongoing = rawOngoing.filter(isOngoing);
+	const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+	const gameRecords = list(d.gameRecords).filter(isGameRecord);
+	const tags = list(d.tags).filter(isTag);
+	const bookMarks = list(d.bookMarks).filter(isBookMark);
 	const skipped =
+		list(d.gameRecords).length -
+		gameRecords.length +
+		(list(d.tags).length - tags.length) +
+		(list(d.bookMarks).length - bookMarks.length) +
 		d.profiles.length -
 		profiles.length +
 		(d.games.length - games.length) +
@@ -179,7 +198,10 @@ export function parseBackup(text: string): { backup: Backup; skipped: number } {
 			exportedAt: isString(d.exportedAt) ? d.exportedAt : '',
 			profiles,
 			games,
-			ongoing
+			ongoing,
+			gameRecords,
+			tags,
+			bookMarks
 		},
 		skipped
 	};
@@ -208,6 +230,35 @@ function isOngoing(v: unknown): v is OngoingGame {
 	);
 }
 
+function isOwned(v: unknown): v is Record<string, unknown> {
+	if (typeof v !== 'object' || v === null) return false;
+	const o = v as Record<string, unknown>;
+	return isString(o.profileId) && typeof o.updatedAt === 'number';
+}
+
+function isGameRecord(v: unknown): v is GameRecord {
+	if (!isOwned(v)) return false;
+	const info = v.info as Record<string, unknown> | null | undefined;
+	return (
+		isString(v.bookId) &&
+		Number.isInteger(v.gameIndex) &&
+		isGameType(v.game) &&
+		typeof info === 'object' &&
+		info !== null &&
+		['title', 'red', 'black', 'result', 'event'].every((k) => isString(info[k])) &&
+		typeof v.viewCount === 'number' &&
+		(v.lastViewedAt === null || typeof v.lastViewedAt === 'number') &&
+		typeof v.favorite === 'boolean' &&
+		[0, 1, 2, 3, 4, 5].includes(v.rating as number) &&
+		Array.isArray(v.tagIds) &&
+		v.tagIds.every(isString)
+	);
+}
+
+const isTag = (v: unknown): v is Tag => isOwned(v) && isString(v.id) && isString(v.name);
+const isBookMark = (v: unknown): v is BookMark =>
+	isOwned(v) && isString(v.bookId) && typeof v.favorite === 'boolean';
+
 function newer(a: string, b: string): boolean {
 	return Date.parse(a) > Date.parse(b);
 }
@@ -228,7 +279,20 @@ export async function importBackup(text: string): Promise<MergeSummary> {
 		skipped
 	};
 
-	await db.transaction('rw', db.profiles, db.games, db.ongoing, async () => {
+	const tables = [db.profiles, db.games, db.ongoing, db.gameRecords, db.tags, db.bookMarks];
+	await db.transaction('rw', tables, async () => {
+		for (const r of backup.gameRecords ?? []) {
+			const local = await db.gameRecords.get([r.profileId, r.bookId, r.gameIndex]);
+			if (!local || r.updatedAt > local.updatedAt) await db.gameRecords.put(r);
+		}
+		for (const tag of backup.tags ?? []) {
+			const local = await db.tags.get(tag.id);
+			if (!local || tag.updatedAt > local.updatedAt) await db.tags.put(tag);
+		}
+		for (const mark of backup.bookMarks ?? []) {
+			const local = await db.bookMarks.get([mark.profileId, mark.bookId]);
+			if (!local || mark.updatedAt > local.updatedAt) await db.bookMarks.put(mark);
+		}
 		for (const incoming of backup.profiles) {
 			const local = await db.profiles.get(incoming.id);
 			if (!local) {

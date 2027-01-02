@@ -192,7 +192,7 @@
 
 	// The Library uses `game` for its own game switch, so remember what Play last showed
 	// and give that back to links that leave the Library.
-	const LIBRARY_KEYS = ['shelf', 'book', 'g', 'path'];
+	const LIBRARY_KEYS = ['shelf', 'book', 'g', 'path', 'view', 'tab', 'tag', 'page', 'q'];
 	const PLAY_GAME_KEY = 'kid-chess-play-game';
 	function storedPlayGame(): string | null {
 		try {
